@@ -19,7 +19,7 @@ vi.hoisted(() => {
 	});
 });
 
-import { persistedState } from './persisted.svelte';
+import { endPreview, persistedState, preview } from './persisted.svelte';
 
 describe('persistedState', () => {
 	beforeEach(() => localStorage.clear());
@@ -79,5 +79,24 @@ describe('persistedState', () => {
 
 		expect(persistedState('redtf:test:f', 'fallback').value).toBe('fallback');
 		error.mockRestore();
+	});
+});
+
+describe('preview', () => {
+	beforeEach(() => localStorage.clear());
+
+	it('показывает значение поверх сохранённого, не записывая его, и снимается по каналу', () => {
+		const store = persistedState('redtf:test:preview', { a: 1, b: 2 });
+		preview('hover', () => store.patch({ a: 5 }));
+		preview('compare', () => store.patch({ b: 7 }));
+
+		expect(store.value).toEqual({ a: 5, b: 7 });
+		expect(localStorage.getItem('redtf:test:preview')).toBeNull();
+
+		store.patch({ a: 3 });
+		endPreview('compare');
+		expect(store.value).toEqual({ a: 5, b: 2 });
+		endPreview('hover');
+		expect(store.value).toEqual({ a: 3, b: 2 });
 	});
 });

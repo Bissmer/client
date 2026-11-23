@@ -11,6 +11,30 @@
 import { untrack } from 'svelte';
 import { readPersisted } from './readPersisted';
 
+// Предпросмотр: временные значения поверх сохранённых. Визуальный редактор настроек показывает вариант, не записывая его.
+// ponytail: снятие предпросмотра у хранилища не удаляется никогда. Хранилища живут весь сеанс (на уровне модулей или в кэше);
+// если их начнут создавать в компонентах, нужна отписка
+let capturing: string | null = null;
+const previewable = new Set<(channel: string) => void>();
+
+/**
+ * Всё, что `apply` запишет через `patch`, становится предпросмотром канала `channel`: видно сразу, в localStorage не попадает.
+ * Прежний предпросмотр этого канала снимается. Каналы независимы (наведение, сравнение…), поздний перекрывает ранний
+ */
+export function preview(channel: string, apply: () => void) {
+	endPreview(channel);
+	capturing = channel;
+	try {
+		apply();
+	} finally {
+		capturing = null;
+	}
+}
+
+export function endPreview(channel: string) {
+	for (const drop of previewable) drop(channel);
+}
+
 export function persistedState<T>(
 	key: string,
 	defaults: T,
@@ -57,9 +81,20 @@ export function persistedState<T>(
 		}
 	});
 
+	let overrides = $state.raw<Record<string, Partial<T>>>({});
+	let memo: { base: T; over: typeof overrides; out: T } | undefined;
+	previewable.add((channel) => {
+		if (!(channel in overrides)) return;
+		const { [channel]: _, ...rest } = overrides;
+		overrides = rest;
+	});
+
 	return {
 		get value() {
-			return value;
+			const over = overrides;
+			if (!Object.keys(over).length) return value;
+			if (memo?.base !== value || memo.over !== over) memo = { base: value, over, out: Object.assign({}, value, ...Object.values(over)) };
+			return memo.out;
 		},
 		set value(next: T) {
 			value = next;
@@ -67,6 +102,10 @@ export function persistedState<T>(
 		},
 		/** Только для объектов: заменить часть полей. Можно вызывать из $effect: текущее значение читается без подписки */
 		patch(part: Partial<T>) {
+			if (capturing) {
+				overrides = { ...overrides, [capturing]: { ...overrides[capturing], ...part } };
+				return;
+			}
 			this.value = { ...untrack(() => value), ...part };
 		}
 	};
