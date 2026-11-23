@@ -17,6 +17,10 @@ export const activeTheme = {
 	get gestures(): boolean {
 		return getTheme(activeTheme.id)?.gestures === true;
 	},
+	/** Умеют ли комментарии выбранной темы авто-панораму глубоких веток */
+	get commentPanorama(): boolean {
+		return getTheme(activeTheme.id)?.commentPanorama === true;
+	},
 	/** Включён ли у выбранной темы поиск в профиле */
 	get profileSearch(): boolean {
 		return getTheme(activeTheme.id)?.profileSearch === true;

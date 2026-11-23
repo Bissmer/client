@@ -711,11 +711,16 @@ export function buildDeclarativePages(
 					getValue: () => settings.value.autoUpvoteComments,
 					setValue: (value) => settings.patch({ autoUpvoteComments: Boolean(value) })
 				},
-				{
-					field: nestingField,
-					getValue: () => settings.value.commentNesting,
-					setValue: (value) => settings.patch({ commentNesting: value as NestingMode })
-				},
+				// Режим вложенности есть только у тем с авто-панорамой; в остальных ветки всегда сглаживаются
+				...(activeTheme.commentPanorama
+					? [
+							{
+								field: nestingField,
+								getValue: () => settings.value.commentNesting,
+								setValue: (value: SettingValue) => settings.patch({ commentNesting: value as NestingMode })
+							}
+						]
+					: []),
 				{
 					field: virtualizationField,
 					getValue: () => settings.value.commentVirtualization,
