@@ -30,7 +30,7 @@ export function setRemark(user: { id: number; name: string }, text: string, colo
 		return undefined;
 	}
 	const remark: Remark = { text: clean, ...(color ? { color } : {}), name: user.name, updatedAt: new Date().toISOString() };
-	remarks.value = { ...remarks.value, [user.id]: remark };
+	remarks.patch({ [user.id]: remark });
 	return remark;
 }
 
@@ -41,5 +41,5 @@ export function removeRemark(id: number) {
 
 /** Вернуть заметку как была (отмена удаления) */
 export function restoreRemark(id: number, remark: Remark) {
-	remarks.value = { ...remarks.value, [id]: remark };
+	remarks.patch({ [id]: remark });
 }

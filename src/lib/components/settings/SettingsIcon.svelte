@@ -18,6 +18,10 @@
 	{:else if name === 'ignored'}
 		<circle cx="8" cy="8" r="5.5" />
 		<path d="M4.1 11.9l7.8-7.8" />
+	{:else if name === 'locate'}
+		<!-- Прицел: показать часть на образце визуального редактора -->
+		<circle cx="8" cy="8" r="4.5" />
+		<path d="M8 1v3M8 12v3M1 8h3M12 8h3" />
 	{:else if name === 'pinned'}
 		<path d="M6 2.5h4v4l2 2v1H4v-1l2-2zM8 9.5v4" />
 	{:else if name === 'appearance'}

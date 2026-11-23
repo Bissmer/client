@@ -2,10 +2,11 @@
 	import { haptics } from '$lib/haptics';
 
 	/* Переключатель как в Adwaita: дорожка и круглый бегунок */
-	let { checked, onchange, label }: { checked: boolean; onchange: (checked: boolean) => void; label?: string } = $props();
+	let { id, checked, onchange, label }: { id?: string; checked: boolean; onchange: (checked: boolean) => void; label?: string } = $props();
 </script>
 
 <input
+	{id}
 	class="switch"
 	type="checkbox"
 	role="switch"

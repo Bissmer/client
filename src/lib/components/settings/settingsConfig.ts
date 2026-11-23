@@ -17,6 +17,7 @@ import {
 	type RecommendationsMode
 } from '$lib/storage/settings.svelte';
 import type { DeclarativeFieldGroup, SettingsNavPageMeta } from './settingsSearch';
+import type { BlueprintId } from './blueprint/config';
 
 export interface RootNavItem extends SettingVisibility {
 	id: string;
@@ -72,6 +73,8 @@ export interface DeclarativePageConfig {
 	emptyHint?: string;
 	entries: DeclarativeFieldEntry[];
 	soloLink?: DeclarativeSoloLink;
+	/** Визуальный редактор этой страницы (`blueprint/config.ts`): карточка входа над настройками */
+	blueprint?: BlueprintId;
 }
 
 // --- Навигация и алиасы ---
@@ -705,6 +708,7 @@ export function buildDeclarativePages(
 			icon: 'comments',
 			searchPath: 'Интерфейс › Комментарии',
 			cardsLayout: true,
+			blueprint: 'comments',
 			entries: [
 				{
 					field: autoUpvoteCommentsField,

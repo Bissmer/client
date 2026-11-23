@@ -1,5 +1,5 @@
 import type { Snippet } from 'svelte';
-import type { Comment, CommentEditorState, Post, Profile, ProfileListItem, ProfileSorting, SearchFilters, SearchSorting, SearchSubsite } from '$lib/api/types';
+import type { Comment, CommentEditorState, CommentTreeItem, Post, Profile, ProfileListItem, ProfileSorting, SearchFilters, SearchSorting, SearchSubsite } from '$lib/api/types';
 import type { FeedName, FeedSorting } from '$lib/feed.svelte';
 
 export type SearchTab = 'posts' | 'comments' | 'blogs' | 'topics';
@@ -12,7 +12,7 @@ export type BookmarkItem = { kind: 'post'; item: Post } | { kind: 'comment'; ite
  *
  * Обязательные: Header, EditorialNews, FeedTabs, Post, Comments, Profile, Notifications, TagPage, RepostsPage, SearchPage, DraftsPage, BookmarksPage, LoginModal, NetworkErrorModal, EditorScreen, Spinner, ReloadPrompt.
  * Необязательные (если нет, ядро обходится без них): MainLayout, Lightbox.
- * Необязательные, которых без темы просто нет на экране: FeedNotice, Recommendations, AccountPage, ScreenBar, PagePeek.
+ * Необязательные, которых без темы просто нет на экране: FeedNotice, Recommendations, AccountPage, ScreenBar, PagePeek, CommentPreview.
  * Форк темы (`extends`) может не иметь ничего из этого и взять недостающее у основы.
  */
 export interface ThemeComponents {
@@ -53,6 +53,13 @@ export interface ThemeComponents {
 		switchSorting: (sorting: FeedSorting) => void;
 	};
 	Post: { post: Post; preview?: boolean; evictMedia?: boolean };
+	/**
+	 * Образец ветки комментариев для визуального редактора настроек: только вид, без действий.
+	 * Части, которые меняют настройки, тема помечает атрибутом `data-blueprint` со списком ключей настроек через пробел
+	 * (`data-blueprint="votes arrowsSide"`): к ним редактор проводит выноски. Одна настройка может пометить несколько частей.
+	 * Без компонента редактора комментариев нет
+	 */
+	CommentPreview: { comments: CommentTreeItem[] };
 	/** Плеер блока `audio` внутри поста (`data` — данные блока): форк может нарисовать свой, иначе берётся плеер основы */
 	AudioBlock: { data: any };
 	Comments: {

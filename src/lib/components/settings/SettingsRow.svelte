@@ -3,20 +3,24 @@
 
 	/*
 	 * Строка группы: слева заголовок и пояснение, справа то, что передали (переключатель, значение, кнопка).
-	 * tag="label" делает кликабельной всю строку.
+	 * tag="label" делает кликабельной всю строку; если в строке есть `action`, нужен `for`, иначе метка нажимала бы кнопку.
 	 */
-	let { title, subtitle, note, tag = 'div', prefix, children }: {
+	let { title, subtitle, note, tag = 'div', for: htmlFor, prefix, action, children }: {
 		title: string;
 		subtitle?: string;
 		/** Жёлтая пометка рядом с заголовком */
 		note?: string;
 		tag?: 'div' | 'label';
+		/** id поля, которое включает строка-метка */
+		for?: string;
 		prefix?: Snippet;
+		/** Кнопка рядом с заголовком */
+		action?: Snippet;
 		children?: Snippet;
 	} = $props();
 </script>
 
-<svelte:element this={tag} class="row">
+<svelte:element this={tag} class="row" for={htmlFor}>
 	{@render prefix?.()}
 	<span class="row__text">
 		<span class="row__head">
@@ -24,6 +28,7 @@
 			{#if note}
 				<span class="row__note">{note}</span>
 			{/if}
+			{@render action?.()}
 		</span>
 		{#if subtitle}
 			<span class="row__subtitle">{subtitle}</span>

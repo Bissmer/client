@@ -14,6 +14,8 @@
 	import SettingsIcon from './SettingsIcon.svelte';
 	import SettingsRow from './SettingsRow.svelte';
 	import { activeTheme } from '$lib/themes/index.svelte';
+	import { hasThemeComponent, preloadThemeComponent } from '$lib/themes/ThemeLoader.svelte';
+	import { BLUEPRINTS, blueprintOf, type BlueprintId } from './blueprint/config';
 	import { themeSettingsSchema } from '$lib/themes/registry';
 	import { activeThemeSettings } from '$lib/themes/settings.svelte';
 	import { settings } from '$lib/storage/settings.svelte';
@@ -139,6 +141,18 @@
 	let windowEl = $state<HTMLElement>();
 	let gestures = $derived(activeTheme.gestures && currentDevice === 'mobile');
 
+	// Открытый визуальный редактор: окно расширяется, страницы под ним гаснут. `focus` — к какой настройке сразу подвести
+	let blueprint = $state<{ id: BlueprintId; focus?: string } | null>(null);
+	let blueprintEntries = $derived(declarativePages.flatMap((p) => p.entries));
+	const loadBlueprint = () => import('./blueprint/Blueprint.svelte');
+
+	function openBlueprint(id: BlueprintId, focus?: string) {
+		void loadBlueprint();
+		void preloadThemeComponent(activeTheme.chain, BLUEPRINTS[id].component);
+		blueprint = { id, focus };
+		pushSubstate(() => (blueprint = null));
+	}
+
 	let scroller = $state<HTMLElement>();
 	let faded = $state(false);
 	let peeking = $state(false);
@@ -151,6 +165,9 @@
 	let activeDeclarativePage = $derived(
 		selectedPageId ? declarativePages.find((p) => p.pageId === selectedPageId) : undefined
 	);
+	// Редактор страницы, если тема умеет рисовать его образец
+	const canBlueprint = (id: BlueprintId | undefined) => (id && hasThemeComponent(activeTheme.chain, BLUEPRINTS[id].component) ? id : undefined);
+	let pageBlueprint = $derived(canBlueprint(activeDeclarativePage?.blueprint));
 
 	let searchIndex = $derived(
 		buildSettingsSearchIndex({
@@ -270,7 +287,7 @@
 		scroller?.scrollTo({ top: 0 });
 	}
 
-	const backSteps = { solo: performReturnFromSolo, page: performMobileBack, folder: performBackToRoot };
+	const backSteps = { solo: performReturnFromSolo, page: performMobileBack, folder: performBackToRoot, blueprint: () => (blueprint = null) };
 
 	function goBack(step: keyof typeof backSteps) {
 		if (!popSubstate()) backSteps[step]();
@@ -342,7 +359,13 @@
 
 {#snippet fieldEntries(entries: DeclarativeFieldEntry[])}
 	{#each entries as entry (entry.field.key)}
-		<FieldControl field={entry.field} value={entry.getValue()} onchange={entry.setValue} />
+		{@const bp = canBlueprint(blueprintOf(entry.field.key))}
+		<FieldControl
+			field={entry.field}
+			value={entry.getValue()}
+			onchange={entry.setValue}
+			onlocate={bp ? () => openBlueprint(bp, entry.field.key) : undefined}
+		/>
 	{/each}
 {/snippet}
 
@@ -353,12 +376,13 @@
 	data-fade={faded ? 'active' : (peeking ? 'peek' : undefined)}
 	data-gestures={gestures || undefined}
 	data-dragging={dragging || undefined}
+	data-mode={blueprint ? 'blueprint' : undefined}
 	style:--slide={slide ?? (opened ? 1 : 0)}
 	style:--folder={folderSlide ?? (activeFolderId !== null ? 1 : 0)}
 	bind:this={windowEl}
-	{@attach gestures ? backSwipe : undefined}
+	{@attach gestures && !blueprint ? backSwipe : undefined}
 >
-	<div class="panes">
+	<div class="panes" inert={!!blueprint}>
 		<!-- Левая колонка (Сайдбар) -->
 		<nav class="sidebar" aria-label="Разделы настроек">
 			<header class="side-bar">
@@ -610,6 +634,25 @@
 								<Page />
 							{/await}
 						{:else if activeDeclarativePage}
+							{#if pageBlueprint}
+								{@const id = pageBlueprint}
+								<button class="blueprint-entry" type="button" onclick={() => openBlueprint(id)}>
+									<svg class="blueprint-entry__art" viewBox="0 0 72 48" width="72" height="48" fill="none" aria-hidden="true">
+										<rect x="22" y="12" width="28" height="24" rx="3" stroke="currentColor" stroke-width="1.4" />
+										<path d="M27 19h12M27 24h18M27 29h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity="0.6" />
+										<path d="M4 8h10v10h8M68 40h-10V31h-8" stroke="currentColor" stroke-width="1" opacity="0.8" />
+										<circle cx="4" cy="8" r="2" fill="currentColor" />
+										<circle cx="68" cy="40" r="2" fill="currentColor" />
+									</svg>
+									<span class="blueprint-entry__body">
+										<span class="blueprint-entry__title">Визуальный редактор</span>
+										<span class="blueprint-entry__text">Настройки вокруг живого образца: видно, что меняет каждая</span>
+									</span>
+									<svg class="blueprint-entry__arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+										<path d="M6 3l5 5-5 5" />
+									</svg>
+								</button>
+							{/if}
 							{#if activeDeclarativePage.entries.length > 0}
 								{#if activeDeclarativePage.cardsLayout}
 									<div class="settings-cards">
@@ -649,6 +692,12 @@
 			</div>
 		</main>
 	</div>
+
+	{#if blueprint}
+		{#await loadBlueprint() then { default: Blueprint }}
+			<Blueprint id={blueprint.id} focus={blueprint.focus} entries={blueprintEntries} onclose={() => goBack('blueprint')} />
+		{/await}
+	{/if}
 
 	<!-- Кнопка скрытия окна (fade/peek) -->
 	<button
@@ -1514,7 +1563,105 @@
 		transition:
 			background-color var(--fade),
 			border-color var(--fade),
-			box-shadow var(--fade);
+			box-shadow var(--fade),
+			width 480ms var(--ease-smooth, cubic-bezier(0.2, 0, 0, 1)),
+			height 480ms var(--ease-smooth, cubic-bezier(0.2, 0, 0, 1));
+	}
+
+	/* Визуальный редактор: окно расширяется почти на весь экран, страницы под холстом гаснут (холст красит себя сам) */
+	@media (min-width: 720px) {
+		.window[data-mode='blueprint'] {
+			width: min(1480px, 100%);
+			height: calc(100dvh - 40px);
+		}
+	}
+
+	.window[data-mode='blueprint'] .panes {
+		opacity: 0;
+		transform: scale(0.985);
+	}
+
+	.window[data-mode='blueprint'] :is(.close, .peek) {
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.panes {
+		transition:
+			opacity var(--fade),
+			transform var(--fade);
+	}
+
+	/* Вход в визуальный редактор: строка-карточка с миниатюрой холста */
+	.blueprint-entry {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		width: 100%;
+		margin-bottom: 24px;
+		padding: 10px 14px 10px 10px;
+		border-radius: 12px;
+		background: var(--st-card);
+		box-shadow: var(--st-card-shadow-soft);
+		color: var(--st-text);
+		text-align: left;
+		cursor: pointer;
+		transition: background-color var(--duration-base);
+	}
+
+	.blueprint-entry:hover {
+		background: color-mix(in srgb, var(--st-card), var(--st-text) 4%);
+	}
+
+	.blueprint-entry:active {
+		background: color-mix(in srgb, var(--st-card), var(--st-text) 8%);
+	}
+
+	.blueprint-entry:focus-visible {
+		outline: 2px solid var(--st-accent);
+		outline-offset: 2px;
+	}
+
+	.blueprint-entry__art {
+		flex: none;
+		border-radius: 8px;
+		background:
+			radial-gradient(circle, rgba(255, 255, 255, 0.12) 0.8px, transparent 1.3px) 0 0 / 8px 8px,
+			#1c1c1f;
+		color: #78aeed;
+	}
+
+	/* Миниатюра в цветах холста: у светлой палитры он бумажный */
+	:global(:root[data-theme-mode='light']) .blueprint-entry__art {
+		background:
+			radial-gradient(circle, rgba(0, 0, 0, 0.14) 0.8px, transparent 1.3px) 0 0 / 8px 8px,
+			#ebebed;
+		color: #3584e4;
+	}
+
+	.blueprint-entry__body {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.blueprint-entry__title {
+		font-size: 15px;
+		font-weight: 500;
+		line-height: 20px;
+	}
+
+	.blueprint-entry__text {
+		color: var(--st-muted);
+		font-size: 13px;
+		line-height: 18px;
+	}
+
+	.blueprint-entry__arrow {
+		flex: none;
+		color: var(--st-muted);
 	}
 
 	.window[data-fade='peek'] {
