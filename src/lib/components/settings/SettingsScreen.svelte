@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
+	import { slide as unfold } from 'svelte/transition';
+	import { reducedMotion } from '$lib/motion';
 	import { progressSwipe, swipe, translate } from '$lib/swipe';
 	import AboutSettings from './AboutSettings.svelte';
 	import AccountSettings from './AccountSettings.svelte';
@@ -15,7 +17,7 @@
 	import SettingsRow from './SettingsRow.svelte';
 	import { activeTheme } from '$lib/themes/index.svelte';
 	import { hasThemeComponent, preloadThemeComponent } from '$lib/themes/ThemeLoader.svelte';
-	import { BLUEPRINTS, blueprintOf, type BlueprintId } from './blueprint/config';
+	import { BLUEPRINTS, blueprintOf, shortTitle, type BlueprintId } from './blueprint/config';
 	import { themeSettingsSchema } from '$lib/themes/registry';
 	import { activeThemeSettings } from '$lib/themes/settings.svelte';
 	import { settings } from '$lib/storage/settings.svelte';
@@ -168,6 +170,23 @@
 	// Редактор страницы, если тема умеет рисовать его образец
 	const canBlueprint = (id: BlueprintId | undefined) => (id && hasThemeComponent(activeTheme.chain, BLUEPRINTS[id].component) ? id : undefined);
 	let pageBlueprint = $derived(canBlueprint(activeDeclarativePage?.blueprint));
+	// Настройки, которые есть в визуальном редакторе, на странице свёрнуты в одну группу под остальными: свои видны сразу
+	let pageEntries = $derived.by(() => {
+		const all = activeDeclarativePage?.entries ?? [];
+		const covered = all.filter((entry) => canBlueprint(blueprintOf(entry.field.key)));
+		return { own: all.filter((entry) => !covered.includes(entry)), covered };
+	});
+	let coveredOpenPage = $state<string | null>(null);
+	let coveredOpen = $derived(coveredOpenPage !== null && coveredOpenPage === selectedPageId);
+
+	/** Текущее значение настройки словами: для строки-сводки свёрнутой группы */
+	function valueText(entry: DeclarativeFieldEntry): string {
+		const { field } = entry;
+		const value = entry.getValue();
+		if (field.type === 'toggle') return value ? 'вкл.' : 'выкл.';
+		if (field.type === 'slider') return `${value}${field.unit ?? ''}`;
+		return shortTitle(field.options.find((option) => option.value === value)?.title ?? String(value));
+	}
 
 	let searchIndex = $derived(
 		buildSettingsSearchIndex({
@@ -236,6 +255,8 @@
 		resetSolo();
 		setFolder(item.folderId ?? null);
 		selectedPageId = item.pageId;
+		// Найденная настройка может лежать в свёрнутой группе «В визуальном редакторе»
+		if (item.settingKey && canBlueprint(blueprintOf(item.settingKey))) coveredOpenPage = item.pageId;
 		openedByUser = true;
 		if (currentDevice === 'mobile') {
 			pushSubstate(performMobileBack);
@@ -356,6 +377,16 @@
 		peeking = false;
 	}
 </script>
+
+{#snippet pageFields(entries: DeclarativeFieldEntry[])}
+	{#if activeDeclarativePage?.cardsLayout}
+		<div class="settings-cards">
+			{@render fieldEntries(entries)}
+		</div>
+	{:else}
+		{@render fieldEntries(entries)}
+	{/if}
+{/snippet}
 
 {#snippet fieldEntries(entries: DeclarativeFieldEntry[])}
 	{#each entries as entry (entry.field.key)}
@@ -653,16 +684,43 @@
 									</svg>
 								</button>
 							{/if}
-							{#if activeDeclarativePage.entries.length > 0}
-								{#if activeDeclarativePage.cardsLayout}
-									<div class="settings-cards">
-										{@render fieldEntries(activeDeclarativePage.entries)}
-									</div>
-								{:else}
-									{@render fieldEntries(activeDeclarativePage.entries)}
-								{/if}
-							{:else if activeDeclarativePage.emptyHint}
+							{#if pageEntries.own.length > 0}
+								{@render pageFields(pageEntries.own)}
+							{:else if activeDeclarativePage.emptyHint && !pageEntries.covered.length}
 								<p class="section-hint">{activeDeclarativePage.emptyHint}</p>
+							{/if}
+
+							{#if pageEntries.covered.length > 0}
+								{@const covered = pageEntries.covered}
+								{@const bp = canBlueprint(blueprintOf(covered[0].field.key))}
+								{@const pageId = selectedPageId}
+								<section class="covered">
+									<header class="covered__head">
+										<h3 class="covered__title">В визуальном редакторе</h3>
+										{#if bp && bp !== pageBlueprint}
+											<button class="covered__open" type="button" onclick={() => openBlueprint(bp)}>Открыть редактор</button>
+										{/if}
+									</header>
+									<button
+										class="covered__toggle"
+										type="button"
+										aria-expanded={coveredOpen}
+										onclick={() => (coveredOpenPage = coveredOpen ? null : pageId)}
+									>
+										<span class="covered__body">
+											<span class="covered__label">{coveredOpen ? 'Скрыть' : 'Показать здесь'} · {covered.length}</span>
+											<span class="covered__summary">{covered.map((entry) => `${entry.field.title}: ${valueText(entry)}`).join(' · ')}</span>
+										</span>
+										<svg class="covered__chevron" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+											<path d="M4 6l4 4 4-4" />
+										</svg>
+									</button>
+									{#if coveredOpen}
+										<div class="covered__fields" transition:unfold={{ duration: reducedMotion() ? 0 : 240 }}>
+											{@render pageFields(covered)}
+										</div>
+									{/if}
+								</section>
 							{/if}
 
 							{#if activeDeclarativePage.soloLink}
@@ -1590,6 +1648,107 @@
 		transition:
 			opacity var(--fade),
 			transform var(--fade);
+	}
+
+	/* Свёрнутая группа настроек, которые есть в визуальном редакторе: строка-сводка, по нажатию раскрывается */
+	.covered {
+		margin-top: 36px;
+	}
+
+	.covered:first-child {
+		margin-top: 0;
+	}
+
+	.covered__head {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin: 0 4px 6px;
+	}
+
+	.covered__title {
+		flex: 1;
+		font-size: 17px;
+		font-weight: 500;
+		line-height: 24px;
+	}
+
+	.covered__open {
+		margin: -2px -6px -2px 0;
+		padding: 4px 10px;
+		border-radius: 14px;
+		color: var(--st-accent);
+		font-size: 13px;
+		font-weight: 500;
+		cursor: pointer;
+		transition: background-color var(--duration-base);
+	}
+
+	.covered__open:hover {
+		background: var(--st-hover);
+	}
+
+	.covered__toggle {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		width: 100%;
+		padding: 12px 14px;
+		border-radius: 12px;
+		background: var(--st-card);
+		box-shadow: var(--st-card-shadow-soft);
+		color: var(--st-text);
+		text-align: left;
+		cursor: pointer;
+		transition: background-color var(--duration-base);
+	}
+
+	.covered__toggle:hover {
+		background: color-mix(in srgb, var(--st-card), var(--st-text) 4%);
+	}
+
+	.covered__toggle:focus-visible,
+	.covered__open:focus-visible {
+		outline: 2px solid var(--st-accent);
+		outline-offset: 2px;
+	}
+
+	.covered__body {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.covered__label {
+		font-size: 15px;
+		line-height: 20px;
+	}
+
+	.covered__summary {
+		display: -webkit-box;
+		overflow: hidden;
+		color: var(--st-muted);
+		font-size: 13px;
+		line-height: 18px;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+
+	.covered__chevron {
+		flex: none;
+		color: var(--st-muted);
+		transition: transform var(--duration-base);
+	}
+
+	.covered__toggle[aria-expanded='true'] .covered__chevron {
+		transform: rotate(180deg);
+	}
+
+	.covered__fields {
+		padding-top: 24px;
 	}
 
 	/* Вход в визуальный редактор: строка-карточка с миниатюрой холста */
