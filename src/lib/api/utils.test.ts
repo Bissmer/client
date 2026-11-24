@@ -33,6 +33,7 @@ describe('api/utils', () => {
 		it('возвращает исходную ссылку, если uuid уже является полным URL', () => {
 			expect(getLeonardoUrl('https://example.com/image.png')).toBe('https://example.com/image.png');
 			expect(getLeonardoUrl('http://example.com/image.jpg')).toBe('http://example.com/image.jpg');
+			expect(getLeonardoUrl('data:image/webp;base64,AAAA', { width: 640 })).toBe('data:image/webp;base64,AAAA');
 		});
 
 		it('формирует ссылку на превью по ширине', () => {

@@ -44,7 +44,8 @@ export function getLeonardoUrl(
 	options: { format?: string; width?: number; scale_crop?: string; original?: boolean; animated?: boolean } = {}
 ): string {
 	if (!uuid) return '';
-	if (uuid.startsWith('http://') || uuid.startsWith('https://')) return uuid;
+	// Готовый адрес (http или data:) оставляем как есть
+	if (/^(https?:\/\/|data:)/.test(uuid)) return uuid;
 	if (options.original) {
 		return `https://leonardo.osnova.io/${uuid}/`;
 	}
