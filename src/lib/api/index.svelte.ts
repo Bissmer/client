@@ -12,7 +12,8 @@ import type {
 	SearchSubsite,
 	User
 } from './types';
-import { DTF_VAPID_PUBLIC_KEY, dtfApiProvider } from './providers/dtf';
+import { DTF_VAPID_PUBLIC_KEY, dtfApiProvider as liveDtfProvider } from './providers/dtf';
+import { showcaseProvider } from '../../showcase/provider';
 import { createSourceProvider } from './providers/source';
 import { sourceRegistry } from './sources/registry.svelte';
 import { mergePosts, mergeComments, type CommentAddition } from './sources/merger';
@@ -38,6 +39,8 @@ import { cachePost, cachePosts, isPostFresh, loadPost, peekPost, uncachePost } f
  */
 
 const DTF = 'dtf';
+// Витрина (src/showcase): вымышленные данные вместо DTF, только в сборке с VITE_SHOWCASE=1 (docs/architecture/showcase.md)
+const dtfApiProvider = import.meta.env.VITE_SHOWCASE === '1' ? showcaseProvider : liveDtfProvider;
 const SUBSITE_SEARCH_TTL = 60_000;
 const subsiteCache = new Map<string, { expires: number; promise: Promise<unknown> }>();
 

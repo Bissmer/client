@@ -101,4 +101,5 @@ docs/                           документация
 - [push.md](push.md) — push-уведомления: Web Push DTF, service worker, выход из аккаунта
 - [mobile.md](mobile.md) — мобильное приложение (Capacitor 8, Android, OTA-обновления)
 - [data-sources/](data-sources/README.md) — подключаемые источники
+- [showcase.md](showcase.md) — витрина: сцены на вымышленных данных для рендеров сайта с историей версий
 - [../../decisions/](../../decisions/README.md) — почему так сделано
