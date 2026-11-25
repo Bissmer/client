@@ -4,13 +4,13 @@ import { dtfTargetToPath, parseDtfUrl } from './dtfLinks';
 export interface PushMessage {
 	title: string;
 	body?: string;
-	icon?: string;
 	path: string;
 }
 
 /**
  * Тело пуша DTF: `{ title, body, icon, badge, tag, url }`, где `title` обычно пустой, текст в `body`,
  * а `url` — абсолютная ссылка на dtf.ru. Чего нет в приложении (и битое тело), ведёт в уведомления.
+ * `icon` — логотип DTF: его не берём, у уведомления своя иконка.
  * Модуль без импортов Svelte: его подключает service worker
  */
 export function parsePushMessage(text: string): PushMessage {
@@ -28,7 +28,6 @@ export function parsePushMessage(text: string): PushMessage {
 	return {
 		title: title ?? 'DTF',
 		body: str(data.title) ? str(data.body) : undefined,
-		icon: str(data.icon),
 		path
 	};
 }

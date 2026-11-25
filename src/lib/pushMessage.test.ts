@@ -14,7 +14,6 @@ describe('parsePushMessage', () => {
 		expect(parsePushMessage(text)).toEqual({
 			title: 'DonnerTech ответил на комментарий к посту',
 			body: undefined,
-			icon: 'https://leonardo.osnova.io/43a3c177/',
 			path: '/post/5174801?comment=70242806'
 		});
 	});
@@ -23,7 +22,6 @@ describe('parsePushMessage', () => {
 		expect(parsePushMessage(JSON.stringify({ title: 'DTF', body: 'Новый пост', url: 'https://dtf.ru/games/5220898-atomic' }))).toEqual({
 			title: 'DTF',
 			body: 'Новый пост',
-			icon: undefined,
 			path: '/post/5220898'
 		});
 	});
@@ -31,8 +29,8 @@ describe('parsePushMessage', () => {
 	it('неизвестный адрес, пустое и битое тело ведут в уведомления', () => {
 		expect(parsePushMessage(JSON.stringify({ body: 'Сообщение', url: 'https://dtf.ru/settings/notifications' })).path).toBe('/notifications');
 		expect(parsePushMessage(JSON.stringify({ body: 'Где-то', url: 'https://example.com/1-x' })).path).toBe('/notifications');
-		expect(parsePushMessage('')).toEqual({ title: 'DTF', body: undefined, icon: undefined, path: '/notifications' });
-		expect(parsePushMessage('{не json')).toEqual({ title: 'DTF', body: undefined, icon: undefined, path: '/notifications' });
+		expect(parsePushMessage('')).toEqual({ title: 'DTF', body: undefined, path: '/notifications' });
+		expect(parsePushMessage('{не json')).toEqual({ title: 'DTF', body: undefined, path: '/notifications' });
 		expect(parsePushMessage('null').path).toBe('/notifications');
 	});
 });
