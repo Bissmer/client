@@ -19,7 +19,8 @@ const config: CapacitorConfig = {
 			autoUpdate: 'off',
 			statsUrl: '',
 			resetWhenUpdate: true,
-			autoDeleteFailed: true
+			autoDeleteFailed: true,
+			...(process.env.CAPGO_PUBLIC_KEY ? { publicKey: process.env.CAPGO_PUBLIC_KEY } : {})
 		},
 		SplashScreen: {
 			launchAutoHide: false

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
 	extractChecksumFromDigest,
+	isAllowedReleaseAssetUrl,
 	isNewerShell,
 	isNewerVersion,
 	otaUpdater,
@@ -144,29 +145,47 @@ b620dad35acc74f65f1fea74cfa4ad646c8b98ecf2381c108c969fa6617535c9  bundle.zip
 	});
 
 	describe('parseApkReleaseInfo & isNewerShell', () => {
-		it('извлекает номер сборки из имени APK файла (-b2)', () => {
-			const info = parseApkReleaseInfo([
-				{ name: 'bundle.zip', browser_download_url: 'https://example.com/bundle.zip' },
-				{ name: 'redtf-v0.2.0-b2.apk', browser_download_url: 'https://example.com/redtf.apk' }
-			]);
+		const GH_APK = 'https://github.com/re-dtf/client/releases/download/v0.2.0/redtf-v0.2.0-b2.apk';
+		const APK_HASH = 'c159217566fa72860a57076a27e61c8aeffe9cc97fdcb7767e3b430c12c40e92';
+
+		it('извлекает номер сборки и SHA-256 из имени APK, digest или SHA256SUMS.txt', () => {
+			const info = parseApkReleaseInfo(
+				[
+					{ name: 'bundle.zip', browser_download_url: 'https://github.com/re-dtf/client/releases/download/v0.2.0/bundle.zip' },
+					{ name: 'redtf-v0.2.0-b2.apk', browser_download_url: GH_APK }
+				],
+				null,
+				`${APK_HASH}  redtf-v0.2.0-b2.apk`
+			);
 			expect(info).not.toBeNull();
 			expect(info?.build).toBe(2);
 			expect(info?.filename).toBe('redtf-v0.2.0-b2.apk');
-			expect(info?.url).toBe('https://example.com/redtf.apk');
+			expect(info?.url).toBe(GH_APK);
+			expect(info?.checksum).toBe(APK_HASH);
+		});
+
+		it('отклоняет APK с недоверенных хостов', () => {
+			expect(isAllowedReleaseAssetUrl(GH_APK)).toBe(true);
+			expect(isAllowedReleaseAssetUrl('https://evil.example.com/redtf.apk')).toBe(false);
+			expect(isAllowedReleaseAssetUrl('http://github.com/re-dtf/client/releases/download/v0.2.0/redtf.apk')).toBe(false);
+			expect(
+				parseApkReleaseInfo([{ name: 'redtf-v0.2.0-b2.apk', browser_download_url: 'https://evil.example.com/redtf.apk' }])
+			).toBeNull();
 		});
 
 		it('извлекает номер сборки из описания релиза, если его нет в имени', () => {
 			const info = parseApkReleaseInfo(
-				[{ name: 'redtf-v0.2.0.apk', browser_download_url: 'https://example.com/redtf.apk' }],
+				[{ name: 'redtf-v0.2.0.apk', browser_download_url: GH_APK, digest: `sha256:${APK_HASH}` }],
 				'Релиз с исправлениями.\nNative-Build: 3\nПодробности...'
 			);
 			expect(info).not.toBeNull();
 			expect(info?.build).toBe(3);
+			expect(info?.checksum).toBe(APK_HASH);
 		});
 
 		it('возвращает null, если в ассетах нет APK', () => {
 			const info = parseApkReleaseInfo([
-				{ name: 'bundle.zip', browser_download_url: 'https://example.com/bundle.zip' }
+				{ name: 'bundle.zip', browser_download_url: 'https://github.com/re-dtf/client/releases/download/v0.2.0/bundle.zip' }
 			]);
 			expect(info).toBeNull();
 		});

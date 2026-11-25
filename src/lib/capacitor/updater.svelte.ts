@@ -21,6 +21,25 @@ export interface ApkReleaseInfo {
 	filename: string;
 	build: number | null;
 	version: string | null;
+	checksum?: string | null;
+}
+
+const ALLOWED_RELEASE_HOSTS = new Set([
+	'github.com',
+	'objects.githubusercontent.com',
+	'release-assets.githubusercontent.com',
+	'github-releases.githubusercontent.com'
+]);
+
+/** Разрешаем загрузку релизных ассетов только с HTTPS-хостов GitHub Releases */
+export function isAllowedReleaseAssetUrl(url?: string | null): url is string {
+	if (!url) return false;
+	try {
+		const parsed = new URL(url);
+		return parsed.protocol === 'https:' && ALLOWED_RELEASE_HOSTS.has(parsed.hostname.toLowerCase());
+	} catch {
+		return false;
+	}
 }
 
 /**
@@ -85,14 +104,15 @@ export function isNewerVersion(remote: string, current: string): boolean {
 }
 
 /**
- * Извлекает информацию о файле APK и номере нативной сборки из ассетов и описания релиза.
+ * Извлекает информацию о файле APK, номере нативной сборки и SHA-256 из ассетов и описания релиза.
  */
 export function parseApkReleaseInfo(
-	assets?: Array<{ name?: string; browser_download_url?: string }>,
-	releaseBody?: string | null
+	assets?: Array<{ name?: string; browser_download_url?: string; digest?: string | null }>,
+	releaseBody?: string | null,
+	sha256Sums?: string | null
 ): ApkReleaseInfo | null {
 	const apkAsset = assets?.find((a) => a.name?.toLowerCase().endsWith('.apk'));
-	if (!apkAsset?.browser_download_url || !apkAsset.name) {
+	if (!apkAsset?.browser_download_url || !apkAsset.name || !isAllowedReleaseAssetUrl(apkAsset.browser_download_url)) {
 		return null;
 	}
 
@@ -123,11 +143,16 @@ export function parseApkReleaseInfo(
 		}
 	}
 
+	const checksum =
+		extractChecksumFromDigest(apkAsset.digest) ??
+		(sha256Sums ? parseSha256Sums(sha256Sums, apkAsset.name) : null);
+
 	return {
 		url: apkAsset.browser_download_url,
 		filename: apkAsset.name,
 		build,
-		version
+		version,
+		checksum
 	};
 }
 
@@ -293,17 +318,30 @@ class OtaUpdater {
 			}
 
 			const release = await res.json();
-			shellUpdater.processRelease(release);
+			const assets: Array<{ name?: string; browser_download_url?: string; digest?: string }> = release.assets ?? [];
+
+			// SHA-256 берём из digest ассета, а у старых релизов без него — из SHA256SUMS.txt
+			const sumsUrl = assets.find((a) => a.name === 'SHA256SUMS.txt')?.browser_download_url;
+			const needsSums = assets.some(
+				(a) => (a.name === 'bundle.zip' || a.name?.toLowerCase().endsWith('.apk')) && !extractChecksumFromDigest(a.digest)
+			);
+			let sumsText: string | null = null;
+			if (needsSums && isAllowedReleaseAssetUrl(sumsUrl)) {
+				try {
+					const sumsRes = await fetch(sumsUrl);
+					if (sumsRes.ok) sumsText = await sumsRes.text();
+				} catch (e) {
+					console.warn('[OTA] Failed to fetch SHA256SUMS.txt:', e);
+				}
+			}
+			shellUpdater.processRelease(release, sumsText);
 
 			const remoteVersion = (release.tag_name || release.name || '').trim();
 
 			// Ищем архив bundle.zip среди прикрепленных ассетов
-			const asset = release.assets?.find(
-				(a: { name?: string; browser_download_url?: string; digest?: string }) =>
-					a.name === 'bundle.zip'
-			);
+			const asset = assets.find((a) => a.name === 'bundle.zip');
 
-			if (!asset?.browser_download_url) {
+			if (!asset?.browser_download_url || !isAllowedReleaseAssetUrl(asset.browser_download_url)) {
 				this.status = 'up-to-date';
 				this.lastChecked = now;
 				return shellUpdater.hasUpdate;
@@ -316,23 +354,7 @@ class OtaUpdater {
 			}
 
 			// Контрольная сумма SHA-256 обязательна для Capgo Updater v8+
-			let checksum = extractChecksumFromDigest(asset.digest);
-			if (!checksum) {
-				const sumsAsset = release.assets?.find(
-					(a: { name?: string; browser_download_url?: string }) => a.name === 'SHA256SUMS.txt'
-				);
-				if (sumsAsset?.browser_download_url) {
-					try {
-						const sumsRes = await fetch(sumsAsset.browser_download_url);
-						if (sumsRes.ok) {
-							const sumsText = await sumsRes.text();
-							checksum = parseSha256Sums(sumsText, 'bundle.zip');
-						}
-					} catch (e) {
-						console.warn('[OTA] Failed to fetch SHA256SUMS.txt:', e);
-					}
-				}
-			}
+			const checksum = extractChecksumFromDigest(asset.digest) ?? (sumsText ? parseSha256Sums(sumsText, 'bundle.zip') : null);
 
 			if (!checksum) {
 				throw new Error('Контрольная сумма SHA-256 для bundle.zip не найдена в релизе');
@@ -537,11 +559,11 @@ class ShellUpdater {
 		}).catch(() => {});
 	}
 
-	processRelease(release: any): void {
+	processRelease(release: any, sha256Sums?: string | null): void {
 		// Фоновая проверка не должна сбивать скачивание и готовую к установке сборку
 		if (this.status === 'downloading' || this.status === 'ready') return;
 
-		const info = parseApkReleaseInfo(release?.assets, release?.body);
+		const info = parseApkReleaseInfo(release?.assets, release?.body, sha256Sums);
 		if (!info) {
 			this.status = 'up-to-date';
 			this.availableApk = null;
@@ -576,6 +598,13 @@ class ShellUpdater {
 			return;
 		}
 
+		const sha256 = this.availableApk.checksum;
+		if (!sha256) {
+			this.status = 'available';
+			this.errorMessage = 'Контрольная сумма SHA-256 для APK не найдена в релизе';
+			return;
+		}
+
 		this.status = 'downloading';
 		this.progress = 0;
 		this.loadedBytes = 0;
@@ -584,7 +613,7 @@ class ShellUpdater {
 		this.needsPermission = false;
 
 		try {
-			await NativeInstaller.download({ url, filename });
+			await NativeInstaller.download({ url, filename, sha256 });
 		} catch (e: any) {
 			// Плашка остаётся с кнопкой «Скачать» и причиной сбоя: повторить можно сразу
 			this.status = 'available';

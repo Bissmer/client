@@ -12,7 +12,7 @@ export interface InstallerProgress {
 }
 
 interface NativeInstallerPlugin {
-	download: (options: { url: string; filename: string }) => Promise<void>;
+	download: (options: { url: string; filename: string; sha256: string }) => Promise<void>;
 	cancel: () => Promise<void>;
 	canInstall: () => Promise<{ allowed: boolean }>;
 	openInstallSettings: () => Promise<void>;
