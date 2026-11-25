@@ -130,11 +130,7 @@
 				<div class="proxy-card__top">
 					<div class="proxy-card__title-row">
 						<span class="proxy-card__name">{proxy.name}</span>
-						{#if proxy.id === 'valtown'}
-							<span class="badge badge--open">Открытый</span>
-						{:else if proxy.isPreset}
-							<span class="badge badge--reserve">Резервный</span>
-						{:else}
+						{#if !proxy.isPreset}
 							<span class="badge badge--custom">Свой</span>
 						{/if}
 
@@ -456,11 +452,6 @@
 	.badge--open {
 		background: rgba(31, 138, 59, 0.12);
 		color: #1f8a3b;
-	}
-
-	.badge--reserve {
-		background: rgba(53, 132, 228, 0.12);
-		color: #1c71d8;
 	}
 
 	.badge--custom {

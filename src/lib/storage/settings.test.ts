@@ -232,6 +232,7 @@ describe('settings & shouldVirtualizeComments', () => {
 				const loaded = await import('./settings.svelte');
 				const yandex = expect.objectContaining({
 					id: 'yandex',
+					name: 'Yandex Cloud (резервный)',
 					url: 'https://yandex.example.com',
 					enabled: false,
 					isPreset: true

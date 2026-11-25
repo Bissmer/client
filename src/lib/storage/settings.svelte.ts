@@ -140,9 +140,11 @@ if (!isNative() && DEFAULT_VALTOWN_PROXY_URL) {
 if (!isNative() && yandexProxyUrl) {
 	DEFAULT_PROXIES.push({
 		id: 'yandex',
-		name: 'Yandex Cloud',
+		name: 'Yandex Cloud (резервный)',
 		url: yandexProxyUrl,
 		enabled: false,
+		description:
+			'Резервный шлюз на Яндексе. Выдерживает большие нагрузки, и 100% доступен в РФ, в случае блокировки других вариантов.',
 		isPreset: true
 	});
 }
@@ -204,11 +206,20 @@ export const settings = persistedState<AppSettings>(
 
 // Сохранённый список целиком заменяет список по умолчанию при чтении настроек.
 const yandexProxy = DEFAULT_PROXIES.find((proxy) => proxy.id === 'yandex');
-if (yandexProxy && !settings.value.proxies?.some((proxy) => proxy.id === 'yandex')) {
-	const proxies = [...(settings.value.proxies || [])];
+const savedProxies = settings.value.proxies || [];
+if (yandexProxy && !savedProxies.some((proxy) => proxy.id === 'yandex')) {
+	const proxies = [...savedProxies];
 	const cloudflareIndex = proxies.findIndex((proxy) => proxy.id === 'cloudflare');
 	proxies.splice(cloudflareIndex === -1 ? proxies.length : cloudflareIndex, 0, yandexProxy);
 	settings.patch({ proxies });
+} else if (savedProxies.some((proxy) => proxy.id === 'yandex' && proxy.name === 'Yandex Cloud')) {
+	settings.patch({
+		proxies: savedProxies.map((proxy) =>
+			proxy.id === 'yandex' && proxy.name === 'Yandex Cloud'
+				? { ...proxy, name: 'Yandex Cloud (резервный)' }
+				: proxy
+		)
+	});
 }
 
 /** Список всех активных прокси с непустым URL */
