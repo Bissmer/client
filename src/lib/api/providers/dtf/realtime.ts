@@ -13,6 +13,9 @@ const DEFAULT_PING_TIMEOUT_MS = 20_000;
 const WAKE_PING_TIMEOUT_MS = 5_000;
 const BASE_RECONNECT_MS = 1_000;
 const MAX_RECONNECT_MS = 30_000;
+// Backoff сбрасываем, только если соединение продержалось столько: иначе сервер, который принимает и сразу
+// рвёт связь, получает переподключение раз в секунду
+const STABLE_CONNECTION_MS = 60_000;
 // Соединение живёт ещё немного после последней отписки: при переходе между постами старые
 // каналы уходят раньше, чем появляются новые, и без паузы сокет рвался бы на каждом переходе
 const IDLE_CLOSE_MS = 5_000;
@@ -33,6 +36,7 @@ let socketGen = 0;
 let pingIntervalMs = DEFAULT_PING_INTERVAL_MS;
 let pingTimeoutMs = DEFAULT_PING_TIMEOUT_MS;
 let reconnectAttempts = 0;
+let readyAt = 0;
 
 let connectTimer: ReturnType<typeof setTimeout> | undefined;
 let pingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -40,6 +44,12 @@ let pongTimer: ReturnType<typeof setTimeout> | undefined;
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let envListening = false;
+
+function clampMs(value: unknown, min: number, max: number, fallback: number): number {
+	return typeof value === 'number' && Number.isFinite(value)
+		? Math.min(max, Math.max(min, Math.trunc(value)))
+		: fallback;
+}
 
 function clearTimers() {
 	if (connectTimer !== undefined) clearTimeout(connectTimer);
@@ -181,6 +191,7 @@ function scheduleReconnect() {
 function handleDisconnect(gen: number) {
 	// Поднятое поколение делает повторные вызовы для этого сокета (error + close, таймеры) пустыми
 	if (gen !== socketGen) return;
+	if (state === 'ready' && Date.now() - readyAt >= STABLE_CONNECTION_MS) reconnectAttempts = 0;
 	socketGen++;
 
 	if (connectTimer !== undefined) { clearTimeout(connectTimer); connectTimer = undefined; }
@@ -227,12 +238,8 @@ function handleMessage(gen: number, raw: unknown) {
 			handleDisconnect(gen);
 			return;
 		}
-		pingIntervalMs = typeof info.pingInterval === 'number' && Number.isFinite(info.pingInterval) && info.pingInterval > 0
-			? info.pingInterval
-			: DEFAULT_PING_INTERVAL_MS;
-		pingTimeoutMs = typeof info.pingTimeout === 'number' && Number.isFinite(info.pingTimeout) && info.pingTimeout > 0
-			? info.pingTimeout
-			: DEFAULT_PING_TIMEOUT_MS;
+		pingIntervalMs = clampMs(info.pingInterval, 5_000, 120_000, DEFAULT_PING_INTERVAL_MS);
+		pingTimeoutMs = clampMs(info.pingTimeout, 5_000, 60_000, DEFAULT_PING_TIMEOUT_MS);
 		state = 'eio_open';
 		schedulePing(gen);
 		return;
@@ -260,6 +267,12 @@ function handleMessage(gen: number, raw: unknown) {
 		return;
 	}
 
+	// Socket.IO ERROR ('44'): сервер отказал в подключении, ждать тайм-аута рукопожатия незачем
+	if (raw.startsWith('44')) {
+		handleDisconnect(gen);
+		return;
+	}
+
 	// Socket.IO connect ('40')
 	if (raw === '40' || raw.startsWith('40{')) {
 		if (connectTimer !== undefined) {
@@ -267,7 +280,7 @@ function handleMessage(gen: number, raw: unknown) {
 			connectTimer = undefined;
 		}
 		state = 'ready';
-		reconnectAttempts = 0;
+		readyAt = Date.now();
 
 		for (const channel of channels.keys()) {
 			sendPacket('subscribe', { channel });

@@ -45,7 +45,7 @@ class MockWebSocket {
 		this.readyState = MockWebSocket.CLOSED;
 	}
 
-	emitHandshake(pingInterval = 1000, pingTimeout = 500) {
+	emitHandshake(pingInterval = 25_000, pingTimeout = 20_000) {
 		this.readyState = MockWebSocket.OPEN;
 		this.emitMessage(`0${JSON.stringify({ sid: 'secret-sid-value', pingInterval, pingTimeout })}`);
 	}
@@ -141,7 +141,7 @@ describe('dtf realtime client', () => {
 		const unsub = subscribeChannel('api:v2:comments-101', { onEvent: vi.fn() });
 		const socket = MockWebSocket.instances[0];
 
-		socket.emitHandshake(1000, 400);
+		socket.emitHandshake(5000, 5000);
 		socket.emitReady();
 		socket.sent = [];
 
@@ -151,13 +151,13 @@ describe('dtf realtime client', () => {
 		socket.sent = [];
 
 		// Через pingInterval клиент сам шлёт "2"
-		vi.advanceTimersByTime(1000);
+		vi.advanceTimersByTime(5000);
 		expect(socket.sent).toEqual(['2']);
 
 		// Pong "3" в пределах pingTimeout отменяет отключение и планирует следующий ping
-		vi.advanceTimersByTime(300);
+		vi.advanceTimersByTime(3000);
 		socket.emitMessage('3');
-		vi.advanceTimersByTime(300);
+		vi.advanceTimersByTime(3000);
 		expect(MockWebSocket.instances).toHaveLength(1);
 		expect(socket.closed).toBe(false);
 
@@ -180,17 +180,67 @@ describe('dtf realtime client', () => {
 
 		// 2. Потеря pong после успешного handshake
 		const second = MockWebSocket.instances[1];
-		second.emitHandshake(500, 200);
+		second.emitHandshake(5000, 5000);
 		second.emitReady();
-		vi.advanceTimersByTime(500); // отправлен '2'
+		vi.advanceTimersByTime(5000); // отправлен '2'
 		expect(second.sent).toContain('2');
-		vi.advanceTimersByTime(200); // нет '3' -> disconnect
+		vi.advanceTimersByTime(5000); // нет '3' -> disconnect
 		expect(second.closed).toBe(true);
 
-		// reconnectAttempts сбросился после '40', значит снова 1000ms
-		vi.advanceTimersByTime(1000);
+		// Соединение прожило мало: '40' не сбросил reconnectAttempts, задержка выросла до 2000ms
+		vi.advanceTimersByTime(1999);
+		expect(MockWebSocket.instances).toHaveLength(2);
+		vi.advanceTimersByTime(1);
 		expect(MockWebSocket.instances).toHaveLength(3);
 
+		// 3. После 60s стабильной работы backoff начинается заново
+		const third = MockWebSocket.instances[2];
+		third.emitHandshake(120_000);
+		third.emitReady();
+		vi.advanceTimersByTime(60_000);
+		third.emitClose();
+		vi.advanceTimersByTime(1000);
+		expect(MockWebSocket.instances).toHaveLength(4);
+
+		unsub();
+	});
+
+	it('на отказ сервера "44" отключается сразу, не дожидаясь таймаута handshake', () => {
+		const unsub = subscribeChannel('api:v2:comments-113', { onEvent: vi.fn() });
+		const socket = MockWebSocket.instances[0];
+		socket.emitHandshake();
+		socket.emitMessage('44"Invalid namespace"');
+		expect(socket.closed).toBe(true);
+
+		vi.advanceTimersByTime(1000);
+		expect(MockWebSocket.instances).toHaveLength(2);
+		unsub();
+	});
+
+	it('зажимает pingInterval и pingTimeout из handshake в пределы', () => {
+		const unsub = subscribeChannel('api:v2:comments-114', { onEvent: vi.fn() });
+		const first = MockWebSocket.instances[0];
+		first.emitHandshake(1, 1);
+		first.emitReady();
+		first.sent = [];
+		vi.advanceTimersByTime(4999);
+		expect(first.sent).toEqual([]);
+		vi.advanceTimersByTime(1);
+		expect(first.sent).toEqual(['2']);
+		vi.advanceTimersByTime(4999);
+		expect(first.closed).toBe(false);
+		vi.advanceTimersByTime(1);
+		expect(first.closed).toBe(true);
+
+		vi.advanceTimersByTime(1000);
+		const second = MockWebSocket.instances[1];
+		second.emitHandshake(1e9, 1e9);
+		second.emitReady();
+		second.sent = [];
+		vi.advanceTimersByTime(120_000);
+		expect(second.sent).toEqual(['2']);
+		vi.advanceTimersByTime(60_000);
+		expect(second.closed).toBe(true);
 		unsub();
 	});
 
