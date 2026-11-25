@@ -7,6 +7,9 @@ on:
       - experimental
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: "pages-${{ github.ref }}"
   cancel-in-progress: true
