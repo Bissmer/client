@@ -70,11 +70,41 @@ describe('generate', () => {
 		});
 	});
 
-	it('показывает текст ошибки провайдера, в том числе из массива Google', async () => {
+	it('показывает текст ошибки провайдера, в том числе из массива Google; перегрузку сперва повторяет', async () => {
 		fetchMock.mockResolvedValue(Response.json([{ error: { code: 400, message: 'models/x is not found' } }], { status: 400 }));
 		await expect(generate('hi')).rejects.toThrow('models/x is not found');
-		fetchMock.mockResolvedValue(Response.json([{ error: { message: 'high demand' } }], { status: 503 }));
-		await expect(generate('hi')).rejects.toThrow('Модель сейчас перегружена');
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+
+		vi.useFakeTimers();
+		fetchMock.mockReset();
+		fetchMock.mockImplementation(async () => Response.json([{ error: { message: 'high demand' } }], { status: 503 }));
+		const result = expect(generate('hi')).rejects.toThrow('Модель сейчас перегружена');
+		await vi.runAllTimersAsync();
+		await result;
+		expect(fetchMock).toHaveBeenCalledTimes(4);
+		vi.useRealTimers();
+	});
+
+	it('оборванный ответ модель дописывает с последней целой фразы, а не пишет заново', async () => {
+		vi.useFakeTimers();
+		const overload = '[{\n  "error": {\n    "code": 503,\n    "message": "high demand",\n    "status": "UNAVAILABLE"\n  }\n}\n]\n';
+		fetchMock.mockResolvedValueOnce(stream(delta('• Вырос в деревне.\n• Учил'), delta(' Pascal. Потом сла'), overload));
+		fetchMock.mockResolvedValueOnce(stream(delta('Потом '), overload));
+		fetchMock.mockResolvedValueOnce(stream(delta(' Потом Python.'), delta('\n• Ушёл в IT.'), 'data: [DONE]\n'));
+		const seen: string[] = [];
+		const text = generate('hi', { onText: (t) => seen.push(t) });
+		await vi.runAllTimersAsync();
+
+		expect(await text).toBe('• Вырос в деревне.\n• Учил Pascal. Потом Python.\n• Ушёл в IT.');
+		// Показанный текст не откатывается назад дальше оборванной фразы
+		expect(seen.at(-1)).toBe('• Вырос в деревне.\n• Учил Pascal. Потом Python.\n• Ушёл в IT.');
+		expect(seen).toContain('• Вырос в деревне.\n• Учил Pascal. Потом');
+		const last = JSON.parse(fetchMock.mock.calls[2][1].body).messages;
+		expect(last.slice(1)).toEqual([
+			{ role: 'assistant', content: '• Вырос в деревне.\n• Учил Pascal.' },
+			{ role: 'user', content: expect.stringContaining('Продолжи') }
+		]);
+		vi.useRealTimers();
 	});
 
 	it('без ключа не ходит в сеть', async () => {

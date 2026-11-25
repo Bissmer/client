@@ -89,14 +89,39 @@ async function request(path: string, { body, signal, google = false }: { body?: 
 		if (signal?.aborted) throw e;
 		throw new Error('Не удалось связаться с провайдером: нет сети или он не принимает запросы из браузера');
 	}
-	if (!res.ok) throw new Error(await errorText(res));
+	if (!res.ok) {
+		const message = await errorText(res);
+		throw RETRY_STATUS.has(res.status) ? new Transient(message) : new Error(message);
+	}
 	return res;
+}
+
+// Перегрузка и сбои провайдера обычно проходят за секунды: такие запросы повторяем
+const RETRY_STATUS = new Set([429, 500, 502, 503, 504]);
+const RETRY_DELAYS = [1000, 3000, 6000];
+
+/** Временная ошибка: перегрузка или оборванный ответ, стоит попробовать снова. `partial` — что модель успела написать */
+class Transient extends Error {
+	partial: string;
+	constructor(message: string, partial = '') {
+		super(message);
+		this.partial = partial;
+	}
+}
+
+function pause(ms: number, signal?: AbortSignal) {
+	return new Promise<void>((resolve, reject) => {
+		const timer = setTimeout(resolve, ms);
+		signal?.addEventListener('abort', () => (clearTimeout(timer), reject(signal.reason)), { once: true });
+	});
 }
 
 /** Куски ответа в формате server-sent events: по объекту на строку `data: {…}` */
 async function* events(res: Response): AsyncGenerator<any> {
 	const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
 	let buffer = '';
+	// Google, оборвав поток, дописывает ошибку голым JSON без `data:`
+	let rest = '';
 	for (;;) {
 		const { value, done } = await reader.read();
 		// Последняя строка может прийти без перевода строки
@@ -105,15 +130,64 @@ async function* events(res: Response): AsyncGenerator<any> {
 		for (const line of lines) {
 			const data = line.match(/^data:\s*(.+)/)?.[1].trim();
 			if (data && data !== '[DONE]') yield JSON.parse(data);
+			else if (!data && !/^(\w+:|:)/.test(line)) rest += line;
 		}
-		if (done) return;
+		if (done) break;
+	}
+	if (!rest.trim()) return;
+	const raw = (() => {
+		try {
+			return JSON.parse(rest);
+		} catch {
+			return null;
+		}
+	})();
+	yield { error: (Array.isArray(raw) ? raw[0] : raw)?.error ?? {} };
+}
+
+const CONTINUE = 'Ответ оборвался. Продолжи его ровно с того места, где он остановился: не повторяй уже написанное и ничего не пиши перед продолжением.';
+
+/** Начало ответа до последней целой строки или фразы: с него модель продолжит после обрыва */
+function wholePart(text: string): string {
+	let end = text.lastIndexOf('\n') + 1;
+	for (const m of text.matchAll(/[.!?…]+[»")]*(?=\s|$)/g)) end = Math.max(end, m.index + m[0].length);
+	return text.slice(0, end);
+}
+
+/** Склеивает написанное до обрыва с продолжением: новый пункт списка — с новой строки, остальное — через пробел */
+function glue(done: string, rest: string): string {
+	rest = rest.trimStart();
+	if (!done || !rest) return done.trimEnd() || rest;
+	return done.trimEnd() + (done.endsWith('\n') || /^[•*\-–]\s/.test(rest) ? '\n' : ' ') + rest;
+}
+
+/**
+ * Текст от модели через `/chat/completions`. Перегрузку и оборванный поток повторяет с паузами.
+ * Оборванный текст не пропадает: модель дописывает его с последней целой фразы (кроме JSON, его пишет заново)
+ */
+export async function generate(input: string | Message[], options: GenerateOptions = {}): Promise<string> {
+	const { signal, onText, json } = options;
+	const messages: Message[] = typeof input === 'string' ? [{ role: 'user', content: input }] : input;
+	let done = '';
+	for (let i = 0; ; i++) {
+		try {
+			const rest = await attempt(done ? [...messages, { role: 'assistant', content: done.trimEnd() }, { role: 'user', content: CONTINUE }] : messages, {
+				...options,
+				onText: onText && ((text) => onText(glue(done, text)))
+			});
+			const answer = glue(done, rest);
+			if (!answer) throw new Error('Модель вернула пустой ответ');
+			return answer;
+		} catch (e) {
+			if (!(e instanceof Transient) || signal?.aborted || i === RETRY_DELAYS.length) throw e;
+			if (!json) done = wholePart(glue(done, e.partial));
+		}
+		await pause(RETRY_DELAYS[i], signal);
 	}
 }
 
-/** Текст от модели через `/chat/completions` */
-export async function generate(input: string | Message[], options: GenerateOptions = {}): Promise<string> {
-	const { system, temperature, json, signal, onText } = options;
-	const messages: Message[] = typeof input === 'string' ? [{ role: 'user', content: input }] : input;
+/** Один запрос: ответ без размышлений, может быть пустым */
+async function attempt(messages: Message[], { system, temperature, json, signal, onText }: GenerateOptions): Promise<string> {
 	const res = await request('/chat/completions', {
 		body: {
 			model: intelligence.endpoint.models.llm,
@@ -127,20 +201,25 @@ export async function generate(input: string | Message[], options: GenerateOptio
 
 	let text = '';
 	if (onText) {
-		for await (const chunk of events(res)) {
-			if (chunk.error) throw new Error(chunk.error.message ?? 'Провайдер прервал ответ');
-			const delta = chunk.choices?.[0]?.delta?.content;
-			if (typeof delta !== 'string' || !delta) continue;
-			text += delta;
-			// Недописанный тег в конце («<thi») ещё не ясно чем станет: не показываем
-			onText(stripThinking(text.replace(/<\/?[a-z]*$/i, '')));
+		try {
+			for await (const chunk of events(res)) {
+				if (chunk.error) throw new Transient(STATUS_TEXT[chunk.error.code] ?? chunk.error.message ?? 'Провайдер оборвал ответ, попробуйте ещё раз');
+				const delta = chunk.choices?.[0]?.delta?.content;
+				if (typeof delta !== 'string' || !delta) continue;
+				text += delta;
+				// Недописанный тег в конце («<thi») ещё не ясно чем станет: не показываем
+				onText(stripThinking(text.replace(/<\/?[a-z]*$/i, '')));
+			}
+		} catch (e) {
+			if (signal?.aborted || e instanceof SyntaxError) throw e;
+			// Провайдер или связь оборвали ответ посреди текста
+			const partial = stripThinking(text);
+			throw new Transient(e instanceof Transient ? e.message : 'Связь с провайдером оборвалась, попробуйте ещё раз', partial);
 		}
 	} else {
 		text = (await res.json())?.choices?.[0]?.message?.content ?? '';
 	}
-	const answer = stripThinking(text);
-	if (!answer) throw new Error('Модель вернула пустой ответ');
-	return answer;
+	return stripThinking(text);
 }
 
 /**
