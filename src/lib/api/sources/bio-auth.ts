@@ -8,11 +8,21 @@ export const BIO_CLEANUP_TTL_MS = 10 * 60000; // 10 minutes
 export const BIO_VERIFY_MAX_ATTEMPTS = 5;
 export const BIO_VERIFY_RETRY_DELAY_MS = 10000;
 
+const BIO_CODE_RE = /^[A-Za-z0-9:_-]{6,64}$/;
+
+/** Допустимый код подтверждения: короткий токен без пробелов, URL, переносов и спецсимволов */
+export function isValidBioCode(code: unknown): code is string {
+	return typeof code === 'string' && BIO_CODE_RE.test(code);
+}
+
 function escapeRegExp(string: string) {
 	return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export function getBioInjection(code: string): string {
+	if (!isValidBioCode(code)) {
+		throw new Error('Источник вернул некорректный код подтверждения');
+	}
 	return `\n\n[${code}]\nЭто токен авторизации re:connect (reDTF).\nУдалите его, если он не удалился автоматически.`;
 }
 
@@ -72,8 +82,8 @@ export async function startBioVerification(source: SourceState, signal?: AbortSi
 		throw new Error('Failed to start challenge: ' + e.message);
 	}
 
-	const code = challengeResponse.code;
-	if (!code) throw new Error('Source did not return a verification code');
+	const code = challengeResponse?.code;
+	if (!isValidBioCode(code)) throw new Error('Источник вернул некорректный код подтверждения');
 
 	if (signal?.aborted) {
 		throw new Error('Verification cancelled');
@@ -129,12 +139,13 @@ export async function cleanupHangingBio(force: boolean = false): Promise<void> {
 			if (me && me.id === cleanup.dtfUserId) {
 				// We are the same user, restore bio safely without overwriting manual changes
 				const currentBio = me.description || '';
-				const safeCode = escapeRegExp(cleanup.code);
-				const injectionRegex = new RegExp(`\\s*\\[${safeCode}\\][\\s\\S]*?Удалите его, если он не удалился автоматически\\.`);
-				
-				if (injectionRegex.test(currentBio)) {
-					const cleanBio = currentBio.replace(injectionRegex, '');
-					await api.updateBio(cleanBio, cleanup.dtfUserId);
+				if (isValidBioCode(cleanup.code)) {
+					const safeCode = escapeRegExp(cleanup.code);
+					const injectionRegex = new RegExp(`\\s*\\[${safeCode}\\]\\s*Это токен авторизации re:connect \\(reDTF\\)\\.\\s*Удалите его, если он не удалился автоматически\\.`);
+					if (injectionRegex.test(currentBio)) {
+						const cleanBio = currentBio.replace(injectionRegex, '');
+						await api.updateBio(cleanBio, cleanup.dtfUserId);
+					}
 				}
 				sourceStorage.pendingBioCleanup = null;
 			} else if (me && me.id !== cleanup.dtfUserId) {
