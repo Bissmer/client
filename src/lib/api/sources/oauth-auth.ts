@@ -1,5 +1,5 @@
 import { sourceStorage } from '$lib/storage/sources.svelte';
-import { isSecureApiUrl } from './types';
+import { isSecureUrl } from '$lib/secureUrl';
 import type { SourceState } from './types';
 import { resolve } from '$app/paths';
 
@@ -44,7 +44,7 @@ export async function startOAuth2PKCE(source: SourceState): Promise<void> {
 	}
 
 	const oauth2 = source.manifest.auth.oauth2;
-	if (!isSecureApiUrl(oauth2.authorizationUrl) || !isSecureApiUrl(oauth2.tokenUrl)) {
+	if (!isSecureUrl(oauth2.authorizationUrl) || !isSecureUrl(oauth2.tokenUrl)) {
 		throw new Error('Некорректный или небезопасный URL авторизации OAuth2');
 	}
 	
@@ -151,7 +151,7 @@ export async function startOAuth2PKCE(source: SourceState): Promise<void> {
 
 async function exchangeCodeForToken(source: SourceState, code: string, codeVerifier: string, redirectUri: string) {
 	const oauth2 = source.manifest.auth.oauth2!;
-	if (!isSecureApiUrl(oauth2.tokenUrl)) {
+	if (!isSecureUrl(oauth2.tokenUrl)) {
 		throw new Error('Некорректный или небезопасный URL обмена токена OAuth2');
 	}
 	const tokenUrl = new URL(oauth2.tokenUrl).href;

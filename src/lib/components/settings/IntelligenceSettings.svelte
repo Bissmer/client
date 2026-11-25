@@ -132,8 +132,12 @@
 
 				{#if !provider.keyUrl}
 					{@render entry('intelligence-url', 'Адрес API', endpoint.baseUrl, (v) => {
-						intelligence.setBaseUrl(v);
-						refresh();
+						try {
+							intelligence.setBaseUrl(v);
+							refresh();
+						} catch (e) {
+							check = { error: e instanceof Error ? e.message : 'Некорректный адрес API' };
+						}
 					}, { type: 'url', placeholder: provider.baseUrl })}
 				{/if}
 			{/key}

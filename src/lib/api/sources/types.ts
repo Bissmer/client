@@ -1,3 +1,5 @@
+import { isSecureUrl } from '$lib/secureUrl';
+
 /**
  * Тип авторизации источника данных.
  * - 'none': публичный API, авторизация не требуется.
@@ -152,20 +154,6 @@ function isSafeWebUrl(url: string): boolean {
 	try {
 		const parsed = new URL(url);
 		return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-	} catch {
-		return false;
-	}
-}
-
-/**
- * Проверяет, является ли URL безопасным адресом API (https или http://localhost).
- */
-export function isSecureApiUrl(urlStr: string): boolean {
-	try {
-		const parsed = new URL(urlStr);
-		return parsed.protocol === 'https:' || 
-			(parsed.protocol === 'http:' && 
-			(parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]'));
 	} catch {
 		return false;
 	}
@@ -346,7 +334,7 @@ export function isSourceManifest(obj: unknown, isBuiltin = false): obj is Source
 	if (typeof api.baseUrl !== 'string' || api.baseUrl.trim() === '') {
 		return false;
 	}
-	if (!isSecureApiUrl(api.baseUrl)) {
+	if (!isSecureUrl(api.baseUrl)) {
 		return false;
 	}
 	if (api.defaultHeaders !== undefined) {
@@ -416,13 +404,13 @@ export function isSourceManifest(obj: unknown, isBuiltin = false): obj is Source
 		if (typeof oa.authorizationUrl !== 'string' || oa.authorizationUrl.trim() === '') {
 			return false;
 		}
-		if (!isSecureApiUrl(oa.authorizationUrl)) {
+		if (!isSecureUrl(oa.authorizationUrl)) {
 			return false;
 		}
 		if (typeof oa.tokenUrl !== 'string' || oa.tokenUrl.trim() === '') {
 			return false;
 		}
-		if (!isSecureApiUrl(oa.tokenUrl)) {
+		if (!isSecureUrl(oa.tokenUrl)) {
 			return false;
 		}
 		if (typeof oa.clientId !== 'string' || oa.clientId.trim() === '') {

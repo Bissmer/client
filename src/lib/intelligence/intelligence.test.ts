@@ -186,6 +186,13 @@ describe('настройки провайдера', () => {
 		// Локальному серверу ключ не нужен
 		expect(intelligence.connected).toBe(true);
 	});
+
+	it('отклоняет незащищённый HTTP для удалённого сервера, но разрешает localhost', () => {
+		intelligence.setProvider('custom');
+		expect(() => intelligence.setBaseUrl('http://remote-ai.example.com/v1')).toThrow('HTTPS');
+		intelligence.setBaseUrl('http://localhost:11434/v1/');
+		expect(intelligence.endpoint.baseUrl).toBe('http://localhost:11434/v1');
+	});
 });
 
 describe('модели и текст поста', () => {

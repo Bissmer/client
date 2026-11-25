@@ -1,4 +1,5 @@
 import { isSourceManifest, type SourceManifest } from './types';
+import { isSecureUrl } from '$lib/secureUrl';
 
 /**
  * Валидирует структуру манифеста источника данных.
@@ -32,21 +33,6 @@ export function resolveGitHubUrl(shortUrl: string): string {
 	const filePath = segments.slice(3).join('/') || 'redtf-source.json';
 
 	return `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${filePath}`;
-}
-
-/**
- * Вспомогательная функция для проверки безопасности URL.
- * Допускает https:// протокол, а также http://localhost для локальной разработки.
- */
-function isSecureUrl(urlStr: string): boolean {
-	try {
-		const parsed = new URL(urlStr);
-		return parsed.protocol === 'https:' ||
-			(parsed.protocol === 'http:' &&
-			(parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]'));
-	} catch {
-		return false;
-	}
 }
 
 /**

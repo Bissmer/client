@@ -21,6 +21,7 @@
 
 	let editingId = $state<string | null>(null);
 	let editUrlValue = $state('');
+	let editError = $state('');
 
 	let testResults = $state<
 		Record<string, { ok?: boolean; latencyMs?: number; error?: string; loading?: boolean }>
@@ -60,13 +61,19 @@
 	}
 
 	function handleSaveEdit(id: string) {
+		editError = '';
 		const target = proxies.find((p) => p.id === id);
 		if (!target || target.isPreset) {
 			editingId = null;
 			return;
 		}
 		const trimmed = editUrlValue.trim();
-		updateProxyUrl(id, trimmed);
+		try {
+			updateProxyUrl(id, trimmed);
+		} catch (err: unknown) {
+			editError = err instanceof Error ? err.message : 'Некорректный адрес URL';
+			return;
+		}
 		editingId = null;
 		const updated = proxies.find((p) => p.id === id);
 		if (updated?.url) {
@@ -182,11 +189,15 @@
 								class="mini-btn"
 								onclick={() => {
 									editingId = null;
+									editError = '';
 								}}
 							>
 								Отмена
 							</button>
 						</form>
+						{#if editError}
+							<div class="add-form__error">{editError}</div>
+						{/if}
 					{:else}
 						<div class="url-display">
 							{#if proxy.url}

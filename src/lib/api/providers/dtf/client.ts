@@ -3,6 +3,7 @@ import { authStorage } from '$lib/storage/auth.svelte';
 import { settings, getEnabledProxies, waitForProxyConfirmation, type ProxyItem } from '$lib/storage/settings.svelte';
 import { checkAndConsumeSearchLimit } from '$lib/storage/searchLimit.svelte';
 import { isNative } from '$lib/capacitor';
+import { isSecureUrl } from '$lib/secureUrl';
 import { CapacitorHttp } from '@capacitor/core';
 import { ApiError, ProxyError } from '../../errors';
 import type { UploadOptions } from '../../types';
@@ -44,6 +45,11 @@ export async function fetchWithProxyFailover(
 	const cleanPath = path.startsWith('/') ? path : `/${path}`;
 
 	for (const proxy of enabled) {
+		// Прокси, добавленный по http до проверки при вводе: токен по открытому каналу не шлём
+		if (!isSecureUrl(proxy.url)) {
+			errors.push(`${proxy.name}: для удалённого прокси требуется HTTPS`);
+			continue;
+		}
 		const base = proxy.url.replace(/\/+$/, '');
 		const targetUrl = `${base}${cleanPath}`;
 		const controller = new AbortController();

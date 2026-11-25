@@ -1,4 +1,5 @@
 import { persistedState } from './persisted.svelte';
+import { isSecureUrl } from '$lib/secureUrl';
 
 /*
  * Настройки Generative Intelligence: включено ли, какой провайдер выбран, и у каждого провайдера свои адрес и модели.
@@ -88,10 +89,13 @@ export interface Endpoint {
 const settings = persistedState<IntelligenceSettings>('redtf:settings:intelligence', { enabled: false, providerId: 'google', providers: {} });
 const keys = persistedState<Partial<Record<ProviderId, string>>>('redtf:secrets:intelligence-keys', {});
 
-/** «api.example.com/v1/» → «https://api.example.com/v1» */
+/** «api.example.com/v1/» → «https://api.example.com/v1»; для удалённых серверов разрешён только HTTPS */
 function normalizeBaseUrl(raw: string): string {
-	const url = raw.trim().replace(/\/+$/, '');
-	return !url || /^https?:\/\//i.test(url) ? url : `https://${url}`;
+	let url = raw.trim().replace(/\/+$/, '');
+	if (!url) return '';
+	if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = `https://${url}`;
+	if (!isSecureUrl(url)) throw new Error('Для удалённого сервера требуется HTTPS');
+	return url;
 }
 
 /** Правка своих значений выбранного провайдера */

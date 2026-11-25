@@ -1,6 +1,7 @@
 import type { Post } from '$lib/api/types';
 import { getLeonardoUrl, isAnimatedMedia } from '$lib/api/utils';
 import { intelligence, type Role } from '$lib/storage/intelligence.svelte';
+import { isSecureUrl } from '$lib/secureUrl';
 
 /*
  * Generative Intelligence: запросы к OpenAI-совместимому API выбранного провайдера прямо из браузера.
@@ -79,6 +80,7 @@ async function errorText(res: Response): Promise<string> {
 async function request(path: string, { body, signal, google = false }: { body?: object; signal?: AbortSignal; google?: boolean } = {}): Promise<Response> {
 	if (!intelligence.connected) throw new Error('Укажите ключ провайдера в настройках Generative Intelligence');
 	const { baseUrl, apiKey } = intelligence.endpoint;
+	if (!isSecureUrl(baseUrl)) throw new Error('Для удалённого сервера требуется HTTPS');
 	const headers: Record<string, string> = body ? { 'Content-Type': 'application/json' } : {};
 	if (apiKey && google) headers['x-goog-api-key'] = apiKey;
 	else if (apiKey) headers.Authorization = `Bearer ${apiKey}`;

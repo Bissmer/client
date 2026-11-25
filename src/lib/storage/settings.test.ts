@@ -423,11 +423,20 @@ describe('settings & shouldVirtualizeComments', () => {
 			expect(found?.name).toBe('Мой воркер');
 		});
 
-		it('addCustomProxy выбрасывает ошибку при пустом или некорректном URL', () => {
+		it('addCustomProxy выбрасывает ошибку при пустом, некорректном или незащищённом удалённом HTTP URL', () => {
 			expect(() => addCustomProxy('')).toThrow('Укажите адрес прокси-сервера');
 			expect(() => addCustomProxy('   ')).toThrow('Укажите адрес прокси-сервера');
 			expect(() => addCustomProxy('http://')).toThrow('Некорректный адрес URL');
 			expect(() => addCustomProxy('https:// broken host')).toThrow('Некорректный адрес URL');
+			expect(() => addCustomProxy('http://proxy.example.com')).toThrow('HTTPS');
+			expect(() => addCustomProxy('ftp://proxy.example.com')).toThrow('HTTPS');
+			expect(addCustomProxy('http://localhost:8787').url).toBe('http://localhost:8787');
+		});
+
+		it('updateProxyUrl отклоняет незащищённый удалённый HTTP URL', () => {
+			const custom = addCustomProxy('https://custom.example.com');
+			expect(() => updateProxyUrl(custom.id, 'http://proxy.example.com')).toThrow('HTTPS');
+			expect(settings.value.proxies.find((p) => p.id === custom.id)?.url).toBe('https://custom.example.com');
 		});
 
 		it('removeCustomProxy удаляет пользовательский прокси', () => {

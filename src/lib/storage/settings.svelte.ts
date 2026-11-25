@@ -2,6 +2,7 @@ import { untrack } from 'svelte';
 import { DEFAULT_THEME, SETTINGS_VERSION } from './defaults';
 export { DEFAULT_THEME } from './defaults';
 import { persistedState } from './persisted.svelte';
+import { isSecureUrl } from '$lib/secureUrl';
 import { setupCompleted } from './setup.svelte';
 import { authStorage } from './auth.svelte';
 import { isNative } from '$lib/capacitor';
@@ -328,13 +329,26 @@ export function toggleProxy(id: string, enabled?: boolean) {
 	settings.patch({ proxies: next });
 }
 
-/** Обновить URL пользовательского прокси */
-export function updateProxyUrl(id: string, rawUrl: string) {
+function normalizeProxyUrl(rawUrl: string): string {
 	let url = rawUrl.trim();
-	if (url && !/^https?:\/\//i.test(url)) {
+	if (!url) return '';
+	if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) {
 		url = `https://${url}`;
 	}
 	url = url.replace(/\/+$/, '');
+
+	try {
+		if (!new URL(url).hostname) throw new Error();
+	} catch {
+		throw new Error('Некорректный адрес URL');
+	}
+	if (!isSecureUrl(url)) throw new Error('Для удалённого прокси требуется HTTPS');
+	return url;
+}
+
+/** Обновить URL пользовательского прокси */
+export function updateProxyUrl(id: string, rawUrl: string) {
+	const url = normalizeProxyUrl(rawUrl);
 	const current = untrack(() => settings.value.proxies) || [];
 	const next = current.map((p) => (p.id === id && !p.isPreset ? { ...p, url } : p));
 	settings.patch({ proxies: next });
@@ -379,22 +393,12 @@ export function applyDefaultProxySettings() {
 
 /** Добавить собственный прокси */
 export function addCustomProxy(rawUrl: string, customName?: string, makePrimary = false): ProxyItem {
-	let url = rawUrl.trim();
-	if (!url) {
+	const trimmed = rawUrl.trim();
+	if (!trimmed) {
 		throw new Error('Укажите адрес прокси-сервера');
 	}
-	if (!/^https?:\/\//i.test(url)) {
-		url = `https://${url}`;
-	}
-	url = url.replace(/\/+$/, '');
-
-	let parsed: URL;
-	try {
-		parsed = new URL(url);
-		if (!parsed.hostname) throw new Error();
-	} catch {
-		throw new Error('Некорректный адрес URL');
-	}
+	const url = normalizeProxyUrl(trimmed);
+	const parsed = new URL(url);
 
 	const name = customName?.trim() || parsed.hostname || 'Свой прокси';
 
