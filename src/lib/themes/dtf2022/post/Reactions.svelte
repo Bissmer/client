@@ -179,7 +179,7 @@
 		gap: 8px;
 		overflow-x: auto;
 		white-space: nowrap;
-		/* место под рост таблетки при наведении и нажатии, иначе её обрежет overflow */
+		/* место под проседание таблетки при нажатии, иначе её обрежет overflow */
 		padding: 3px 4px;
 		margin: -1px -4px;
 		scrollbar-width: none;
@@ -190,7 +190,7 @@
 		display: none;
 	}
 
-	/* Реакция — таблетка: иконка и число на светлой подложке; поставленная подсвечена синим с контуром */
+	/* Реакция — таблетка: иконка и число на светлой подложке; поставленная залита синим с белым числом */
 	.post-reaction {
 		display: inline-flex;
 		align-items: center;
@@ -200,13 +200,17 @@
 		padding: 0 11px 0 7px;
 		border-radius: 14px;
 		background-color: var(--bg-card-hover);
-		box-shadow: inset 0 0 0 1px transparent;
 		color: var(--text-muted);
 		font-size: 15px;
 		cursor: pointer;
 		transition:
 			background-color 0.15s,
-			box-shadow 0.15s;
+			color 0.15s,
+			transform 0.15s;
+	}
+
+	.post-reaction:active {
+		transform: scale(0.96);
 	}
 
 	@media (hover: hover) {
@@ -215,13 +219,13 @@
 		}
 
 		.post-reaction--active:hover {
-			background-color: var(--bg-reaction-active-hover);
+			background-color: var(--color-blue-hover);
 		}
 	}
 
 	.post-reaction--active {
-		background-color: var(--bg-reaction-active);
-		box-shadow: inset 0 0 0 1px var(--border-reaction-active);
+		background-color: var(--color-blue);
+		color: #fff;
 	}
 
 	.post-reaction__icon {
@@ -239,10 +243,6 @@
 		position: relative;
 		top: 0.5px;
 		font-variant-numeric: tabular-nums;
-	}
-
-	.post-reaction--active .post-reaction__count {
-		color: var(--color-blue);
 	}
 
 	/* Кнопка «добавить»: круглая, плюс поворачивается в крестик, пока открыта панель */

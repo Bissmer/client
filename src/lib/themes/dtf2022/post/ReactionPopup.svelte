@@ -303,17 +303,18 @@
 		color: var(--text-muted);
 		font-size: 13px;
 		cursor: pointer;
-		transition: background-color 0.15s, box-shadow 0.15s;
+		transition: background-color 0.15s, color 0.15s;
 	}
 
 	.reaction-pill:hover {
 		background-color: var(--bg-reaction-hover);
 	}
 
-	.reaction-pill--active {
-		background-color: var(--bg-reaction-active);
-		box-shadow: inset 0 0 0 1px var(--border-reaction-active);
-		color: var(--color-blue);
+	/* Поставленная залита синим, как в ряду реакций под постом */
+	.reaction-pill--active,
+	.reaction-pill--active:hover {
+		background-color: var(--color-blue);
+		color: #fff;
 	}
 
 	.reaction-pill img,
