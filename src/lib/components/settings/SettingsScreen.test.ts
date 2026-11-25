@@ -206,9 +206,12 @@ describe('SettingsScreen', () => {
 	it('верхняя панель на смартфоне показывает свои настройки, на десктопе их нет', () => {
 		const props = { onclose: () => {}, section: 'interface', page: 'interface-top-bar' };
 		const mobile = render(SettingsScreen, { props: { ...props, device: 'mobile' } }).body;
-		for (const text of ['Вид верхней панели', 'Как на сайте', 'experimental', 'Блюр верхней панели', 'Заголовок поста в верхней панели', 'Скрывать верхнюю панель при прокрутке']) {
+		for (const text of ['Вид верхней панели', 'Блюр верхней панели', 'Заголовок поста в верхней панели', 'Скрывать верхнюю панель при прокрутке']) {
 			expect(mobile).toContain(text);
 		}
+		// Вид панели и блюр есть на образце шапки: они свёрнуты в группу редактора, их варианты не раскрыты
+		expect(mobile).toContain('В визуальном редакторе');
+		expect(mobile).not.toContain('Как на сайте');
 
 		const desktop = render(SettingsScreen, { props: { ...props, device: 'desktop' } }).body;
 		expect(desktop).toContain('Блюр верхней панели');

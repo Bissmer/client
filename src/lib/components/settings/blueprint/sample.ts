@@ -1,4 +1,4 @@
-import type { CommentTreeItem, CurrentUser } from '$lib/api/types';
+import type { CommentTreeItem, CurrentUser, Post } from '$lib/api/types';
 import { getLeonardoUrl } from '$lib/api/utils';
 import type { Remark } from '$lib/storage/remarks.svelte';
 
@@ -60,4 +60,40 @@ export function sampleComments(me: CurrentUser | null | undefined, plusBadgeId: 
 			children: [reply]
 		}
 	];
+}
+
+/**
+ * Образец поста для шапки, поста и нижней панели: короткая запись с лидом, широкой картинкой и оценками.
+ * Под шапкой и над нижней панелью он лежит фоном, на нём видно прозрачность панелей
+ */
+export function samplePost({ longNames }: Pick<SampleOptions, 'longNames'>): Post {
+	return {
+		id: -1,
+		sourceId: 'dtf',
+		title: 'Трейлер к релизу: игру показали в последний раз перед выходом',
+		blocks: [
+			{ type: 'text', cover: true, data: { text: '<p>Разработчики выпустили финальный ролик и подтвердили дату. Предзаказы откроются на этой неделе.</p>' } },
+			{
+				type: 'media',
+				cover: true,
+				data: { items: [{ title: '', image: { type: 'image', data: { uuid: '1161d1cf-d4de-5d1b-9aef-84adbd77d04b', width: 1280, height: 720, type: 'jpg', color: '141216' } } }] }
+			},
+			{ type: 'text', data: { text: '<p>В ролике показали новые локации и одного из противников. Обзоры выйдут за день до релиза.</p>' } }
+		],
+		author: { id: -3, name: longNames ? 'Обозреватель с очень длинным ником' : 'Обозреватель' },
+		subsite: { id: -4, name: 'Игры', avatarUrl: getLeonardoUrl('e5348320-b11a-9419-fb85-f7b63e2de194', { scale_crop: '64x64' }) },
+		createdAt: new Date(Date.now() - 130 * 60_000).toISOString(),
+		commentsCount: 24,
+		repostsCount: 3,
+		favoritesCount: 5,
+		viewsCount: 3200,
+		reactions: {
+			counters: [
+				{ id: 1, count: 41 },
+				{ id: 2, count: 9 },
+				{ id: 4, count: 3 }
+			],
+			reactionId: 0
+		}
+	};
 }

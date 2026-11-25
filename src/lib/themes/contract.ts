@@ -12,7 +12,7 @@ export type BookmarkItem = { kind: 'post'; item: Post } | { kind: 'comment'; ite
  *
  * Обязательные: Header, EditorialNews, FeedTabs, Post, Comments, Profile, Notifications, TagPage, RepostsPage, SearchPage, DraftsPage, BookmarksPage, LoginModal, NetworkErrorModal, EditorScreen, Spinner, ReloadPrompt.
  * Необязательные (если нет, ядро обходится без них): MainLayout, Lightbox.
- * Необязательные, которых без темы просто нет на экране: FeedNotice, Recommendations, AccountPage, ScreenBar, PagePeek, CommentPreview.
+ * Необязательные, которых без темы просто нет на экране: FeedNotice, Recommendations, AccountPage, ScreenBar, PagePeek, образцы визуального редактора (CommentPreview, HeaderPreview, PostPagePreview, MobileBarPreview).
  * Форк темы (`extends`) может не иметь ничего из этого и взять недостающее у основы.
  */
 export interface ThemeComponents {
@@ -60,6 +60,12 @@ export interface ThemeComponents {
 	 * Без компонента редактора комментариев нет
 	 */
 	CommentPreview: { comments: CommentTreeItem[] };
+	/** Образец шапки (на телефоне — верхней панели) для визуального редактора; `post` лежит под ней фоном, на нём видно прозрачность. Части — как у `CommentPreview` */
+	HeaderPreview: { post: Post };
+	/** Образец страницы поста для визуального редактора: без комментариев и действий. Части — как у `CommentPreview` */
+	PostPagePreview: { post: Post };
+	/** Образец нижней панели телефона для визуального редактора; `post` лежит под ней фоном. Части — как у `CommentPreview` */
+	MobileBarPreview: { post: Post };
 	/** Плеер блока `audio` внутри поста (`data` — данные блока): форк может нарисовать свой, иначе берётся плеер основы */
 	AudioBlock: { data: any };
 	Comments: {

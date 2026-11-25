@@ -17,7 +17,7 @@
 	import SettingsRow from './SettingsRow.svelte';
 	import { activeTheme } from '$lib/themes/index.svelte';
 	import { hasThemeComponent, preloadThemeComponent } from '$lib/themes/ThemeLoader.svelte';
-	import { BLUEPRINTS, blueprintOf, shortTitle, type BlueprintId } from './blueprint/config';
+	import { BLUEPRINT_IDS, BLUEPRINTS, blueprintOf, shortTitle, type BlueprintId } from './blueprint/config';
 	import { themeSettingsSchema } from '$lib/themes/registry';
 	import { activeThemeSettings } from '$lib/themes/settings.svelte';
 	import { settings } from '$lib/storage/settings.svelte';
@@ -143,14 +143,22 @@
 	let windowEl = $state<HTMLElement>();
 	let gestures = $derived(activeTheme.gestures && currentDevice === 'mobile');
 
-	// Открытый визуальный редактор: окно расширяется, страницы под ним гаснут. `focus` — к какой настройке сразу подвести
-	let blueprint = $state<{ id: BlueprintId; focus?: string } | null>(null);
+	// Открытый визуальный редактор: окно расширяется, страницы под ним гаснут. `id` — с какого элемента начать
+	// (без него — с последнего открытого), `focus` — к какой настройке сразу подвести
+	let blueprint = $state<{ id?: BlueprintId; focus?: string } | null>(null);
 	let blueprintEntries = $derived(declarativePages.flatMap((p) => p.entries));
+	// Элементы редактора: образец есть у темы, и хотя бы одна настройка вокруг него есть на этом устройстве
+	let blueprintIds = $derived.by(() => {
+		const keys = new Set(blueprintEntries.map((entry) => entry.field.key));
+		return BLUEPRINT_IDS.filter(
+			(id) => hasThemeComponent(activeTheme.chain, BLUEPRINTS[id].component) && BLUEPRINTS[id].callouts.some((callout) => keys.has(callout.key))
+		);
+	});
 	const loadBlueprint = () => import('./blueprint/Blueprint.svelte');
 
-	function openBlueprint(id: BlueprintId, focus?: string) {
+	function openBlueprint(id?: BlueprintId, focus?: string) {
 		void loadBlueprint();
-		void preloadThemeComponent(activeTheme.chain, BLUEPRINTS[id].component);
+		for (const each of blueprintIds) void preloadThemeComponent(activeTheme.chain, BLUEPRINTS[each].component);
 		blueprint = { id, focus };
 		pushSubstate(() => (blueprint = null));
 	}
@@ -167,13 +175,14 @@
 	let activeDeclarativePage = $derived(
 		selectedPageId ? declarativePages.find((p) => p.pageId === selectedPageId) : undefined
 	);
-	// Редактор страницы, если тема умеет рисовать его образец
-	const canBlueprint = (id: BlueprintId | undefined) => (id && hasThemeComponent(activeTheme.chain, BLUEPRINTS[id].component) ? id : undefined);
+	// Элемент редактора у страницы и у отдельной настройки, если он есть у темы
+	const canBlueprint = (id: BlueprintId | undefined) => (id && blueprintIds.includes(id) ? id : undefined);
+	const coveredBy = (key: string) => blueprintOf(key, (id) => blueprintIds.includes(id));
 	let pageBlueprint = $derived(canBlueprint(activeDeclarativePage?.blueprint));
 	// Настройки, которые есть в визуальном редакторе, на странице свёрнуты в одну группу под остальными: свои видны сразу
 	let pageEntries = $derived.by(() => {
 		const all = activeDeclarativePage?.entries ?? [];
-		const covered = all.filter((entry) => canBlueprint(blueprintOf(entry.field.key)));
+		const covered = all.filter((entry) => coveredBy(entry.field.key));
 		return { own: all.filter((entry) => !covered.includes(entry)), covered };
 	});
 	let coveredOpenPage = $state<string | null>(null);
@@ -256,7 +265,7 @@
 		setFolder(item.folderId ?? null);
 		selectedPageId = item.pageId;
 		// Найденная настройка может лежать в свёрнутой группе «В визуальном редакторе»
-		if (item.settingKey && canBlueprint(blueprintOf(item.settingKey))) coveredOpenPage = item.pageId;
+		if (item.settingKey && coveredBy(item.settingKey)) coveredOpenPage = item.pageId;
 		openedByUser = true;
 		if (currentDevice === 'mobile') {
 			pushSubstate(performMobileBack);
@@ -390,7 +399,7 @@
 
 {#snippet fieldEntries(entries: DeclarativeFieldEntry[])}
 	{#each entries as entry (entry.field.key)}
-		{@const bp = canBlueprint(blueprintOf(entry.field.key))}
+		{@const bp = coveredBy(entry.field.key)}
 		<FieldControl
 			field={entry.field}
 			value={entry.getValue()}
@@ -541,6 +550,17 @@
 				>
 					{#if folderSeen}
 					<div class="nav">
+						<!-- Общий вход в визуальный редактор: открывает его на последнем элементе, остальные переключаются в нём -->
+						{#if blueprintIds.length}
+							<section class="nav__section">
+								<div class="nav__list">
+									<button class="nav__item" type="button" onclick={() => openBlueprint()}>
+										<SettingsIcon name="blueprint" />
+										<span class="nav__title">Визуальный редактор</span>
+									</button>
+								</div>
+							</section>
+						{/if}
 						{#each INTERFACE_SUBNAV as group (group.title)}
 							{@const visibleItems = group.items.filter((item) => matchesVisibility(item, visibility) && !emptyPageIds.has(item.id))}
 							{#if visibleItems.length > 0}
@@ -692,7 +712,7 @@
 
 							{#if pageEntries.covered.length > 0}
 								{@const covered = pageEntries.covered}
-								{@const bp = canBlueprint(blueprintOf(covered[0].field.key))}
+								{@const bp = coveredBy(covered[0].field.key)}
 								{@const pageId = selectedPageId}
 								<section class="covered">
 									<header class="covered__head">
@@ -753,7 +773,7 @@
 
 	{#if blueprint}
 		{#await loadBlueprint() then { default: Blueprint }}
-			<Blueprint id={blueprint.id} focus={blueprint.focus} entries={blueprintEntries} onclose={() => goBack('blueprint')} />
+			<Blueprint ids={blueprintIds} id={blueprint.id} focus={blueprint.focus} entries={blueprintEntries} onclose={() => goBack('blueprint')} />
 		{/await}
 	{/if}
 

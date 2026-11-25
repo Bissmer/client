@@ -103,6 +103,11 @@
 	{:else if name === 'about'}
 		<circle cx="8" cy="8" r="5.5" />
 		<path d="M8 7.5v3.5M8 5h.01" />
+	{:else if name === 'blueprint'}
+		<!-- Визуальный редактор: образец и выноска к его части -->
+		<rect x="6.5" y="5.5" width="7" height="8" rx="1.5" />
+		<path d="M2.5 2.5v4h4" />
+		<circle cx="2.5" cy="2.5" r="0.5" fill="currentColor" />
 	{:else if name === 'debug'}
 		<!-- Жук / отладка: усики, лапки и тело -->
 		<path d="M6 3.5l-1.5-1.5M10 3.5l1.5-1.5M2.5 6.5h2.5M11 6.5h2.5M2.5 10.5h2.5M11 10.5h2.5" />

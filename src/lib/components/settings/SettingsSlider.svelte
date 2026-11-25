@@ -1,3 +1,18 @@
+<script lang="ts" module>
+	let sliderUsers = 0;
+
+	/**
+	 * Пока на экране есть ползунок ширины (обычный или списком в визуальном редакторе), тема плавно меняет ширину контента
+	 * (`data-slider-ready` на корне). Счётчик: атрибут снимается, когда уходит последний
+	 */
+	export function sliderReady() {
+		if (!sliderUsers++) document.documentElement.setAttribute('data-slider-ready', '');
+		return () => {
+			if (!--sliderUsers) document.documentElement.removeAttribute('data-slider-ready');
+		};
+	}
+</script>
+
 <script lang="ts">
 	/*
 	 * Ползунок с делениями в стиле Adwaita: бегунок прыгает по меткам, выбранное значение подписано справа.
@@ -29,10 +44,7 @@
 
 	function attachSlider(node: HTMLElement) {
 		markPeers(node);
-		document.documentElement.setAttribute('data-slider-ready', '');
-		return () => {
-			if (!document.querySelector('.slider')) document.documentElement.removeAttribute('data-slider-ready');
-		};
+		return sliderReady();
 	}
 
 	function preview(input: HTMLInputElement, active: boolean) {

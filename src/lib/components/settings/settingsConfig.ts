@@ -611,6 +611,7 @@ export function buildDeclarativePages(
 		{
 			pageId: 'interface-top-bar',
 			folderId: 'interface',
+			blueprint: 'header',
 			icon: 'top-bar',
 			searchPath: 'Интерфейс › Верхняя панель',
 			cardsLayout: true,
@@ -620,6 +621,7 @@ export function buildDeclarativePages(
 		{
 			pageId: 'interface-mobile-bar',
 			folderId: 'interface',
+			blueprint: 'mobileBar',
 			icon: 'mobile-bar',
 			searchPath: 'Интерфейс › Мобильная панель',
 			cardsLayout: true,
@@ -628,6 +630,7 @@ export function buildDeclarativePages(
 		{
 			pageId: 'interface-content',
 			folderId: 'interface',
+			blueprint: 'post',
 			icon: 'content',
 			searchPath: 'Интерфейс › Лента и контент',
 			cardsLayout: true,
@@ -687,6 +690,7 @@ export function buildDeclarativePages(
 		{
 			pageId: 'interface-votes',
 			folderId: 'interface',
+			blueprint: 'post',
 			icon: 'votes',
 			searchPath: 'Интерфейс › Оценки',
 			cardsLayout: false,

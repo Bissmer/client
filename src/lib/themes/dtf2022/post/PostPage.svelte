@@ -15,7 +15,8 @@
 	import Reactions from './Reactions.svelte';
 	import AuthorCard from './AuthorCard.svelte';
 
-	let { post: source, evictMedia = false }: { post: Post; evictMedia?: boolean } = $props();
+	// `authorCard` выключает карточку автора внизу: она грузит профиль, а образцу в редакторе настроек сеть не нужна
+	let { post: source, evictMedia = false, authorCard = true }: { post: Post; evictMedia?: boolean; authorCard?: boolean } = $props();
 
 	let post = $derived(withActions(source));
 	let score = $derived(votesOf(post));
@@ -130,7 +131,9 @@
 				{/if}
 			</div>
 
-			<AuthorCard author={post.author} />
+			{#if authorCard}
+				<AuthorCard author={post.author} />
+			{/if}
 		</div>
 	</div>
 

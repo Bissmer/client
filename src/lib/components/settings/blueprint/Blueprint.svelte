@@ -1,3 +1,8 @@
+<script lang="ts" module>
+	// Последний открытый элемент: общий вход в редактор возвращает к нему (до перезагрузки)
+	let lastId: string | undefined;
+</script>
+
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
@@ -12,26 +17,35 @@
 	import ThemeLoader from '$lib/themes/ThemeLoader.svelte';
 	import { hasTouchInput, type SettingValue } from '$lib/themes/types';
 	import SettingsIcon from '../SettingsIcon.svelte';
+	import { sliderReady } from '../SettingsSlider.svelte';
 	import SettingsSwitch from '../SettingsSwitch.svelte';
 	import type { DeclarativeFieldEntry } from '../settingsConfig';
 	import { clampToBox, fitBox, MAX_ZOOM, MIN_ZOOM, zoomAt, type Camera } from './camera';
-	import { BLUEPRINTS, hasCallout, shortTitle, type BlueprintId } from './config';
-	import { SAMPLE_REMARK, SAMPLE_REMARK_USER, sampleComments } from './sample';
+	import { BLUEPRINTS, hasCallout, shortTitle, type BlueprintId, type CalloutSide } from './config';
+	import { SAMPLE_REMARK, SAMPLE_REMARK_USER, sampleComments, samplePost } from './sample';
 
 	/*
 	 * Визуальный редактор настроек («блюпринт»): в центре живой образец элемента из активной темы, вокруг карточки
 	 * настроек, от каждой линия к части образца, которую она меняет. На широком экране это холст, который двигается мышью,
 	 * колесом, тачпадом и пальцами; на узком — образец сверху и лист карточек снизу, который листается вбок.
 	 * Наведение на вариант показывает его на образце без сохранения, «Как было» на время нажатия возвращает значения
-	 * до редактора; изменения можно отменить
+	 * до редактора; изменения можно отменить. Элементы (`ids`: шапка, пост, комментарии…) переключаются вкладками в панели,
+	 * значения «как было» и история правок общие для всех
 	 */
-	let { id, entries, focus, onclose }: { id: BlueprintId; entries: DeclarativeFieldEntry[]; focus?: string; onclose: () => void } = $props();
+	let {
+		ids,
+		id,
+		entries,
+		focus,
+		onclose
+	}: { ids: BlueprintId[]; id?: BlueprintId; entries: DeclarativeFieldEntry[]; focus?: string; onclose: () => void } = $props();
 
-	type Side = 'left' | 'right';
+	type Side = CalloutSide;
 	type Rect = { x: number; y: number; w: number; h: number };
-	type Step = { label: string; items: { entry: DeclarativeFieldEntry; prev: SettingValue }[] };
+	type Step = { id: BlueprintId; label: string; items: { entry: DeclarativeFieldEntry; prev: SettingValue }[] };
 
-	const SIDES: Side[] = ['left', 'right'];
+	const SIDES: Side[] = ['left', 'right', 'top', 'bottom'];
+	const vertical = (side: Side) => side === 'top' || side === 'bottom';
 	const BAR = 56;
 	const SLOP = 4;
 	const GRID = 24;
@@ -43,8 +57,13 @@
 
 	const narrowQuery = new MediaQuery('max-width: 719px');
 	let narrow = $derived(narrowQuery.current);
+	// Вкладки элементов в панели не помещаются между «Готово» и инструментами: на среднем окне вместо них выпадающий список
+	const compactQuery = new MediaQuery('max-width: 1023px');
 
-	let config = $derived(BLUEPRINTS[id]);
+	const start = untrack(() => [id, lastId].find((each) => each && ids.includes(each as BlueprintId)) as BlueprintId | undefined) ?? untrack(() => ids[0]);
+	let current = $state(start);
+	lastId = start;
+	let config = $derived(BLUEPRINTS[current]);
 	let byKey = $derived(new Map(entries.map((entry) => [entry.field.key, entry])));
 	let liveCards = $derived(
 		config.callouts.flatMap((callout) => {
@@ -63,11 +82,14 @@
 	let longNames = $state(false);
 	let samplePalette = $state<string>();
 	let comments = $derived(sampleComments(currentUser.value, badges.plusSample, { own, longNames }));
+	let post = $derived(samplePost({ longNames }));
 	let paletteEntry = $derived(byKey.get('palette'));
 	let palettes = $derived(paletteEntry?.field.type === 'radio' ? paletteEntry.field.options.filter((option) => option.value !== 'auto') : []);
 
-	// Значения до редактора: к ним возвращает кнопка «Как было»
-	const initial = new Map(untrack(() => entries.filter((entry) => hasCallout(id, entry.field.key)).map((entry) => [entry.field.key, entry.getValue()])));
+	// Значения до редактора по всем элементам: к ним возвращает кнопка «Как было»
+	const initial = new Map(
+		untrack(() => entries.filter((entry) => ids.some((each) => hasCallout(each, entry.field.key))).map((entry) => [entry.field.key, entry.getValue()]))
+	);
 
 	let root = $state<HTMLElement>();
 	let viewport = $state<HTMLElement>();
@@ -82,6 +104,8 @@
 	let dragging = $state(false);
 
 	let frameW = $state(0);
+	// Узкий экран: видимая часть образца (он прокручивается, если длиннее места над листом); обводки за ней не рисуем
+	let sampleArea = $state<Rect>({ x: 0, y: 0, w: 0, h: 0 });
 	let subjectBox = $state<Rect>({ x: 0, y: 0, w: 0, h: 0 });
 	let cardBoxes = $state<Record<string, Rect>>({});
 	let anchors = $state<{ keys: string[]; box: Rect }[]>([]);
@@ -94,6 +118,7 @@
 	let hovered = $state<string[]>([]);
 	let active = $state(0);
 	let menuOpen = $state(false);
+	let pickerOpen = $state(false);
 	let comparing = $state(false);
 	let flash = $state<{ key: string; n: number }>();
 	let pulse = $state<{ key: string; n: number }>();
@@ -108,7 +133,13 @@
 	function targetOf(key: string, side: Side): Rect | undefined {
 		const boxes = boxesOf(key);
 		if (!boxes.length) return undefined;
-		return boxes.reduce((best, box) => (side === 'left' ? box.x < best.x : box.x + box.w > best.x + best.w) ? box : best);
+		const closer: Record<Side, (a: Rect, b: Rect) => boolean> = {
+			left: (a, b) => a.x < b.x,
+			right: (a, b) => a.x + a.w > b.x + b.w,
+			top: (a, b) => a.y < b.y,
+			bottom: (a, b) => a.y + a.h > b.y + b.h
+		};
+		return boxes.reduce((best, box) => (closer[side](box, best) ? box : best));
 	}
 
 	// --- Замеры: на холсте в координатах сцены (масштаб 1), на узком экране — относительно окна редактора ---
@@ -126,14 +157,16 @@
 		const k = narrow ? 1 : s.width / (base.offsetWidth || 1) || 1;
 		const rel = (r: DOMRect): Rect => ({ x: (r.left - s.left) / k, y: (r.top - s.top) / k, w: r.width / k, h: r.height / k });
 		frameW = base.clientWidth;
+		const area = narrow && base.querySelector('.bp-narrow__sample');
+		if (area) sampleArea = rel(area.getBoundingClientRect());
 		subjectBox = rel(subject.getBoundingClientRect());
 		cardBoxes = Object.fromEntries(
 			[...base.querySelectorAll<HTMLElement>('.bp-card')].map((el) => [el.dataset.key, rel(el.getBoundingClientRect())])
 		);
-		anchors = [...subject.querySelectorAll<HTMLElement>('[data-blueprint]')].map((el) => ({
-			keys: (el.dataset.blueprint ?? '').split(' '),
-			box: rel(el.getBoundingClientRect())
-		}));
+		// Скрытые части (панель, которой на этом виде нет) без размеров: к ним не ведём
+		anchors = [...subject.querySelectorAll<HTMLElement>('[data-blueprint]')]
+			.map((el) => ({ keys: (el.dataset.blueprint ?? '').split(' '), box: rel(el.getBoundingClientRect()) }))
+			.filter((anchor) => anchor.box.w > 0 || anchor.box.h > 0);
 		if (!subjectBox.w) return;
 		if (!narrow && !moved) cam = fitted();
 		ready = true;
@@ -150,7 +183,7 @@
 	const observe: Attachment<HTMLElement> = (node) => {
 		const resize = new ResizeObserver(schedule);
 		resize.observe(node);
-		for (const el of node.querySelectorAll('.bp-col, .bp-sheet, .bp-subject')) resize.observe(el);
+		for (const el of node.querySelectorAll('.bp-col, .bp-band, .bp-sheet, .bp-subject')) resize.observe(el);
 		const mutations = new MutationObserver(schedule);
 		const target = node.querySelector('.bp-subject');
 		if (target) mutations.observe(target, { childList: true, subtree: true, characterData: true, attributeFilter: ['class', 'data-blueprint', 'style'] });
@@ -322,6 +355,32 @@
 		centerOn(cardBoxes[key], cam.k);
 	}
 
+	// --- Переключение элементов ---
+
+	/**
+	 * Другой элемент: образец и карточки сменяются целиком (холст и лист пересоздаются), камера вписывает новый образец.
+	 * Старые замеры сбрасываются сразу, иначе первый кадр провёл бы новые выноски к старым частям
+	 */
+	function switchTo(next: BlueprintId) {
+		pickerOpen = false;
+		if (next === current) return;
+		endHover();
+		menuOpen = false;
+		hovered = [];
+		flash = pulse = undefined;
+		anchors = [];
+		cardBoxes = {};
+		subjectBox = { x: 0, y: 0, w: 0, h: 0 };
+		moved = false;
+		active = 0;
+		current = lastId = next;
+	}
+
+	function cycle(step: number) {
+		const i = ids.indexOf(current);
+		switchTo(ids[(i + step + ids.length) % ids.length]);
+	}
+
 	// --- Лист карточек на узком экране ---
 
 	function scrollSheet(key: string) {
@@ -335,7 +394,13 @@
 		moved = true;
 		const center = sheet.scrollLeft + sheet.clientWidth / 2;
 		const distances = [...sheet.children].map((el) => Math.abs((el as HTMLElement).offsetLeft + (el as HTMLElement).offsetWidth / 2 - center));
-		active = distances.indexOf(Math.min(...distances));
+		const next = distances.indexOf(Math.min(...distances));
+		if (next === active) return;
+		active = next;
+		// Длинный образец подкручивается к части новой карточки, чтобы линия вела к видимому
+		const key = cards[next]?.key;
+		const part = key && subject?.querySelector(`[data-blueprint~="${key}"]`);
+		if (part) part.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'instant' : 'smooth' });
 	}
 
 	/** Линия от части образца к карточке в центре листа: вбок до края экрана, вниз вдоль края, в заголовок карточки */
@@ -369,7 +434,7 @@
 
 	function onpointerdown(e: PointerEvent) {
 		if (!pointers.size) swallowClick = false;
-		menuOpen = false;
+		menuOpen = pickerOpen = false;
 		if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return;
 		// Кнопки и переключатели карточек нажимаются как обычно; холст тянется за пустое место, образец и тело карточки
 		if (e.button === 0 && (e.target as Element).closest('button, input, label, a')) return;
@@ -513,11 +578,11 @@
 		move();
 	}
 
-	/** Escape закрывает меню или редактор, Ctrl+Z отменяет, цифры ведут к карточке с этим номером */
+	/** Escape закрывает меню или редактор, Ctrl+Z отменяет, цифры ведут к карточке с этим номером, [ и ] переключают элемент */
 	function onwindowkeydown(e: KeyboardEvent) {
 		if (e.defaultPrevented) return;
 		if (e.key === 'Escape') {
-			if (menuOpen) menuOpen = false;
+			if (menuOpen || pickerOpen) menuOpen = pickerOpen = false;
 			else onclose();
 			return;
 		}
@@ -525,6 +590,9 @@
 		if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ') {
 			e.preventDefault();
 			undo();
+		} else if (!e.ctrlKey && !e.metaKey && !e.altKey && ids.length > 1 && (e.code === 'BracketLeft' || e.code === 'BracketRight')) {
+			e.preventDefault();
+			cycle(e.code === 'BracketLeft' ? -1 : 1);
 		} else if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[1-9]$/.test(e.key)) {
 			const card = cards[Number(e.key) - 1];
 			if (!card) return;
@@ -548,6 +616,8 @@
 			endHover();
 			hoverBase = { key, value: base };
 			frozen = cards;
+			// Образец под наведением меняет размер: камера больше не вписывает всё сама, иначе карточка уехала бы из-под курсора
+			moved = true;
 		}
 		preview(HOVER, () => entry.setValue(value));
 	}
@@ -592,7 +662,7 @@
 	async function apply(changes: { entry: DeclarativeFieldEntry; value: SettingValue }[], label: string | undefined) {
 		const first = changes[0]?.entry.field.key;
 		const el = !narrow && first ? stage?.querySelector<HTMLElement>(`.bp-card[data-key="${first}"]`) : null;
-		const before = el?.getBoundingClientRect().top;
+		const before = el?.getBoundingClientRect();
 		endHover();
 		const real = changes.filter(({ entry, value }) => entry.getValue() !== value);
 		if (!real.length) return;
@@ -601,14 +671,17 @@
 		moved = true;
 		for (const { entry, value } of real) entry.setValue(value);
 		if (label) {
-			history = [...history, { label, items }];
+			history = [...history, { id: current, label, items }];
 			showToast(label);
 		}
 		if (first) flash = bump(flash, first);
 		await tick();
-		if (before === undefined || !el?.isConnected) return;
-		const shift = el.getBoundingClientRect().top - before;
-		if (Math.abs(shift) > 0.5) pan(0, -shift);
+		if (!before || !el?.isConnected) return;
+		// Карточка в ряду над или под образцом сдвигается и вбок: ряд стоит по центру
+		const after = el.getBoundingClientRect();
+		const dx = after.left - before.left;
+		const dy = after.top - before.top;
+		if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) pan(-dx, -dy);
 	}
 
 	const change = (entry: DeclarativeFieldEntry, value: SettingValue) => apply([{ entry, value }], `Изменено: ${entry.field.title}`);
@@ -624,6 +697,8 @@
 		history = history.slice(0, -1);
 		clearTimeout(toastTimer);
 		toast = undefined;
+		// Правка была на другом элементе: возвращаемся к нему, чтобы отмену было видно
+		switchTo(step.id);
 		void apply([...step.items].reverse().map(({ entry, prev }) => ({ entry, value: prev })), undefined);
 	}
 
@@ -643,13 +718,25 @@
 
 	/**
 	 * Линия от карточки к части образца: горизонталь до своей «шины» у края образца, вертикаль, горизонталь до края образца
-	 * и дальше внутрь к части. Если часть на дальней половине образца, внутренний отрезок виден только у подсвеченной выноски,
-	 * чтобы линии не перечёркивали образец
+	 * и дальше внутрь к части (у рядов сверху и снизу — то же, повёрнутое на четверть). Если часть на дальней половине образца,
+	 * внутренний отрезок виден только у подсвеченной выноски, чтобы линии не перечёркивали образец
 	 */
 	function wire(key: string, side: Side, lane: number) {
 		const card = cardBoxes[key];
 		const anchor = targetOf(key, side);
 		if (!card || !anchor || !subjectBox.w) return undefined;
+		if (vertical(side)) {
+			const top = side === 'top';
+			const sx = card.x + card.w / 2;
+			const sy = top ? card.y + card.h : card.y;
+			const edge = top ? subjectBox.y : subjectBox.y + subjectBox.h;
+			const bus = top ? edge - 28 - lane * 9 : edge + 28 + lane * 9;
+			const ax = anchor.x + anchor.w / 2;
+			const ay = top ? anchor.y - 4 : anchor.y + anchor.h + 4;
+			const middle = subjectBox.y + subjectBox.h / 2;
+			const far = top ? anchor.y + anchor.h / 2 > middle : anchor.y + anchor.h / 2 < middle;
+			return { outer: `M${sx} ${sy}V${bus}H${ax}V${edge}`, inner: `M${ax} ${edge}V${ay}`, far, sx, sy, ax, ay };
+		}
 		const left = side === 'left';
 		const sx = left ? card.x + card.w : card.x;
 		const sy = card.y + 25;
@@ -666,13 +753,19 @@
 	let pins = $derived.by(() => {
 		const out: { keys: string[]; label: string; side: Side; x: number; y: number }[] = [];
 		if (!subjectBox.w) return out;
+		const edges: Record<Side, (anchor: Rect) => { x: number; y: number }> = {
+			left: (a) => ({ x: subjectBox.x, y: a.y + a.h / 2 }),
+			right: (a) => ({ x: subjectBox.x + subjectBox.w, y: a.y + a.h / 2 }),
+			top: (a) => ({ x: a.x + a.w / 2, y: subjectBox.y }),
+			bottom: (a) => ({ x: a.x + a.w / 2, y: subjectBox.y + subjectBox.h })
+		};
 		for (const item of cards) {
 			const anchor = targetOf(item.key, item.side);
 			if (!anchor) continue;
-			const y = anchor.y + anchor.h / 2;
-			let pin = out.find((p) => p.side === item.side && Math.abs(p.y - y) < 12);
+			const at = edges[item.side](anchor);
+			let pin = out.find((p) => p.side === item.side && Math.abs(p.x - at.x) < 20 && Math.abs(p.y - at.y) < 12);
 			if (!pin) {
-				pin = { keys: [], label: '', side: item.side, x: item.side === 'left' ? subjectBox.x : subjectBox.x + subjectBox.w, y };
+				pin = { keys: [], label: '', side: item.side, ...at };
 				out.push(pin);
 			}
 			pin.keys.push(item.key);
@@ -732,12 +825,20 @@
 					<SettingsSwitch checked={value === true} onchange={(next) => change(item.entry, next)} />
 				</label>
 			</div>
-		{:else if field.type === 'radio' || field.type === 'select'}
-			{@const selected = field.options.find((option) => option.value === value)}
+		{:else}
+			<!-- Ползунок здесь — список своих значений: так у них есть предпросмотр наведением, как у вариантов -->
+			{@const options = field.type === 'slider' ? field.steps.map((step) => ({ value: step, title: `${step}${field.unit ?? ''}`, description: field.description })) : field.options}
+			{@const selected = options.find((option) => option.value === value)}
 			<!-- Наведение мышью показывает вариант на образце; уход со списка возвращает сохранённый. Фокус — у самих вариантов -->
 			<!-- svelte-ignore a11y_interactive_supports_focus -->
-			<div class="bp-list" role="radiogroup" aria-label={field.title} onpointerleave={() => hoverOption(item.entry, undefined)}>
-				{#each field.options as option (option.value)}
+			<div
+				class="bp-list"
+				role="radiogroup"
+				aria-label={field.title}
+				onpointerleave={() => hoverOption(item.entry, undefined)}
+				{@attach field.type === 'slider' ? sliderReady : undefined}
+			>
+				{#each options as option (option.value)}
 					<button
 						class="bp-row"
 						type="button"
@@ -765,10 +866,9 @@
 {/snippet}
 
 {#snippet sampleView()}
+	<!-- Каждый образец берёт из данных своё: ветку комментариев или пост -->
 	<div class="bp-subject" bind:this={subject} inert>
-		{#if id === 'comments'}
-			<ThemeLoader componentName="CommentPreview" {comments} />
-		{/if}
+		<ThemeLoader componentName={config.component} {comments} {post} />
 	</div>
 {/snippet}
 
@@ -817,20 +917,27 @@
 >
 	{#if narrow}
 		<!-- Узкий экран: образец сверху без масштаба, карточки листом снизу; линия ведёт от части к карточке в центре листа.
-		     Нажатие мимо меню закрывает его -->
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div class="bp-narrow" onpointerdown={() => (menuOpen = false)} {@attach observe}>
-			<div class="bp-narrow__sample">
-				{@render sampleView()}
+		     Нажатие мимо меню закрывает его. Другой элемент — новый лист с начала -->
+		{#key current}
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
+			<div class="bp-narrow" onpointerdown={() => (menuOpen = pickerOpen = false)} {@attach observe}>
+				<div class="bp-narrow__sample">
+					{@render sampleView()}
+				</div>
+				<div class="bp-sheet" bind:this={sheet} onscroll={onsheetscroll}>
+					{#each cards as item, i (item.key)}
+						{@render card(item, i)}
+					{/each}
+				</div>
 			</div>
-			<div class="bp-sheet" bind:this={sheet} onscroll={onsheetscroll}>
-				{#each cards as item, i (item.key)}
-					{@render card(item, i)}
-				{/each}
-			</div>
-		</div>
+		{/key}
 		<svg class="bp-wires bp-wires--narrow" aria-hidden="true">
-			{@render anchorRects()}
+			<clipPath id="bp-sample-area">
+				<rect x={sampleArea.x} y={sampleArea.y} width={sampleArea.w} height={sampleArea.h} />
+			</clipPath>
+			<g clip-path="url(#bp-sample-area)">
+				{@render anchorRects()}
+			</g>
 			{#if sheetWire}
 				<g class="bp-wire bp-wire--lit">
 					<path d={sheetWire.d} />
@@ -866,6 +973,7 @@
 			></div>
 
 			<div class="bp-world" class:bp-world--ready={ready} style:transform="translate({cam.x}px, {cam.y}px) scale({cam.k})">
+				{#key current}
 				<div class="bp-stage" bind:this={stage} {@attach observe}>
 					{@render sampleView()}
 
@@ -906,17 +1014,16 @@
 						{/each}
 					</svg>
 
-					<div class="bp-col bp-col--left">
-						{#each cards.filter((c) => c.side === 'left') as item, lane (item.key)}
-							{@render card(item, lane)}
-						{/each}
-					</div>
-					<div class="bp-col bp-col--right">
-						{#each cards.filter((c) => c.side === 'right') as item, lane (item.key)}
-							{@render card(item, lane)}
-						{/each}
-					</div>
+					<!-- Колонки по бокам образца и ряды над и под ним; пустые остаются в разметке: за ними следит замер -->
+					{#each SIDES as side (side)}
+						<div class={[vertical(side) ? 'bp-band' : 'bp-col', `bp-side--${side}`]}>
+							{#each cards.filter((c) => c.side === side) as item, lane (item.key)}
+								{@render card(item, lane)}
+							{/each}
+						</div>
+					{/each}
 				</div>
+				{/key}
 			</div>
 		</div>
 	{/if}
@@ -929,8 +1036,41 @@
 			<span>Готово</span>
 		</button>
 		<div class="bp-heading">
-			<h2 class="bp-heading__title">{config.title}</h2>
-			<span class="bp-heading__subtitle">Визуальный редактор</span>
+			{#if ids.length > 1 && !narrow && !compactQuery.current}
+				<!-- Элементы вкладками; [ и ] переключают их с клавиатуры -->
+				<div class="bp-osd bp-tabs" role="tablist" aria-label="Элемент интерфейса">
+					{#each ids as each (each)}
+						<button class="bp-tab" type="button" role="tab" aria-selected={each === current} title="Переключить элемент: [ и ]" onclick={() => switchTo(each)}>
+							{BLUEPRINTS[each].title}
+						</button>
+					{/each}
+				</div>
+			{:else if ids.length > 1}
+				<!-- Вкладки не помещаются: заголовок открывает список элементов -->
+				<div class="bp-menu bp-picker">
+					<button class="bp-btn bp-picker__button" type="button" aria-haspopup="listbox" aria-expanded={pickerOpen} onclick={() => (pickerOpen = !pickerOpen)}>
+						<span class="bp-heading__title">{config.title}</span>
+						<svg class={['bp-picker__chevron', { 'bp-picker__chevron--open': pickerOpen }]} viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M4 6l4 4 4-4" />
+						</svg>
+					</button>
+					{#if pickerOpen}
+						<div class="bp-popover bp-popover--center" role="listbox" aria-label="Элемент интерфейса" transition:fade={{ duration: 120 }}>
+							{#each ids as each (each)}
+								<button class="bp-row" type="button" role="option" aria-selected={each === current} data-selected={each === current || undefined} onclick={() => switchTo(each)}>
+									<span class="bp-row__title">{BLUEPRINTS[each].title}</span>
+									<svg class="bp-row__check" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+										<path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+									</svg>
+								</button>
+							{/each}
+						</div>
+					{/if}
+				</div>
+			{:else}
+				<h2 class="bp-heading__title">{config.title}</h2>
+				<span class="bp-heading__subtitle">Визуальный редактор</span>
+			{/if}
 		</div>
 		<div class="bp-osd bp-tools">
 			<!-- «Как было»: пока кнопка нажата, образец и карточки показывают значения до редактора -->
@@ -977,7 +1117,7 @@
 				{#if menuOpen}
 					<div class="bp-popover" transition:fade={{ duration: 120 }}>
 						<p class="bp-popover__title">Образец</p>
-						{#if currentUser.value}
+						{#if currentUser.value && current === 'comments'}
 							<label class="bp-row">
 								<span class="bp-row__title">Мой комментарий</span>
 								<SettingsSwitch checked={own} onchange={(next) => (own = next)} />
@@ -1153,6 +1293,12 @@
 		width: max-content;
 	}
 
+	/* Новый элемент проявляется: холст пересоздаётся при переключении */
+	.bp-subject,
+	.bp-wires {
+		animation: fadeIn 320ms cubic-bezier(0.2, 0, 0, 1) both;
+	}
+
 	.bp-subject {
 		position: relative;
 		z-index: 1;
@@ -1301,12 +1447,37 @@
 		margin-top: 12px;
 	}
 
-	.bp-col--left {
+	.bp-side--left {
 		right: calc(100% + 128px);
 	}
 
-	.bp-col--right {
+	.bp-side--right {
 		left: calc(100% + 128px);
+	}
+
+	/* Ряды карточек над и под широким образцом (шапка): по центру, ближе к образцу — край ряда */
+	.bp-band {
+		position: absolute;
+		left: 50%;
+		z-index: 3;
+		display: flex;
+		gap: 12px;
+		transform: translateX(-50%);
+	}
+
+	.bp-band .bp-card {
+		flex: none;
+		width: 280px;
+	}
+
+	.bp-side--top {
+		bottom: calc(100% + 128px);
+		align-items: flex-end;
+	}
+
+	.bp-side--bottom {
+		top: calc(100% + 128px);
+		align-items: flex-start;
 	}
 
 	/* Узкий экран: образец по центру свободного места, под ним лист карточек с прилипанием к центру */
@@ -1517,7 +1688,7 @@
 		opacity: 0;
 	}
 
-	.bp-row[aria-checked='true'] .bp-row__check {
+	.bp-row:is([aria-checked='true'], [data-selected]) .bp-row__check {
 		opacity: 1;
 	}
 
@@ -1539,14 +1710,16 @@
 		outline-offset: -2px;
 	}
 
-	/* Панель поверх холста: заголовок по центру, кнопки на подложках; между ними холст остаётся доступен */
+	/* Панель поверх холста: заголовок (или вкладки элементов) ровно по центру окна, кнопки на подложках по краям — боковые
+	   колонки равные, поэтому разная ширина «Готово» и инструментов центр не сдвигает. Между ними холст остаётся доступен */
 	.bp-bar {
 		position: absolute;
 		top: 0;
 		right: 0;
 		left: 0;
 		z-index: 4;
-		display: flex;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 		align-items: center;
 		gap: 12px;
 		height: 56px;
@@ -1609,12 +1782,12 @@
 	}
 
 	.bp-back {
+		justify-self: start;
 		padding-left: 8px;
 	}
 
 	.bp-heading {
 		display: flex;
-		flex: 1;
 		flex-direction: column;
 		align-items: center;
 		min-width: 0;
@@ -1637,8 +1810,71 @@
 		line-height: 16px;
 	}
 
+	/* Вкладки элементов: сегменты на подложке, выбранный — акцентом */
+	.bp-tabs {
+		display: flex;
+		gap: 2px;
+		padding: 2px;
+		pointer-events: auto;
+	}
+
+	.bp-tab {
+		height: 34px;
+		padding: 0 14px;
+		border-radius: 8px;
+		color: var(--bp-muted);
+		font-size: 14px;
+		font-weight: 600;
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background-color 140ms, color 140ms;
+	}
+
+	.bp-tab:hover {
+		background: var(--bp-hover);
+		color: var(--bp-text);
+	}
+
+	.bp-tab[aria-selected='true'] {
+		background: var(--bp-active);
+		color: var(--bp-accent);
+	}
+
+	.bp-tab:focus-visible {
+		outline: 2px solid color-mix(in srgb, var(--bp-accent) 60%, transparent);
+		outline-offset: -2px;
+	}
+
+	.bp-picker {
+		max-width: 100%;
+		pointer-events: auto;
+	}
+
+	.bp-picker__button {
+		max-width: 100%;
+		gap: 4px;
+	}
+
+	.bp-picker__chevron {
+		flex: none;
+		color: var(--bp-muted);
+		transition: transform 160ms;
+	}
+
+	.bp-picker__chevron--open {
+		transform: rotate(180deg);
+	}
+
+	.bp-popover--center {
+		right: auto;
+		left: 50%;
+		width: 200px;
+		transform: translateX(-50%);
+	}
+
 	.bp-tools {
 		display: flex;
+		justify-self: end;
 		align-items: center;
 		gap: 2px;
 		padding: 2px;
