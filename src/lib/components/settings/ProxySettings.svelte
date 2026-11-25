@@ -60,6 +60,11 @@
 	}
 
 	function handleSaveEdit(id: string) {
+		const target = proxies.find((p) => p.id === id);
+		if (!target || target.isPreset) {
+			editingId = null;
+			return;
+		}
 		const trimmed = editUrlValue.trim();
 		updateProxyUrl(id, trimmed);
 		editingId = null;
@@ -71,6 +76,7 @@
 
 	function handleToggle(proxy: ProxyItem, checked: boolean) {
 		if (checked && !proxy.url?.trim()) {
+			if (proxy.isPreset) return;
 			editingId = proxy.id;
 			editUrlValue = '';
 			return;
@@ -155,7 +161,7 @@
 				</div>
 
 				<div class="proxy-card__url-row">
-					{#if editingId === proxy.id}
+					{#if !proxy.isPreset && editingId === proxy.id}
 						<form
 							class="url-edit-form"
 							onsubmit={(e) => {
@@ -188,16 +194,18 @@
 							{:else}
 								<span class="url-empty">URL не задан в сборке</span>
 							{/if}
-							<button
-								type="button"
-								class="url-edit-btn"
-								onclick={() => {
-									editingId = proxy.id;
-									editUrlValue = proxy.url;
-								}}
-							>
-								{proxy.url ? 'Изменить' : 'Указать URL'}
-							</button>
+							{#if !proxy.isPreset}
+								<button
+									type="button"
+									class="url-edit-btn"
+									onclick={() => {
+										editingId = proxy.id;
+										editUrlValue = proxy.url;
+									}}
+								>
+									{proxy.url ? 'Изменить' : 'Указать URL'}
+								</button>
+							{/if}
 						</div>
 					{/if}
 				</div>
@@ -548,13 +556,15 @@
 	}
 
 	.url-edit-form {
+		--url-edit-height: 32px;
 		display: flex;
 		align-items: center;
 		gap: 6px;
 	}
 
 	.url-edit-input {
-		height: 32px !important;
+		min-width: 0;
+		height: var(--url-edit-height) !important;
 		font-size: 12px !important;
 	}
 
@@ -769,12 +779,18 @@
 	}
 
 	.mini-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+		height: var(--url-edit-height);
 		background: var(--st-button);
 		color: inherit;
 		border: none;
-		border-radius: 6px;
-		padding: 4px 10px;
+		border-radius: 8px;
+		padding: 0 12px;
 		font-size: 12px;
+		font-weight: 500;
 		cursor: pointer;
 	}
 
