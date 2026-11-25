@@ -2,6 +2,8 @@ import { untrack } from 'svelte';
 import { DEFAULT_THEME, SETTINGS_VERSION } from './defaults';
 export { DEFAULT_THEME } from './defaults';
 import { persistedState } from './persisted.svelte';
+import { setupCompleted } from './setup.svelte';
+import { authStorage } from './auth.svelte';
 import { isNative } from '$lib/capacitor';
 import type { FeedName } from '$lib/feed.svelte';
 import type { AppIconId } from '$lib/icons';
@@ -27,6 +29,13 @@ export interface ProxyItem {
 	linkText?: string;
 	linkUrl?: string;
 	isPreset?: boolean;
+}
+
+export interface ProxyChangeItem {
+	id: string;
+	name: string;
+	oldUrl: string;
+	newUrl: string;
 }
 
 export interface AppSettings {
@@ -204,22 +213,93 @@ export const settings = persistedState<AppSettings>(
 	SETTINGS_VERSION
 );
 
-// Сохранённый список целиком заменяет список по умолчанию при чтении настроек.
-const yandexProxy = DEFAULT_PROXIES.find((proxy) => proxy.id === 'yandex');
+// Сохранённый список целиком заменяет список по умолчанию при чтении настроек:
+// адреса и метаданные встроенных прокси всегда синхронизируются со сборкой, сохраняя порядок и enabled.
+const presetsById = new Map(DEFAULT_PROXIES.map((proxy) => [proxy.id, proxy]));
 const savedProxies = settings.value.proxies || [];
-if (yandexProxy && !savedProxies.some((proxy) => proxy.id === 'yandex')) {
-	const proxies = [...savedProxies];
-	const cloudflareIndex = proxies.findIndex((proxy) => proxy.id === 'cloudflare');
-	proxies.splice(cloudflareIndex === -1 ? proxies.length : cloudflareIndex, 0, yandexProxy);
-	settings.patch({ proxies });
-} else if (savedProxies.some((proxy) => proxy.id === 'yandex' && proxy.name === 'Yandex Cloud')) {
-	settings.patch({
-		proxies: savedProxies.map((proxy) =>
-			proxy.id === 'yandex' && proxy.name === 'Yandex Cloud'
-				? { ...proxy, name: 'Yandex Cloud (резервный)' }
-				: proxy
-		)
-	});
+let proxiesChanged = false;
+const changedEnabledPresets: ProxyChangeItem[] = [];
+const reconciledProxies: ProxyItem[] = [];
+
+for (const proxy of savedProxies) {
+	const preset = presetsById.get(proxy.id);
+	if (!preset) {
+		if (presetsById.size > 0 && proxy.isPreset) {
+			proxiesChanged = true;
+			if (proxy.enabled) {
+				changedEnabledPresets.push({ id: proxy.id, name: proxy.name, oldUrl: proxy.url, newUrl: '' });
+			}
+			continue;
+		}
+		reconciledProxies.push(proxy);
+		continue;
+	}
+	if (proxy.enabled && proxy.url !== preset.url) {
+		changedEnabledPresets.push({ id: proxy.id, name: preset.name, oldUrl: proxy.url, newUrl: preset.url });
+	}
+	const same =
+		proxy.url === preset.url &&
+		proxy.name === preset.name &&
+		proxy.description === preset.description &&
+		proxy.linkText === preset.linkText &&
+		proxy.linkUrl === preset.linkUrl &&
+		proxy.isPreset === true;
+	if (same) {
+		reconciledProxies.push(proxy);
+	} else {
+		proxiesChanged = true;
+		reconciledProxies.push({ ...preset, enabled: proxy.enabled });
+	}
+}
+
+const yandexProxy = presetsById.get('yandex');
+if (yandexProxy && !reconciledProxies.some((proxy) => proxy.id === 'yandex')) {
+	const cloudflareIndex = reconciledProxies.findIndex((proxy) => proxy.id === 'cloudflare');
+	reconciledProxies.splice(cloudflareIndex === -1 ? reconciledProxies.length : cloudflareIndex, 0, yandexProxy);
+	proxiesChanged = true;
+}
+
+const shouldNotifyProxyChange =
+	!isNative() &&
+	untrack(() => setupCompleted.value) &&
+	Boolean(untrack(() => authStorage.session)) &&
+	changedEnabledPresets.length > 0;
+
+let pendingProxiesSync: ProxyItem[] | null = shouldNotifyProxyChange ? reconciledProxies : null;
+let proxyChanges = $state.raw<ProxyChangeItem[] | null>(shouldNotifyProxyChange ? changedEnabledPresets : null);
+let resolveProxyGate: (() => void) | null = null;
+let proxyGate: Promise<void> | null = shouldNotifyProxyChange
+	? new Promise<void>((resolve) => {
+			resolveProxyGate = resolve;
+		})
+	: null;
+
+if (!shouldNotifyProxyChange && proxiesChanged) {
+	settings.patch({ proxies: reconciledProxies });
+}
+
+/** Изменения во включённых встроенных прокси, требующие выбора пользователя («Хорошо» / «Выйти») */
+export const proxyChangeNotice = {
+	get items() {
+		return proxyChanges;
+	},
+	/** Применяет обновлённый список прокси и снимает паузу с запросов через прокси */
+	resolve() {
+		if (pendingProxiesSync) {
+			settings.patch({ proxies: pendingProxiesSync });
+			pendingProxiesSync = null;
+		}
+		proxyChanges = null;
+		const done = resolveProxyGate;
+		resolveProxyGate = null;
+		proxyGate = null;
+		done?.();
+	}
+};
+
+/** Промис ожидания выбора пользователя по обновлённым прокси, или null если пауза не нужна */
+export function waitForProxyConfirmation(): Promise<void> | null {
+	return proxyGate;
 }
 
 /** Список всех активных прокси с непустым URL */
@@ -248,7 +328,7 @@ export function toggleProxy(id: string, enabled?: boolean) {
 	settings.patch({ proxies: next });
 }
 
-/** Обновить URL прокси */
+/** Обновить URL пользовательского прокси */
 export function updateProxyUrl(id: string, rawUrl: string) {
 	let url = rawUrl.trim();
 	if (url && !/^https?:\/\//i.test(url)) {
@@ -256,7 +336,7 @@ export function updateProxyUrl(id: string, rawUrl: string) {
 	}
 	url = url.replace(/\/+$/, '');
 	const current = untrack(() => settings.value.proxies) || [];
-	const next = current.map((p) => (p.id === id ? { ...p, url } : p));
+	const next = current.map((p) => (p.id === id && !p.isPreset ? { ...p, url } : p));
 	settings.patch({ proxies: next });
 }
 
@@ -269,7 +349,7 @@ export function applyDefaultProxySettings() {
 	if (hasValtown) {
 		next = current.map((p) => {
 			if (p.id === 'valtown') {
-				const url = p.url || DEFAULT_VALTOWN_PROXY_URL;
+				const url = DEFAULT_VALTOWN_PROXY_URL || p.url;
 				return {
 					...p,
 					url,

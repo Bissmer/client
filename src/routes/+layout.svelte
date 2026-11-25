@@ -27,7 +27,7 @@
 	import type { ThemeComponents } from '$lib/themes/contract';
 	import { cleanupHangingBio } from '$lib/api/sources/bio-auth';
 	import { startTracking, type TickContext } from '$lib/storage/stats.svelte';
-	import { settings } from '$lib/storage/settings.svelte';
+	import { proxyChangeNotice, settings } from '$lib/storage/settings.svelte';
 	import { applyAppIcon, setUnreadBadge } from '$lib/icons';
 	import { pwa } from '$lib/pwa.svelte';
 	import { push } from '$lib/push.svelte';
@@ -314,11 +314,15 @@
 
 	// Стили темы подключаются лениво. data-theme ставится после загрузки стилей, чтобы не было
 	// вспышки без оформления. Значение — цепочка тем ("my-fork dtf2022"), стили ищут тему через [data-theme~="..."]
+	let themeReady = $state(false);
 	$effect(() => {
 		const chain = activeTheme.chain;
 		let outdated = false;
 		loadThemeStyles(chain).then(() => {
-			if (!outdated) document.documentElement.setAttribute('data-theme', chain.join(' '));
+			if (!outdated) {
+				document.documentElement.setAttribute('data-theme', chain.join(' '));
+				themeReady = true;
+			}
 		});
 		return () => (outdated = true);
 	});
@@ -467,7 +471,7 @@
 	});
 </script>
 
-<svelte:body style:overflow={hasModalActive || showWelcome ? 'hidden' : 'auto'} />
+<svelte:body style:overflow={hasModalActive || showWelcome || Boolean(proxyChangeNotice.items) ? 'hidden' : 'auto'} />
 
 {#snippet overlayContent(overlay: App.OverlayState, depth: number = 0)}
 	{#if overlay.type === 'post'}
@@ -507,7 +511,7 @@
 	{/if}
 {/snippet}
 
-<div class="app" inert={showWelcome} data-gestures={activeTheme.gestures || undefined} {@attach backSwipe}>
+<div class="app" inert={showWelcome || Boolean(proxyChangeNotice.items)} data-gestures={activeTheme.gestures || undefined} {@attach backSwipe}>
 	<ThemeLoader componentName="Header" />
 
 	<ThemeLoader componentName="MainLayout">
@@ -563,6 +567,12 @@
 
 {#if showWelcome && WelcomeComp}
 	<WelcomeComp ondone={() => (showWelcome = false)} />
+{/if}
+
+{#if themeReady && proxyChangeNotice.items}
+	{#await import('$lib/components/ProxyChangeModal.svelte') then { default: ProxyChangeModal }}
+		<ProxyChangeModal items={proxyChangeNotice.items} />
+	{/await}
 {/if}
 
 {#if settings.value.debugSafeAreaOverlay}

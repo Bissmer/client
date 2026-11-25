@@ -238,14 +238,132 @@ describe('settings & shouldVirtualizeComments', () => {
 					isPreset: true
 				});
 				expect(loaded.DEFAULT_PROXIES.map((proxy) => proxy.id)).toEqual(['valtown', 'yandex', 'cloudflare']);
-				expect(loaded.settings.value.proxies).toEqual([primary, val, yandex, cf]);
-				expect(loaded.getEnabledProxies()).toEqual([custom, cf]);
+				expect(loaded.settings.value.proxies).toEqual([
+					primary,
+					expect.objectContaining(val),
+					yandex,
+					expect.objectContaining(cf)
+				]);
+				expect(loaded.getEnabledProxies()).toEqual([custom, expect.objectContaining(cf)]);
 				loaded.toggleProxy('yandex', true);
 				vi.resetModules();
 				const reloaded = await import('./settings.svelte');
 				expect(reloaded.getEnabledProxies().map((proxy) => proxy.id)).toEqual([
 					custom.id, 'yandex', 'cloudflare'
 				]);
+			} finally {
+				vi.unstubAllEnvs();
+				vi.resetModules();
+			}
+		});
+
+		it('сбрасывает отредактированный URL встроенного прокси на адрес из сборки, сохраняя порядок и enabled', async () => {
+			settings.patch({
+				proxies: [
+					{
+						id: 'cloudflare',
+						name: 'Cloudflare',
+						url: 'https://edited-cf.example.com',
+						enabled: true,
+						isPreset: true
+					},
+					{
+						id: 'valtown',
+						name: 'Val Town',
+						url: 'https://edited-val.example.com',
+						enabled: false,
+						isPreset: true
+					}
+				]
+			});
+			const custom = addCustomProxy('https://my.example.com', 'Мой');
+			vi.stubEnv('VITE_AUTH_PROXY_URL', 'https://build-val.example.com/');
+			vi.stubEnv('VITE_YANDEX_PROXY_URL', '');
+			vi.stubEnv('VITE_CLOUDFLARE_PROXY_URL', 'https://build-cf.example.com/');
+			vi.resetModules();
+			try {
+				const loaded = await import('./settings.svelte');
+				expect(loaded.settings.value.proxies.map((p) => ({ id: p.id, url: p.url, enabled: p.enabled }))).toEqual([
+					{ id: 'cloudflare', url: 'https://build-cf.example.com', enabled: true },
+					{ id: 'valtown', url: 'https://build-val.example.com', enabled: false },
+					{ id: custom.id, url: 'https://my.example.com', enabled: true }
+				]);
+				expect(loaded.proxyChangeNotice.items).toBeNull();
+			} finally {
+				vi.unstubAllEnvs();
+				vi.resetModules();
+			}
+		});
+
+		it('показывает proxyChangeNotice при изменении включённого пресета только после первого входа и с активной сессией', async () => {
+			const baseProxies = [
+				{ id: 'valtown', name: 'Val Town', url: 'https://old-val.example.com', enabled: true, isPreset: true },
+				{ id: 'cloudflare', name: 'Cloudflare', url: 'https://old-cf.example.com', enabled: false, isPreset: true }
+			];
+			vi.stubEnv('VITE_AUTH_PROXY_URL', 'https://new-val.example.com');
+			vi.stubEnv('VITE_YANDEX_PROXY_URL', '');
+			vi.stubEnv('VITE_CLOUDFLARE_PROXY_URL', 'https://new-cf.example.com');
+
+			try {
+				// 1. Первый вход (setupCompleted = false): уведомления нет, пресеты обновляются сразу
+				localStorage.clear();
+				localStorage.setItem('redtf:settings', JSON.stringify({ v: SETTINGS_VERSION, d: { proxies: baseProxies } }));
+				localStorage.setItem('redtf:secrets:dtf-session', JSON.stringify({ v: 1, d: { accessToken: 'a', refreshToken: 'r' } }));
+				vi.resetModules();
+				let loaded = await import('./settings.svelte');
+				expect(loaded.proxyChangeNotice.items).toBeNull();
+				expect(loaded.settings.value.proxies.find((p) => p.id === 'valtown')?.url).toBe('https://new-val.example.com');
+
+				// 2. Изменился только выключенный пресет: уведомления нет
+				localStorage.clear();
+				localStorage.setItem('redtf:setup:completed', JSON.stringify({ v: 1, d: true }));
+				localStorage.setItem('redtf:secrets:dtf-session', JSON.stringify({ v: 1, d: { accessToken: 'a', refreshToken: 'r' } }));
+				localStorage.setItem(
+					'redtf:settings',
+					JSON.stringify({
+						v: SETTINGS_VERSION,
+						d: {
+							proxies: [
+								{ id: 'valtown', name: 'Val Town', url: 'https://new-val.example.com', enabled: true, isPreset: true },
+								{ id: 'cloudflare', name: 'Cloudflare', url: 'https://old-cf.example.com', enabled: false, isPreset: true }
+							]
+						}
+					})
+				);
+				vi.resetModules();
+				loaded = await import('./settings.svelte');
+				expect(loaded.proxyChangeNotice.items).toBeNull();
+				expect(loaded.settings.value.proxies.find((p) => p.id === 'cloudflare')?.url).toBe('https://new-cf.example.com');
+
+				// 3. Включённый пресет изменился у залогиненного пользователя: ждёт подтверждения
+				localStorage.clear();
+				localStorage.setItem('redtf:setup:completed', JSON.stringify({ v: 1, d: true }));
+				localStorage.setItem('redtf:secrets:dtf-session', JSON.stringify({ v: 1, d: { accessToken: 'a', refreshToken: 'r' } }));
+				localStorage.setItem('redtf:settings', JSON.stringify({ v: SETTINGS_VERSION, d: { proxies: baseProxies } }));
+				vi.resetModules();
+				loaded = await import('./settings.svelte');
+				expect(loaded.proxyChangeNotice.items).toEqual([
+					{
+						id: 'valtown',
+						name: 'Val Town (открытый)',
+						oldUrl: 'https://old-val.example.com',
+						newUrl: 'https://new-val.example.com'
+					}
+				]);
+				// Пока пользователь не ответил, старые настройки не перезаписаны и gate не разрешён
+				expect(loaded.settings.value.proxies.find((p) => p.id === 'valtown')?.url).toBe('https://old-val.example.com');
+				let resolved = false;
+				const gatePromise = loaded.waitForProxyConfirmation()!.then(() => {
+					resolved = true;
+				});
+				await Promise.resolve();
+				expect(resolved).toBe(false);
+
+				loaded.proxyChangeNotice.resolve();
+				await gatePromise;
+				expect(resolved).toBe(true);
+				expect(loaded.proxyChangeNotice.items).toBeNull();
+				expect(loaded.settings.value.proxies.find((p) => p.id === 'valtown')?.url).toBe('https://new-val.example.com');
 			} finally {
 				vi.unstubAllEnvs();
 				vi.resetModules();
@@ -273,16 +391,24 @@ describe('settings & shouldVirtualizeComments', () => {
 		});
 
 		it('toggleProxy не включает прокси, если URL пустой', () => {
-			updateProxyUrl('cloudflare', '');
-			toggleProxy('cloudflare', true);
-			expect(settings.value.proxies.find((p) => p.id === 'cloudflare')?.enabled).toBe(false);
+			const custom = addCustomProxy('https://custom.example.com');
+			updateProxyUrl(custom.id, '');
+			toggleProxy(custom.id, true);
+			expect(settings.value.proxies.find((p) => p.id === custom.id)?.enabled).toBe(false);
 			expect(getEnabledProxies().length).toBe(1);
 		});
 
-		it('updateProxyUrl обновляет URL, нормализует протокол и удаляет концевой слэш', () => {
-			updateProxyUrl('cloudflare', 'my-proxy.workers.dev/');
+		it('updateProxyUrl обновляет URL своего прокси, нормализует протокол и удаляет концевой слэш', () => {
+			const custom = addCustomProxy('https://custom.example.com');
+			updateProxyUrl(custom.id, 'my-proxy.workers.dev/');
+			const updated = settings.value.proxies.find((p) => p.id === custom.id);
+			expect(updated?.url).toBe('https://my-proxy.workers.dev');
+		});
+
+		it('updateProxyUrl не изменяет URL встроенного прокси', () => {
+			updateProxyUrl('cloudflare', 'https://evil.example.com');
 			const cf = settings.value.proxies.find((p) => p.id === 'cloudflare');
-			expect(cf?.url).toBe('https://my-proxy.workers.dev');
+			expect(cf?.url).toBe('https://cf.example.com');
 		});
 
 		it('addCustomProxy добавляет новый прокси в список активным', () => {

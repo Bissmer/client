@@ -547,4 +547,141 @@ describe('auth & proxy failover', () => {
 			expect(success).toBe(false);
 		});
 	});
+
+	describe('пауза запросов при изменении встроенных прокси', () => {
+		beforeEach(() => {
+			vi.unstubAllGlobals();
+			vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
+		});
+
+		function stubStorage() {
+			const data: Record<string, string> = {};
+			vi.stubGlobal('localStorage', {
+				getItem: (key: string) => data[key] ?? null,
+				setItem: (key: string, value: string) => {
+					data[key] = String(value);
+				},
+				removeItem: (key: string) => {
+					delete data[key];
+				},
+				clear: () => {
+					for (const key in data) delete data[key];
+				}
+			});
+		}
+
+		it('ждёт выбора пользователя без сброса сессии и идёт через новый прокси после «Хорошо»', async () => {
+			stubStorage();
+			localStorage.setItem('redtf:setup:completed', JSON.stringify({ v: 1, d: true }));
+			localStorage.setItem(
+				'redtf:secrets:dtf-session',
+				JSON.stringify({
+					v: 1,
+					d: { type: 'Bearer', accessToken: 'old-acc', refreshToken: 'ref-tok', accessExpTimestamp: 1, refreshExpTimestamp: 9999999999 }
+				})
+			);
+			localStorage.setItem(
+				'redtf:settings',
+				JSON.stringify({
+					v: 7,
+					d: {
+						proxies: [{ id: 'valtown', name: 'Val Town', url: 'https://old-val.example.com', enabled: true, isPreset: true }]
+					}
+				})
+			);
+			vi.stubEnv('VITE_AUTH_PROXY_URL', 'https://new-val.example.com');
+			vi.stubEnv('VITE_YANDEX_PROXY_URL', '');
+			vi.stubEnv('VITE_CLOUDFLARE_PROXY_URL', '');
+			vi.resetModules();
+
+			try {
+				const fetchMock = vi.fn().mockResolvedValue(
+					new Response(JSON.stringify({ data: { accessToken: 'fresh-acc', refreshToken: 'fresh-ref' } }), { status: 200 })
+				);
+				vi.stubGlobal('fetch', fetchMock);
+
+				const settingsMod = await import('$lib/storage/settings.svelte');
+				const authMod = await import('$lib/storage/auth.svelte');
+				const clientMod = await import('./client');
+
+				expect(settingsMod.proxyChangeNotice.items).toHaveLength(1);
+
+				let done = false;
+				const refreshPromise = clientMod.refreshSession(true).then((ok) => {
+					done = true;
+					return ok;
+				});
+				await Promise.resolve();
+				await Promise.resolve();
+
+				// Запрос через прокси ещё не ушёл, и сессия не сброшена
+				expect(fetchMock).not.toHaveBeenCalled();
+				expect(done).toBe(false);
+				expect(authMod.authStorage.isAuthenticated).toBe(true);
+				expect(authMod.authStorage.dtfToken).toBe('old-acc');
+
+				settingsMod.proxyChangeNotice.resolve();
+				const ok = await refreshPromise;
+				expect(ok).toBe(true);
+				expect(fetchMock).toHaveBeenCalledWith(
+					'https://new-val.example.com/v3.4/auth/refresh',
+					expect.objectContaining({ method: 'POST' })
+				);
+				expect(authMod.authStorage.dtfToken).toBe('fresh-acc');
+			} finally {
+				vi.unstubAllEnvs();
+				vi.unstubAllGlobals();
+				vi.resetModules();
+			}
+		});
+
+		it('отменяет обновление токена без сетевых запросов, если пользователь нажал «Выйти»', async () => {
+			stubStorage();
+			localStorage.setItem('redtf:setup:completed', JSON.stringify({ v: 1, d: true }));
+			localStorage.setItem(
+				'redtf:secrets:dtf-session',
+				JSON.stringify({
+					v: 1,
+					d: { type: 'Bearer', accessToken: 'old-acc', refreshToken: 'ref-tok', accessExpTimestamp: 1, refreshExpTimestamp: 9999999999 }
+				})
+			);
+			localStorage.setItem(
+				'redtf:settings',
+				JSON.stringify({
+					v: 7,
+					d: {
+						proxies: [{ id: 'valtown', name: 'Val Town', url: 'https://old-val.example.com', enabled: true, isPreset: true }]
+					}
+				})
+			);
+			vi.stubEnv('VITE_AUTH_PROXY_URL', 'https://new-val.example.com');
+			vi.stubEnv('VITE_YANDEX_PROXY_URL', '');
+			vi.stubEnv('VITE_CLOUDFLARE_PROXY_URL', '');
+			vi.resetModules();
+
+			try {
+				const fetchMock = vi.fn();
+				vi.stubGlobal('fetch', fetchMock);
+
+				const settingsMod = await import('$lib/storage/settings.svelte');
+				const authMod = await import('$lib/storage/auth.svelte');
+				const clientMod = await import('./client');
+
+				const refreshPromise = clientMod.refreshSession(true);
+				await Promise.resolve();
+				expect(fetchMock).not.toHaveBeenCalled();
+
+				authMod.authStorage.logout();
+				settingsMod.proxyChangeNotice.resolve();
+
+				expect(await refreshPromise).toBe(false);
+				expect(fetchMock).not.toHaveBeenCalled();
+				expect(authMod.authStorage.session).toBeNull();
+			} finally {
+				vi.unstubAllEnvs();
+				vi.unstubAllGlobals();
+				vi.resetModules();
+			}
+		});
+	});
 });

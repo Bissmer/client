@@ -1,7 +1,7 @@
 import type { Session } from '../../types';
 import { ApiError, ProxyError } from '../../errors';
 import { authStorage } from '$lib/storage/auth.svelte';
-import { getEnabledProxies } from '$lib/storage/settings.svelte';
+import { getEnabledProxies, waitForProxyConfirmation } from '$lib/storage/settings.svelte';
 import { isNative } from '$lib/capacitor';
 import { CapacitorHttp } from '@capacitor/core';
 import { AUTH_URL, fetchWithProxyFailover, refreshSession, parseJsonResponse } from './client';
@@ -45,6 +45,8 @@ export async function login(email: string, password: string): Promise<Session> {
 		return loginNative(email, password);
 	}
 
+	const gate = waitForProxyConfirmation();
+	if (gate) await gate;
 	if (getEnabledProxies().length === 0) {
 		throw new ProxyError('Укажите или включите хотя бы один прокси в настройках, прямой запрос логина заблокирован CORS политикой DTF.');
 	}
@@ -86,8 +88,12 @@ export function parseRefreshToken(input: string): string {
  * по refresh-токену получаем access. В нативном приложении идёт напрямую, в браузере — через прокси.
  */
 export async function loginByToken(input: string): Promise<Session> {
-	if (!isNative() && getEnabledProxies().length === 0) {
-		throw new ProxyError('Укажите или включите прокси в настройках: обновление токена заблокировано CORS политикой DTF.');
+	if (!isNative()) {
+		const gate = waitForProxyConfirmation();
+		if (gate) await gate;
+		if (getEnabledProxies().length === 0) {
+			throw new ProxyError('Укажите или включите прокси в настройках: обновление токена заблокировано CORS политикой DTF.');
+		}
 	}
 
 	authStorage.session = {

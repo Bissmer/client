@@ -1,6 +1,6 @@
 import { untrack } from 'svelte';
 import { authStorage } from '$lib/storage/auth.svelte';
-import { settings, getEnabledProxies, type ProxyItem } from '$lib/storage/settings.svelte';
+import { settings, getEnabledProxies, waitForProxyConfirmation, type ProxyItem } from '$lib/storage/settings.svelte';
 import { checkAndConsumeSearchLimit } from '$lib/storage/searchLimit.svelte';
 import { isNative } from '$lib/capacitor';
 import { CapacitorHttp } from '@capacitor/core';
@@ -31,6 +31,10 @@ export async function fetchWithProxyFailover(
 	path: string,
 	createInit: () => RequestInit
 ): Promise<{ response: Response; proxy: ProxyItem }> {
+	if (!isNative()) {
+		const gate = waitForProxyConfirmation();
+		if (gate) await gate;
+	}
 	const enabled = getEnabledProxies();
 	if (enabled.length === 0) {
 		throw new ProxyError('Нет активных прокси. Включите хотя бы один прокси в настройках.');
@@ -210,6 +214,15 @@ async function doRefreshSession(gen: number): Promise<boolean> {
 
 	if (isNative()) {
 		return refreshSessionNative(session, gen);
+	}
+
+	const gate = waitForProxyConfirmation();
+	if (gate) {
+		await gate;
+		const currentSession = untrack(() => authStorage.session);
+		if (!currentSession || !currentSession.refreshToken || untrack(() => authStorage.generation) !== gen) {
+			return false;
+		}
 	}
 
 	const enabled = getEnabledProxies();
@@ -525,6 +538,8 @@ export async function fetchSearch(path: string): Promise<Response> {
 		return fetchSearchNative(`https://api.dtf.ru${cleanPath}`);
 	}
 
+	const gate = waitForProxyConfirmation();
+	if (gate) await gate;
 	if (import.meta.env.DEV && getEnabledProxies().length === 0) {
 		return fetchWithAuth(`https://api.dtf.ru${cleanPath}`);
 	}
