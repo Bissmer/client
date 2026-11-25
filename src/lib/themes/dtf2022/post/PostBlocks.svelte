@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import type { Block } from '$lib/api/types';
 	import { embedToPost } from '$lib/api/embed';
-	import { sanitizeHtml } from '$lib/sanitize';
+	import { safeHttpUrl, sanitizeHtml } from '$lib/sanitize';
 	import { linkifyHashtags } from '$lib/hashtags';
 	import { fromAction, type Attachment } from 'svelte/attachments';
 	import { lazyVideo } from '$lib/actions/lazyVideo';
@@ -69,8 +69,8 @@
 	});
 
 	const sanitize = (html: string) => sanitizeHtml(html ?? '');
-	/** Текст записи: `#теги` в нём — ссылки на страницу тега */
-	const withTags = (html: string) => linkifyHashtags(sanitize(html));
+	/** Текст записи: `#теги` в нём — ссылки на страницу тега; санитизация всегда последним шагом */
+	const withTags = (html: string) => sanitize(linkifyHashtags(html ?? ''));
 
 	function handleContainerClick(e: MouseEvent) {
 		if (e.button !== 0 && e.button !== 1) return;
@@ -285,6 +285,7 @@
 		{:else if block.type === 'link' && block.data.link?.data}
 			{@const link = block.data.link.data}
 			{@const dtfTarget = parseDtfUrl(link.url)}
+			{@const safeUrl = dtfTarget ? undefined : safeHttpUrl(link.url)}
 			<div class="post-block post-block--link" id={anchorId}>
 				{#if dtfTarget}
 					<a
@@ -292,8 +293,10 @@
 						onclick={(e) => openDtfLink(e, link.url)}
 						onauxclick={(e) => openDtfLink(e, link.url)}
 					>{link.title || link.hostname || link.url}</a>
+				{:else if safeUrl}
+					<a href={safeUrl} target="_blank" rel="noopener noreferrer">{link.title || link.hostname || link.url}</a>
 				{:else}
-					<a href={link.url} target="_blank" rel="noopener noreferrer">{link.title || link.hostname || link.url}</a>
+					<span>{link.title || link.hostname || link.url}</span>
 				{/if}
 			</div>
 		{:else if block.type === 'osnovaEmbed' && block.data.osnovaEmbed?.data}

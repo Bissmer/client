@@ -18,6 +18,14 @@ describe('linkifyHashtags', () => {
 	it('после ссылки теги снова работают', () => {
 		expect(linkifyHashtags('<a href="/x">ссылка</a> #тег')).toBe('<a href="/x">ссылка</a> <a href="https://dtf.ru/tag/%D1%82%D0%B5%D0%B3">#тег</a>');
 	});
+
+	it('не ломает атрибуты, содержащие `>` или закрывающие теги внутри кавычек', () => {
+		const inTitle = '<span title="a> #tag <b>x</b>">текст #ok</span>';
+		expect(linkifyHashtags(inTitle)).toBe('<span title="a> #tag <b>x</b>">текст <a href="https://dtf.ru/tag/ok">#ok</a></span>');
+
+		const inHref = '<a href="https://example.com/a></a> #tag <img>">ссылка #skip</a> #ok';
+		expect(linkifyHashtags(inHref)).toBe('<a href="https://example.com/a></a> #tag <img>">ссылка #skip</a> <a href="https://dtf.ru/tag/ok">#ok</a>');
+	});
 });
 
 describe('postHashtags', () => {

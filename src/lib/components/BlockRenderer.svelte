@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { lazyVideo } from '$lib/actions/lazyVideo';
 	import { mediaContextMenu } from '$lib/actions/mediaContextMenu';
-	import { sanitizeHtml } from '$lib/sanitize';
+	import { safeHttpUrl, sanitizeHtml } from '$lib/sanitize';
 	import LazyImage from './LazyImage.svelte';
 	import { getLeonardoUrl, isAnimatedMedia, isGifMedia } from '$lib/api/utils';
 	import { openDtfLink } from '$lib/navigation';
@@ -48,37 +48,24 @@
 				{/if}
 			{/each}
 		</div>
-	{:else if block.type === 'osnovaEmbed'}
-		{@const url = block.data.osnovaEmbed?.data.url}
-		{@const target = url ? parseDtfUrl(url) : undefined}
-		<div class="block embed-block" id={anchorId}>
-			<a
-				href={target ? resolve(dtfTargetToPath(target) as any) : url}
-				target={target ? undefined : '_blank'}
-				rel={target ? undefined : 'noopener noreferrer'}
+	{:else if block.type === 'osnovaEmbed' || block.type === 'link'}
+		{@const card = block.type === 'link' ? block.data.link?.data : block.data.osnovaEmbed?.data}
+		{@const target = card?.url ? parseDtfUrl(card.url) : undefined}
+		{@const href = target ? resolve(dtfTargetToPath(target) as any) : safeHttpUrl(card?.url)}
+		<div class="block {block.type === 'link' ? 'link-block' : 'embed-block'}" id={anchorId}>
+			<!-- Небезопасный внешний адрес (не http/https) — карточка без ссылки -->
+			<svelte:element
+				this={href ? 'a' : 'div'}
+				{href}
+				target={href && !target ? '_blank' : undefined}
+				rel={href && !target ? 'noopener noreferrer' : undefined}
 				class="embed-card"
 			>
-				<strong>{block.data.osnovaEmbed?.data.title || 'Ссылка'}</strong>
-				{#if block.data.osnovaEmbed?.data.description}
-					<p>{block.data.osnovaEmbed.data.description}</p>
+				<strong>{card?.title || 'Ссылка'}</strong>
+				{#if card?.description}
+					<p>{card.description}</p>
 				{/if}
-			</a>
-		</div>
-	{:else if block.type === 'link'}
-		{@const url = block.data.link?.data.url}
-		{@const target = url ? parseDtfUrl(url) : undefined}
-		<div class="block link-block" id={anchorId}>
-			<a
-				href={target ? resolve(dtfTargetToPath(target) as any) : url}
-				target={target ? undefined : '_blank'}
-				rel={target ? undefined : 'noopener noreferrer'}
-				class="embed-card"
-			>
-				<strong>{block.data.link?.data.title || 'Ссылка'}</strong>
-				{#if block.data.link?.data.description}
-					<p>{block.data.link.data.description}</p>
-				{/if}
-			</a>
+			</svelte:element>
 		</div>
 	{:else}
 		<div class="block unknown-block" id={anchorId}>[Блок: {block.type}]</div>
