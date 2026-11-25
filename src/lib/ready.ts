@@ -38,11 +38,11 @@ export async function assetsReady(root: HTMLElement, timeout = 4000) {
 	const backgrounds = new Set<string>();
 
 	const winH = typeof window !== 'undefined' ? window.innerHeight : 800;
-	const rootTop = typeof root.getBoundingClientRect === 'function' ? root.getBoundingClientRect().top : 0;
 
 	for (const img of root.querySelectorAll<HTMLImageElement>('img')) {
-		// Ленивая картинка далеко внизу не загрузится, пока до неё не доскроллят: ждать её до таймаута незачем
-		const far = img.loading === 'lazy' && (rootTop + (img.offsetTop || 0)) > winH + 800;
+		// Ленивая картинка далеко внизу не загрузится, пока до неё не доскроллят: ждать её до таймаута незачем.
+		// Положение берём от окна: offsetTop отсчитывается от позиционированного родителя и бывает нулём
+		const far = img.loading === 'lazy' && img.getBoundingClientRect().top > winH + 800;
 		if (!img.complete && !far) pending.push(img.decode().catch(() => {}));
 	}
 
