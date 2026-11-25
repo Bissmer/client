@@ -220,6 +220,35 @@
 					</p>
 				{/if}
 
+				{#if proxy.id === 'valtown'}
+					<div class="proxy-card__warning" role="alert">
+						<svg
+							class="proxy-card__warning-icon"
+							viewBox="0 0 24 24"
+							width="18"
+							height="18"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path
+								d="M12 9v4M12 17h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
+							/>
+						</svg>
+						<div class="proxy-card__warning-body">
+							<div class="proxy-card__warning-title">
+								Платформа Val Town закрывается 10 января 2027 года
+							</div>
+							<div class="proxy-card__warning-text">
+								С 10 декабря 2026 года код перейдёт в режим только для чтения, а 10 января 2027 года все сервисы и этот прокси окончательно остановятся. Включите резервный прокси или добавьте собственный сервер заранее.
+							</div>
+						</div>
+					</div>
+				{/if}
+
 				<div class="proxy-card__footer">
 					<div class="proxy-card__test">
 						<button
@@ -545,6 +574,39 @@
 
 	.proxy-card__link:hover {
 		text-decoration: underline;
+	}
+
+	.proxy-card__warning {
+		display: flex;
+		align-items: flex-start;
+		gap: 10px;
+		padding: 10px 12px;
+		border-radius: 8px;
+		background: color-mix(in srgb, var(--st-warn) 12%, transparent);
+		border: 1px solid color-mix(in srgb, var(--st-warn) 35%, transparent);
+		font-size: 12.5px;
+		line-height: 1.45;
+	}
+
+	.proxy-card__warning-icon {
+		flex: none;
+		margin-top: 1px;
+		color: var(--st-warn);
+	}
+
+	.proxy-card__warning-body {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.proxy-card__warning-title {
+		font-weight: 600;
+		color: var(--text-primary);
+	}
+
+	.proxy-card__warning-text {
+		color: var(--st-muted);
 	}
 
 	.proxy-card__footer {
