@@ -1,5 +1,6 @@
 /*
- * Заставка из app.html: логотип и размытая подложка. Здесь только управление ею, оформление лежит в app.html.
+ * Заставка из app.html: при первом входе логотип и размытая подложка приветствия, при повторных знак re:d,
+ * который заполняется цветом. Здесь только управление ею, оформление лежит в app.html.
  * Подробнее: docs/architecture/splash.md.
  */
 
@@ -50,9 +51,31 @@ export function dotsAtRest(): Promise<void> {
 /** Перевести заставку в приветствие: логотип уезжает наверх, фон размывается */
 export const showWelcomeBackdrop = () => splash()?.setAttribute('data-state', 'welcome');
 
-/** Убрать заставку: растворить и удалить из DOM */
+/**
+ * Знак повторного входа доигрывает заполнение, если приложение загрузилось раньше: уходить недокрашенным нельзя,
+ * а ждать полную длительность незачем — остаток сжимается до FILL_FINISH. У первого входа знак скрыт, анимаций нет.
+ */
+const FILL_FINISH = 300;
+async function fillDone(el: HTMLElement) {
+	const runs = el.querySelector('.splash-mark')?.getAnimations({ subtree: true })
+		.filter((run) => run.effect?.getTiming().iterations !== Infinity) ?? [];
+	const left = Math.max(0, ...runs.map((run) => {
+		const timing = run.effect!.getComputedTiming();
+		return Number(timing.endTime) - Number(timing.localTime ?? 0);
+	}));
+	if (!left) return;
+	// Окно заливки и знак внутри него едут навстречу друг другу: скорость у всех одна
+	runs.forEach((run) => run.updatePlaybackRate(Math.max(1, left / FILL_FINISH)));
+	// В фоновой вкладке анимации стоят: не ждём их дольше, чем при обычном ускорении
+	await Promise.race([Promise.all(runs.map((run) => run.finished.catch(() => {}))), wait(FILL_FINISH + 200)]);
+}
+
+/** Убрать заставку: дождаться заполнения знака, растворить и удалить из DOM */
 export async function hideSplash() {
-	splash()?.setAttribute('data-leaving', '');
+	const el = splash();
+	if (!el) return;
+	await fillDone(el);
+	el.setAttribute('data-leaving', '');
 	await wait(700);
-	splash()?.remove();
+	el.remove();
 }

@@ -25,7 +25,12 @@
 		<script>
 			try {
 				const saved = JSON.parse(localStorage.getItem('redtf:setup:completed'));
-				if (saved?.v === 1 && saved.d === true) document.documentElement.dataset.splash = 'off';
+				// Кто уже прошёл приветствие, видит короткую заставку: знак re:d наливается цветом, пока грузится приложение
+				if (saved?.v === 1 && saved.d === true) {
+					document.documentElement.dataset.splash = 'quick';
+					// Заливка знака каждый раз своя
+					document.documentElement.dataset.splashFill = ['sweep', 'drop', 'ripple', 'outline'][Math.floor(Math.random() * 4)];
+				}
 				const st = JSON.parse(localStorage.getItem('redtf:settings'));
 				const themeId = st?.d?.theme ?? 'redtf';
 				if (themeId === 'redtf') {
@@ -126,12 +131,11 @@
 				color: inherit;
 			}
 
-			html[data-splash='off'] #splash { display: none; }
-
 			/*
-			 * Заставка до загрузки приложения. Атрибуты ставит $lib/splash.ts: data-state нет — логотип по центру
-			 * на белом, welcome — логотип уехал наверх, фон стал размытым; data-leaving — всё растворяется
-			 * на том месте, где было. Подробнее: docs/architecture/splash.md
+			 * Заставка до загрузки приложения. Первый вход — логотип с приветствием, повторный (data-splash="quick"
+			 * на html) — знак re:d заполняется цветом. Атрибуты на #splash ставит $lib/splash.ts: data-state нет —
+			 * логотип по центру на белом, welcome — логотип уехал наверх, фон стал размытым; data-leaving — всё
+			 * растворяется на том месте, где было. Подробнее: docs/architecture/splash.md
 			 */
 			#splash {
 				--ty: calc(50cqh - 96px); /* сдвиг логотипа: от 47px сверху до середины экрана */
@@ -232,9 +236,116 @@
 				font: 500 14px/1.5 Roboto, system-ui, sans-serif; color: #317df0;
 			}
 
+			#splash[data-leaving] { pointer-events: none; }
+			/* Анимации стоят до первого кадра (data-run ставит скрипт после разметки): иначе они идут, пока
+			   страница ещё не нарисована, и пользователь видит их уже с середины */
+			#splash:not([data-run]) * { animation-play-state: paused; }
+
+			/*
+			 * Повторный вход: серый знак почти сливается с фоном, и в него наливается цвет. Как именно — каждый раз
+			 * по-разному: ранний скрипт выбирает data-splash-fill (sweep, drop, ripple, outline).
+			 * Цветные слои — обычные блоки, обрезанные по форме знака маской на .splash-color, и движутся они
+			 * только через transform и opacity: такие анимации идут в компоновщике и не дёргаются, пока главный
+			 * поток занят запуском приложения. SVG-маски для этого не годятся: они замирают вместе с потоком. Обрезка
+			 * через clip-path: url(#…) тоже не подходит: Firefox искажает такую фигуру на HTML-блоке.
+			 * Если загрузка дольше заливки, знак мерно дышит; когда всё готово, $lib/splash.ts ускоряет
+			 * недоигранную заливку, а затем лента проступает из размытия.
+			 */
+			html[data-splash='quick'] #splash .splash-logo,
+			html:not([data-splash='quick']) #splash .splash-mark { display: none; }
+			html[data-splash='quick'] #splash .splash-bg { background: var(--app-background, rgb(var(--paper))); }
+			html[data-splash='quick'] #splash[data-leaving] .splash-bg { animation: splash-reveal 0.65s var(--out) both; }
+			#splash .splash-mark {
+				--w: 150px; /* ширина знака */
+				--f: 72px; /* ширина мягкого края заливки */
+				--run: 1.5s var(--inOut) 0.35s;
+				--split: 69.2%; /* граница «re:» и «d» */
+				position: absolute; top: 50%; left: 50%; width: var(--w);
+				transform: translate(-50%, -50%);
+				animation: splash-in 0.5s ease 0.15s backwards;
+				transition: transform 0.65s var(--out), opacity 0.4s ease;
+			}
+			#splash[data-leaving] .splash-mark { opacity: 0; transform: translate(-50%, -50%) scale(1.06); }
+			#splash .splash-base { fill: var(--ink); opacity: 0.08; }
+			#splash .splash-color {
+				position: absolute; inset: 0;
+				/* --shape — картинка знака, её собирает скрипт после разметки; пока она не готова, слои скрыты целиком */
+				-webkit-mask: var(--shape) 0 0 / 100% 100% no-repeat; mask: var(--shape) 0 0 / 100% 100% no-repeat;
+				animation: splash-breathe 2.4s ease-in-out 2.2s infinite;
+			}
+			#splash .splash-color > * { position: absolute; }
+			@keyframes splash-in { from { opacity: 0; } }
+			@keyframes splash-breathe { 50% { opacity: 0.8; } }
+
+			/* Мягкий край (sweep, он же вторая половина outline): окно едет вправо, краска в нём — навстречу и стоит на месте */
+			#splash .splash-fill {
+				top: 0; left: 0; width: calc(var(--w) + var(--f)); height: 100%; overflow: hidden;
+				-webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--f)), transparent);
+				mask-image: linear-gradient(90deg, #000 calc(100% - var(--f)), transparent);
+				animation: splash-wipe var(--run) both;
+			}
+			#splash .splash-fill i {
+				display: block; width: var(--w); height: 100%;
+				background: linear-gradient(90deg, #1693e5 var(--split), var(--ink) 0);
+				animation: splash-wipe-back var(--run) both;
+			}
+			@keyframes splash-wipe { from { transform: translateX(calc(-1 * (var(--w) + var(--f)))); } }
+			@keyframes splash-wipe-back { from { transform: translateX(calc(var(--w) + var(--f))); } }
+
+			/* Капля и рябь: круг растёт из двоеточия. Цвет по половинам знака, поэтому круг в каждой половине свой */
+			#splash .splash-half { inset: 0; clip-path: inset(0 calc(100% - var(--split)) 0 0); --c: #1693e5; }
+			#splash .splash-half + .splash-half { clip-path: inset(0 0 0 var(--split)); --c: var(--ink); }
+			#splash .splash-half i {
+				/* Центр на двоеточии (62.5% ширины, 63% высоты), поперечник — 1.62 ширины знака; отступы в % считаются от ширины */
+				position: absolute; left: 62.5%; top: 63%; width: 162%; aspect-ratio: 1; margin: -81% 0 0 -81%;
+				border-radius: 50%; background: radial-gradient(closest-side, var(--c) 86%, transparent);
+				animation: splash-drop 1.8s 0.3s both;
+			}
+			#splash .splash-half .ring {
+				background: radial-gradient(closest-side, transparent 71%, var(--c) 73.5% 76.5%, transparent 79%);
+				opacity: 0; animation: splash-ring 1.6s cubic-bezier(0.2, 0.6, 0.3, 1) 0.4s both;
+			}
+			#splash .splash-half .ring + .ring { animation-delay: 0.68s; }
+			@keyframes splash-drop {
+				0% { transform: scale(0); animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1); }
+				15% { transform: scale(0.06); }
+				25% { transform: scale(0.06); animation-timing-function: cubic-bezier(0.5, 0, 0.15, 1); }
+			}
+			@keyframes splash-ring {
+				0% { transform: scale(0); opacity: 0.9; }
+				70% { opacity: 0.45; }
+				100% { transform: scale(1.15); opacity: 0; }
+			}
+
+			/* Контур: сначала прорисовывается обводка (это уже перерисовка, а не компоновщик), затем входит мягкий край */
+			#splash .splash-stroke { position: absolute; inset: 0; fill: none; stroke-width: 2.4; stroke-dasharray: 1; }
+			#splash .splash-stroke .stroke-re { stroke: #1693e5; }
+			#splash .splash-stroke .stroke-d { stroke: var(--ink); }
+			#splash .splash-stroke use { opacity: 0; animation: splash-draw 2.4s 0.28s both; }
+			@keyframes splash-draw {
+				0% { stroke-dashoffset: 1; opacity: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1); }
+				45% { stroke-dashoffset: 0; opacity: 1; }
+				100% { stroke-dashoffset: 0; opacity: 0; }
+			}
+			html[data-splash-fill='outline'] #splash .splash-mark { --run: 1s cubic-bezier(0.65, 0, 0.35, 1) 1.1s; }
+
+			/* Какие слои у какой заливки; без выбора — мягкий край */
+			html[data-splash-fill='drop'] #splash .splash-fill,
+			html[data-splash-fill='ripple'] #splash .splash-fill,
+			html:not([data-splash-fill='drop']):not([data-splash-fill='ripple']) #splash .splash-half,
+			html:not([data-splash-fill='ripple']) #splash .splash-half .ring,
+			html:not([data-splash-fill='outline']) #splash .splash-stroke { display: none; }
+
+			@keyframes splash-reveal {
+				from { opacity: 1; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+				to { opacity: 0; -webkit-backdrop-filter: blur(0px); backdrop-filter: blur(0px); }
+			}
+
 			@media (prefers-reduced-motion: reduce) {
-				#splash .splash-bg, #splash .splash-logo, #splash .splash-tagline, #splash .splash-hint { transition-duration: 0.01ms; transition-delay: 0s; }
+				#splash .splash-bg, #splash .splash-logo, #splash .splash-mark, #splash .splash-tagline, #splash .splash-hint { transition-duration: 0.01ms; transition-delay: 0s; }
 				#splash .g, #splash .dot { animation: none; opacity: 1; }
+				#splash .splash-mark, #splash .splash-mark * { animation: none; }
+				html[data-splash='quick'] #splash[data-leaving] .splash-bg { animation-duration: 0.01ms; }
 			}
 		</style>
 		%sveltekit.head%
@@ -254,11 +365,35 @@
 				</svg>
 				<div class="splash-tagline">Неофициальный клиент</div>
 			</div>
+			<!-- Знак повторного входа. Исходник — reDTF-branding/re-d.svg. Фигура описана один раз в defs: серая основа и обводка
+			     ссылаются на неё через use, а маску цветных слоёв из неё собирает скрипт ниже -->
+			<div class="splash-mark" aria-hidden="true">
+				<svg viewBox="0 0 494 119" fill="none" xmlns="http://www.w3.org/2000/svg">
+					<defs>
+						<path id="splash-mark-re" pathLength="1" d="M0 118.125V0H87.1594C96.7219 0 104.428 1.65937 110.278 4.97812C116.128 8.24062 119.053 15.1031 119.053 25.5656V51.1312C119.053 59.175 116.859 65.1375 112.472 69.0187C108.141 72.8438 101.813 75.0375 93.4875 75.6H89.6906L129.6 118.125H86.3156L49.5281 78.0469H34.8469V118.125H0ZM34.8469 50.2875H77.2031C79.6781 50.2875 81.5344 49.7812 82.7719 48.7687C84.0094 47.7 84.6281 45.9281 84.6281 43.4531V35.3531C84.6281 33.1031 84.0094 31.4156 82.7719 30.2906C81.5344 29.1094 79.6781 28.5187 77.2031 28.5187H34.8469V50.2875ZM148.151 118.125V0H263.323V27.9281H182.998V45.225H230.754V70.9594H182.998V90.1969H265.01V118.125H148.151ZM290.413 107.747V96.9469C290.413 94.5281 290.498 92.6156 290.667 91.2094C290.892 89.7469 291.37 88.65 292.101 87.9187C292.888 87.1875 293.985 86.7375 295.392 86.5687C296.854 86.3438 298.851 86.2312 301.382 86.2312H316.401C318.876 86.2312 320.845 86.3438 322.307 86.5687C323.77 86.7375 324.867 87.1875 325.598 87.9187C326.329 88.65 326.807 89.7469 327.032 91.2094C327.257 92.6156 327.37 94.5563 327.37 97.0312V107.747C327.37 110.278 327.257 112.275 327.032 113.738C326.863 115.144 326.385 116.241 325.598 117.028C324.867 117.759 323.77 118.209 322.307 118.378C320.901 118.603 318.932 118.716 316.401 118.716H301.382C298.851 118.716 296.854 118.603 295.392 118.378C293.985 118.209 292.888 117.759 292.101 117.028C291.37 116.241 290.892 115.144 290.667 113.738C290.498 112.275 290.413 110.278 290.413 107.747ZM290.413 53.4937V42.6937C290.413 40.2187 290.498 38.2781 290.667 36.8719C290.892 35.4656 291.37 34.3969 292.101 33.6656C292.888 32.8781 293.985 32.4 295.392 32.2313C296.854 32.0062 298.851 31.8937 301.382 31.8937H316.401C318.876 31.8937 320.845 32.0062 322.307 32.2313C323.77 32.4 324.867 32.8781 325.598 33.6656C326.329 34.3969 326.807 35.4937 327.032 36.9562C327.257 38.3625 327.37 40.3031 327.37 42.7781V53.4937C327.37 55.9687 327.257 57.9375 327.032 59.4C326.863 60.8625 326.385 61.9594 325.598 62.6906C324.867 63.4219 323.77 63.9 322.307 64.125C320.901 64.2937 318.932 64.3781 316.401 64.3781H301.382C298.851 64.3781 296.854 64.2937 295.392 64.125C293.985 63.9 292.888 63.4219 292.101 62.6906C291.37 61.9594 290.892 60.8625 290.667 59.4C290.498 57.9375 290.413 55.9687 290.413 53.4937Z" />
+						<path id="splash-mark-d" pathLength="1" d="M392.781 89.4375H426.953C432.241 89.4375 436.825 88.875 440.706 87.75C444.644 86.625 447.906 84.825 450.494 82.35C453.081 79.875 455.022 76.6687 456.316 72.7312C457.61 68.7937 458.256 64.0125 458.256 58.3875C458.256 52.9312 457.581 48.3187 456.231 44.55C454.938 40.7812 452.969 37.7156 450.325 35.3531C447.738 32.9906 444.475 31.3031 440.538 30.2906C436.656 29.2219 432.128 28.6875 426.953 28.6875H392.781V89.4375ZM357.935 118.125V0H434.378C443.097 0 451.085 1.20937 458.341 3.62812C465.597 6.04687 471.841 9.70312 477.072 14.5969C482.36 19.4906 486.466 25.65 489.391 33.075C492.316 40.4437 493.778 49.1062 493.778 59.0625C493.778 69.6375 492.203 78.6656 489.053 86.1469C485.96 93.6281 481.713 99.7312 476.313 104.456C470.969 109.181 464.697 112.641 457.497 114.834C450.297 117.028 442.591 118.125 434.378 118.125H357.935Z" />
+					</defs>
+					<g class="splash-base"><use href="#splash-mark-re" /><use href="#splash-mark-d" /></g>
+				</svg>
+				<div class="splash-color">
+					<div class="splash-fill"><i></i></div>
+					<div class="splash-half"><i></i><i class="ring"></i><i class="ring"></i></div>
+					<div class="splash-half"><i></i><i class="ring"></i><i class="ring"></i></div>
+				</div>
+				<svg class="splash-stroke" viewBox="0 0 494 119" xmlns="http://www.w3.org/2000/svg"><use class="stroke-re" href="#splash-mark-re" /><use class="stroke-d" href="#splash-mark-d" /></svg>
+			</div>
 			<div class="splash-hint" role="status">
 				Загрузка длится дольше ожидаемого
 				<button type="button">Пропустить</button>
 			</div>
 		</div>
+		<script>
+			// Маска цветных слоёв знака — картинка из тех же путей, что в разметке: так форма описана один раз
+			const mark = document.querySelector('#splash .splash-mark');
+			const shape = [...mark.querySelectorAll('defs path')].map((path) => `<path d="${path.getAttribute('d')}"/>`).join('');
+			mark.style.setProperty('--shape', `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 494 119">${shape}</svg>`)}")`);
+			requestAnimationFrame(() => document.getElementById('splash')?.setAttribute('data-run', ''));
+		</script>
 
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>

@@ -18,7 +18,7 @@
 	import { openDtfUrl, overlayReuser, preloadLightbox } from '$lib/navigation';
 	import ModalShell from '$lib/components/overlays/ModalShell.svelte';
 	import { dotsAtRest, hideSplash, holdSplash, introDone, showWelcomeBackdrop } from '$lib/splash';
-	import { pageReady } from '$lib/ready';
+	import { nextPaint, pageReady } from '$lib/ready';
 	import { watchUserScroll } from '$lib/watchUserScroll';
 	import { setupCompleted } from '$lib/storage/setup.svelte';
 	import { page } from '$app/state';
@@ -438,22 +438,18 @@
 		});
 		const stopTracking = startTracking(() => statsContext);
 
-		// Заставка из app.html: тем, кто здесь впервые, она переходит в приветствие, остальным просто растворяется
-		// Заставка нужна только при первом входе для приветствия; при повторных входах сразу убираем её из DOM
-		if (setupCompleted.value) {
-			document.getElementById('splash')?.remove();
-		} else {
-			const welcomeImport = import('$lib/components/Welcome.svelte');
-			(async () => {
-				await introDone();
-				// Под заставкой должна быть готовая лента, а не спиннеры; точки логотипа пока прыгают как индикатор загрузки
-				if (page.route.id === '/') await holdSplash(pageReady());
-				const [{ default: Welcome }] = await Promise.all([welcomeImport, dotsAtRest()]);
-				WelcomeComp = Welcome;
-				showWelcomeBackdrop();
-				showWelcome = true;
-			})();
-		}
+		// Заставка из app.html: тем, кто здесь впервые, она переходит в приветствие, остальным растворяется в готовую страницу
+		const welcomeImport = setupCompleted.value ? undefined : import('$lib/components/Welcome.svelte');
+		(async () => {
+			if (welcomeImport) await introDone();
+			// Под заставкой должна быть готовая лента, а не спиннеры; пока она грузится, заставка играет индикатор загрузки
+			await holdSplash(page.route.id === '/' ? pageReady() : nextPaint());
+			if (!welcomeImport) return hideSplash();
+			const [{ default: Welcome }] = await Promise.all([welcomeImport, dotsAtRest()]);
+			WelcomeComp = Welcome;
+			showWelcomeBackdrop();
+			showWelcome = true;
+		})();
 
 		// Пока пользователь смотрит ленту, догружаем то, что откроется следующим: пост не должен начинаться со спиннера компонента
 		const idle = (window.requestIdleCallback ?? setTimeout)(() => {
