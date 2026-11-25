@@ -93,7 +93,8 @@ const BASE_ROOT_NAVIGATION: RootNavSection[] = [
 			{ id: 'feed', type: 'page', title: 'Моя лента', icon: 'feed' },
 			{ id: 'filters', type: 'page', title: 'Фильтрация', icon: 'filters' },
 			{ id: 'ignored', type: 'page', title: 'Чёрный список', icon: 'ignored' },
-			{ id: 'sources', type: 'page', title: 'Источники данных', icon: 'sources' }
+			{ id: 'sources', type: 'page', title: 'Источники данных', icon: 'sources' },
+			{ id: 'intelligence', type: 'page', title: 'Generative Intelligence', icon: 'intelligence' }
 		]
 	},
 	{
@@ -142,6 +143,7 @@ export const INTERFACE_SUBNAV: SubNavGroup[] = [
 const PAGE_KEYWORDS: Record<string, string> = {
 	filters: 'теги ключевые слова стоп-слова пресеты скрытие мягкий жёсткий фильтр посты новости комментарии',
 	ignored: 'чс бан мут игнор скрытые пользователи авторы подсайты темы',
+	intelligence: 'нейросеть ии ai llm кратко пересказ сокращение ключ gemini openai mistral openrouter ollama модели',
 	notifications: 'оповещения ответы комментарии лайки почта push',
 	pinned: 'подсайты показывать боковое меню панель сообщества блоги избранные',
 	'theme-select': 'оформление внешний вид скин палитра светлая тёмная amoled',
@@ -189,6 +191,9 @@ const PAGE_ALIASES: Record<string, { folderId: string | null; pageId: string; se
 	filter: { folderId: null, pageId: 'filters' },
 	filtering: { folderId: null, pageId: 'filters' },
 	blacklist: { folderId: null, pageId: 'ignored' },
+	'generative-intelligence': { folderId: null, pageId: 'intelligence' },
+	llm: { folderId: null, pageId: 'intelligence' },
+	byok: { folderId: null, pageId: 'intelligence' },
 	dtf: { folderId: null, pageId: 'notifications' },
 	legal: { folderId: null, pageId: 'about', section: 'documents' },
 	documents: { folderId: null, pageId: 'about', section: 'documents' },

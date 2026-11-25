@@ -295,6 +295,39 @@ const CUSTOM_SEARCH_ITEMS: SettingsSearchItem[] = [
 		anchorText: 'Восстановленные комментарии'
 	},
 
+	// Generative Intelligence
+	{
+		id: 'intelligence:enabled',
+		pageId: 'intelligence',
+		icon: 'intelligence',
+		path: 'Контент › Generative Intelligence',
+		title: 'Generative Intelligence',
+		subtitle: 'Краткое содержание постов и другие функции на нейросетях',
+		keywords: 'включить нейросеть ии ai кратко краткое содержание пересказ сокращение саммари',
+		settingKey: 'intelligence-enabled'
+	},
+	{
+		id: 'intelligence:provider',
+		pageId: 'intelligence',
+		icon: 'intelligence',
+		path: 'Контент › Generative Intelligence',
+		title: 'Провайдер и API-ключ',
+		subtitle: 'Google Gemini, OpenAI, Mistral, OpenRouter или свой сервер',
+		options: ['Google Gemini', 'OpenAI', 'Mistral', 'OpenRouter', 'Свой сервер'],
+		keywords: 'ключ токен byok gemini openai mistral openrouter ollama lm studio локальный адрес',
+		settingKey: 'intelligence-provider'
+	},
+	{
+		id: 'intelligence:models',
+		pageId: 'intelligence',
+		icon: 'intelligence',
+		path: 'Контент › Generative Intelligence',
+		title: 'Модели нейросети',
+		subtitle: 'Текст, решения и векторы',
+		keywords: 'модель llm decision embeddings эмбеддинги векторы gemma gemini',
+		settingKey: 'intelligence-models'
+	},
+
 	// Реестр реакций
 	{
 		id: 'reactions:likeDislike',

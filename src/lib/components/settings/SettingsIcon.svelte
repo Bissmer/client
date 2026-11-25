@@ -83,6 +83,10 @@
 		<rect x="2.5" y="3" width="11" height="4" rx="1.5" />
 		<rect x="2.5" y="9" width="11" height="4" rx="1.5" />
 		<path d="M5 5h.01M5 11h.01" stroke-width="2" />
+	{:else if name === 'intelligence'}
+		<!-- Generative Intelligence: четырёхлучевая искра и малый луч -->
+		<path d="M7.5 2.5L9 6.5l4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" />
+		<path d="M12.5 2.5v2.5M11.25 3.75h2.5" />
 	{:else if name === 'network'}
 		<circle cx="8" cy="8" r="5.5" />
 		<path d="M2.8 8h10.4M8 2.5a8.5 8.5 0 010 11 8.5 8.5 0 010-11" />

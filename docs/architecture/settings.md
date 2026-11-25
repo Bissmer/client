@@ -28,9 +28,11 @@
 | `components/settings/StatsSettings.svelte` | страница «Статистика» ([storage](storage.md#статистика)) |
 | `components/settings/ReactionsSettings.svelte` | страница «Реакции» ([реакции и рейтинг](#реакции-и-рейтинг)) |
 | `components/sources/SourcesSettings.svelte` | страница «Источники данных» ([data-sources](data-sources/README.md)) |
+| `components/settings/IntelligenceSettings.svelte` | страница «Generative Intelligence»: провайдер, ключ, проверка подключения и модели по задачам |
 | `components/SettingsOverlay.svelte`, `routes/settings/+page.svelte` | оболочки: окно поверх ленты (с кнопкой закрытия) и маршрут, который по прямой ссылке открывает ленту и окно |
 | `storage/settings.svelte.ts` | значения общих настроек |
 | `storage/filter.svelte.ts` | значения локальных фильтров (теги, стоп-слова) |
+| `storage/intelligence.svelte.ts` | провайдеры Generative Intelligence, их адреса и модели, ключи; запросы к ним — `intelligence/index.ts` |
 | `themes/settings.svelte.ts` | значения настроек тем |
 | `themes/types.ts`, `themes/registry.ts` | описание полей и схема темы с учётом основы |
 

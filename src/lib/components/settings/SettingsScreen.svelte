@@ -656,6 +656,10 @@
 							{#await import('$lib/components/sources/SourcesSettings.svelte') then { default: Page }}
 								<Page />
 							{/await}
+						{:else if selectedPageId === 'intelligence'}
+							{#await import('./IntelligenceSettings.svelte') then { default: Page }}
+								<Page />
+							{/await}
 						{:else if selectedPageId === 'network'}
 							{#await import('./ProxySettings.svelte') then { default: Page }}
 								<Page />
