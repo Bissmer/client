@@ -12,7 +12,7 @@ import type {
 	SearchSubsite,
 	User
 } from './types';
-import { dtfApiProvider } from './providers/dtf';
+import { DTF_VAPID_PUBLIC_KEY, dtfApiProvider } from './providers/dtf';
 import { createSourceProvider } from './providers/source';
 import { sourceRegistry } from './sources/registry.svelte';
 import { mergePosts, mergeComments, type CommentAddition } from './sources/merger';
@@ -110,6 +110,10 @@ export const api = {
 	removeProfileCover: dtfApiProvider.removeProfileCover,
 	getNotificationSettings: dtfApiProvider.getNotificationSettings,
 	setNotificationSettings: dtfApiProvider.setNotificationSettings,
+	/** Ключ, с которым браузер подписывается на веб-пуши DTF */
+	webPushKey: DTF_VAPID_PUBLIC_KEY,
+	subscribeWebPush: dtfApiProvider.subscribeWebPush,
+	unsubscribeWebPush: dtfApiProvider.unsubscribeWebPush,
 	getIgnoredSubsites: dtfApiProvider.getIgnoredSubsites,
 	setSubsiteIgnored: dtfApiProvider.setSubsiteIgnored,
 	setPostIgnored: dtfApiProvider.setPostIgnored,

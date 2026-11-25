@@ -37,7 +37,8 @@ import type {
 	SearchSubsite,
 	SubsiteItem,
 	UploadOptions,
-	UploadResult
+	UploadResult,
+	WebPushSubscription
 } from '../../types';
 import { buildEditorEntry, getLeonardoUrl } from '../../utils';
 import { API_URL, COMMENTS_API_URL, UPLOAD_URL, apiV, fetchSearch, fetchWithAuth, requireAuth, uploadWithAuth } from './client';
@@ -48,6 +49,13 @@ import { settings } from '$lib/storage/settings.svelte';
 import { login, loginByToken } from './auth';
 import { mapBadges, mapComment, mapCurrentUser, mapDonationAccount, mapEntryToPost, mapIgnoredSubsite, mapMentionUser, mapNotification, mapProfile, mapProfileListItem, mapQuizResult, mapReactions, mapSearchSnippet, mapSearchSubsite } from './mappers';
 import { parseNotificationRealtimeEvent, subscribeChannel, subscribeDtfComments } from './realtime';
+
+/**
+ * Публичный VAPID-ключ DTF: с ним браузер создаёт подписку, на которую шлёт пуши сервер DTF.
+ * Взят из бандла dtf.ru (переменная сборки `VITE_VAPID_PUBLIC_KEY`). Если DTF сменит ключ, пуши тихо перестанут
+ * приходить: при сомнениях сверять с бандлом
+ */
+export const DTF_VAPID_PUBLIC_KEY = 'BF602euJEG-1y5WlaaonuF2hhw3ck_lluE54oBIkafe8TwSSPLBGtjXn5ecWW5ZRVjR8-Ncz9iBpRPds0jpAtMo';
 
 /** Загружает файл в хранилище DTF; возвращает запись как есть (`{ type, data }`): в таком виде её принимают поля вроде avatar и cover */
 async function uploadItem(file: File, options?: UploadOptions): Promise<any> {
@@ -252,6 +260,29 @@ export const dtfApiProvider = {
 
 		const response = await fetchWithAuth(`${apiV('2.1')}/user/notifications/settings`, { method: 'POST', body: formData });
 		return (await response.json()).result?.channels ?? [];
+	},
+
+	/**
+	 * Веб-пуши DTF: сервер DTF шлёт уведомления на подписку браузера, созданную с его ключом (`DTF_VAPID_PUBLIC_KEY`).
+	 * Заголовок `pwa: 1` повторяет dtf.ru: без него новые подписки на части аккаунтов молчали (см. описание API, push)
+	 */
+	async subscribeWebPush(sub: WebPushSubscription): Promise<void> {
+		requireAuth();
+		const formData = new FormData();
+		formData.append('subscription[endpoint]', sub.endpoint);
+		formData.append('subscription[keys][p256dh]', sub.p256dh);
+		formData.append('subscription[keys][auth]', sub.auth);
+
+		await fetchWithAuth(`${apiV('2.1')}/user/notifications/push/subscribe`, { method: 'POST', body: formData, headers: { Accept: 'application/json', pwa: '1' } });
+	},
+
+	/** Токен берётся в момент вызова: выход из аккаунта сразу после вызова не мешает снять подписку старой сессии */
+	async unsubscribeWebPush(endpoint: string): Promise<void> {
+		requireAuth();
+		const formData = new FormData();
+		formData.append('endpoint', endpoint);
+
+		await fetchWithAuth(`${apiV('2.1')}/user/notifications/push/unsubscribe`, { method: 'POST', body: formData, headers: { Accept: 'application/json', pwa: '1' } });
 	},
 
 	// --- Чтение ---

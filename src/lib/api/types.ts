@@ -436,6 +436,13 @@ export interface NotificationChannel {
 	items: { key: string; title: string; enabled: boolean }[];
 }
 
+/** Подписка браузера на веб-пуши: адрес службы пушей и ключи шифрования (base64url) */
+export interface WebPushSubscription {
+	endpoint: string;
+	p256dh: string;
+	auth: string;
+}
+
 export type CommentPermission = 'everyone' | 'nobody' | 'only_plus' | 'only_subscribers';
 
 /** Что пользователь может сделать с комментарием */
@@ -567,6 +574,8 @@ export interface ApiProvider {
 	removeProfileCover?(userId: number): Promise<void>;
 	getNotificationSettings?(): Promise<NotificationChannel[]>;
 	setNotificationSettings?(values: Record<string, boolean>): Promise<NotificationChannel[]>;
+	subscribeWebPush?(sub: WebPushSubscription): Promise<void>;
+	unsubscribeWebPush?(endpoint: string): Promise<void>;
 	getIgnoredSubsites?(): Promise<IgnoredSubsite[]>;
 	setSubsiteIgnored?(subsiteId: number, ignored: boolean): Promise<void>;
 	setPostIgnored?(postId: number, ignored: boolean, source?: PostIgnoreSource): Promise<void>;

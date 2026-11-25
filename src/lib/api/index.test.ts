@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 	registry: { activeSources: [] as any[] }
 }));
 
-vi.mock('./providers/dtf', () => ({ dtfApiProvider: mocks.dtf }));
+vi.mock('./providers/dtf', () => ({ dtfApiProvider: mocks.dtf, DTF_VAPID_PUBLIC_KEY: 'key' }));
 vi.mock('./providers/source', () => ({ createSourceProvider: () => mocks.sourceProvider }));
 vi.mock('./sources/registry.svelte', () => ({ sourceRegistry: mocks.registry }));
 vi.mock('$lib/storage/auth.svelte', () => ({ authStorage: {} }));
