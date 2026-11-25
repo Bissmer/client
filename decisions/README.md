@@ -50,3 +50,4 @@
 | [0016](0016-realtime-socket-and-counters.md) | Живые обновления: свой клиент сокета, счётчик уведомлений от сервера, своя формула голосов | принято |
 | [0018](0018-push-notifications.md) | Push-уведомления: в браузере Web Push самого DTF, в приложении свой сервис | принято |
 | [0019](0019-generative-intelligence-byok.md) | Generative Intelligence: свой ключ пользователя, запросы прямо из браузера | принято |
+| [0020](0020-csp-via-meta-with-hashes.md) | CSP задаёт SvelteKit тегом meta с хэшами скриптов | принято |

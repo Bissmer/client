@@ -21,7 +21,7 @@ const precacheUrls = Array.from(
 		resolve('/index.html'),
 		...immutable.map((f) => resolve(f.path)),
 		...assets
-			.filter((f) => !f.path.includes('reactions/'))
+			.filter((f) => !f.path.includes('reactions/') && !f.path.endsWith('_headers'))
 			.map((f) => resolve(f.path)),
 		...prerendered
 			.filter((f) => !f.path.includes('api/') && !f.path.includes('version.json') && !f.path.endsWith('index.html'))

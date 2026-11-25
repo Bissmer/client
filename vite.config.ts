@@ -6,6 +6,7 @@ import { configDefaults } from 'vitest/config';
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from 'fs';
 import path from 'path';
 import { execSync } from 'child_process';
+import { createHash } from 'crypto';
 import { buildSvgSpriteDefs, collectUsedSymbolIds, parseSvgSprites } from './src/lib/assets/svgSprite.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
@@ -162,10 +163,20 @@ async function writeAppTemplate() {
 	const template = readFileSync('src/app.html', 'utf8').replace('<!-- redtf:appearance -->', `<script>${code.replace(/<\/script/gi, '<\\/script')}</script>`);
 	mkdirSync('.svelte-kit', { recursive: true });
 	writeFileSync('.svelte-kit/app-template.html', template);
+	return template;
+}
+
+// CSP приходит тегом meta внутри %sveltekit.head%: скрипты шаблона до него уже выполнились,
+// а встроенным скриптам после него нужны хэши (свои SvelteKit добавляет сам). Браузер считает хэш по тексту с LF
+function inlineScriptHashes(template: string): `sha256-${string}`[] {
+	const rest = template.slice(template.indexOf('%sveltekit.head%'));
+	return [...rest.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+		([, code]) => `sha256-${createHash('sha256').update(code.replace(/\r\n?/g, '\n')).digest('base64')}` as const
+	);
 }
 
 export default defineConfig(async ({ command }) => {
-	await writeAppTemplate();
+	const template = await writeAppTemplate();
 	const appVersion = resolveVersion(command);
 
 	return {
@@ -208,6 +219,25 @@ export default defineConfig(async ({ command }) => {
 				adapter: adapter({
 					fallback: '404.html'
 				}),
+				// Только в сборке: в dev шаблон пересобирается на лету, и хэши устаревали бы до перезапуска
+				csp: command === 'build' ? {
+					mode: 'hash',
+					directives: {
+						'default-src': ['self'],
+						'base-uri': ['self'],
+						'object-src': ['none'],
+						'form-action': ['self'],
+						'script-src': ['self', ...inlineScriptHashes(template)],
+						'style-src': ['self', 'unsafe-inline'],
+						'img-src': ['self', 'https:', 'data:', 'blob:'],
+						'media-src': ['self', 'https:', 'blob:'],
+						'font-src': ['self', 'data:'],
+						'connect-src': ['self', 'https:', 'wss://ws-sio.dtf.ru', 'http://localhost:*', 'http://127.0.0.1:*'],
+						'frame-src': ['https://www.youtube-nocookie.com', 'https://coub.com', 'https://open.spotify.com'],
+						'worker-src': ['self'],
+						'manifest-src': ['self', 'data:']
+					}
+				} : undefined,
 				paths: {
 					base: basePath as `/${string}`,
 					relative: false
