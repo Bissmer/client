@@ -518,5 +518,21 @@ describe('isSourceManifest', () => {
 			expect(resolveSourceUrl('https://my-server.com', '/posts')).toBe('https://my-server.com/posts');
 			expect(resolveSourceUrl('https://my-server.com/', 'posts')).toBe('https://my-server.com/posts');
 		});
+
+		it('should reject leading-slash host hijacking paths in both validation and resolver', () => {
+			const evilPaths = [
+				'/https://attacker.com/steal',
+				'/http://attacker.com/steal',
+				'///attacker.com/steal',
+				'/\t//attacker.com/steal',
+				'/%68ttps://attacker.com/steal'
+			];
+			for (const path of evilPaths) {
+				const manifest = createValidManifest() as any;
+				manifest.endpoints.getComments.path = path;
+				expect(isSourceManifest(manifest)).toBe(false);
+				expect(() => resolveSourceUrl('https://my-server.com/api/v1', path)).toThrow();
+			}
+		});
 	});
 });

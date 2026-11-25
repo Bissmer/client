@@ -1,7 +1,21 @@
 import { sourceStorage } from '$lib/storage/sources.svelte';
-import { resolveSourceUrl } from './types';
+import { isSecureApiUrl } from './types';
 import type { SourceState } from './types';
 import { resolve } from '$app/paths';
+
+const OAUTH_TIMEOUT_MS = 5 * 60_000;
+
+/** Точная проверка возврата OAuth2 на наш redirect_uri по origin и pathname */
+export function isMatchingRedirectUrl(popupUrl: string, redirectUri: string): boolean {
+	try {
+		const actual = new URL(popupUrl);
+		const expected = new URL(redirectUri);
+		const norm = (p: string) => p.replace(/\/+$/, '') || '/';
+		return actual.origin === expected.origin && norm(actual.pathname) === norm(expected.pathname);
+	} catch {
+		return false;
+	}
+}
 
 function generateRandomString(length: number): string {
 	const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
@@ -30,6 +44,9 @@ export async function startOAuth2PKCE(source: SourceState): Promise<void> {
 	}
 
 	const oauth2 = source.manifest.auth.oauth2;
+	if (!isSecureApiUrl(oauth2.authorizationUrl) || !isSecureApiUrl(oauth2.tokenUrl)) {
+		throw new Error('Некорректный или небезопасный URL авторизации OAuth2');
+	}
 	
 	// 1. СРАЗУ открываем окно СИНХРОННО до любых await (паттерн обхода Popup Blocker'ов в Safari/Chrome)
 	const width = 600;
@@ -47,6 +64,9 @@ export async function startOAuth2PKCE(source: SourceState): Promise<void> {
 		throw new Error('Не удалось открыть всплывающее окно для авторизации. Пожалуйста, разрешите всплывающие окна для этого сайта.');
 	}
 
+	// Запрещаем стороннему провайдеру доступ к родительской вкладке через window.opener (reverse tabnabbing)
+	popup.opener = null;
+
 	// 2. Теперь спокойно делаем асинхронные вычисления
 	const codeVerifier = generateRandomString(64);
 	const codeChallenge = await generateCodeChallenge(codeVerifier);
@@ -55,8 +75,7 @@ export async function startOAuth2PKCE(source: SourceState): Promise<void> {
 	// Учитываем base path приложения (например, для хостинга на GitHub Pages, где app на /reDTF)
 	const redirectUri = new URL(resolve('/'), window.location.origin).href.replace(/\/$/, '');
 
-	const authUrlStr = resolveSourceUrl(source.manifest.api.baseUrl, oauth2.authorizationUrl);
-	const authUrl = new URL(authUrlStr);
+	const authUrl = new URL(oauth2.authorizationUrl);
 	
 	authUrl.searchParams.set('response_type', 'code');
 	authUrl.searchParams.set('client_id', oauth2.clientId);
@@ -72,10 +91,17 @@ export async function startOAuth2PKCE(source: SourceState): Promise<void> {
 	popup.location.href = authUrl.toString();
 
 	return new Promise((resolve, reject) => {
+		const startedAt = Date.now();
 		const checkInterval = setInterval(async () => {
 			if (popup.closed) {
 				clearInterval(checkInterval);
 				reject(new Error('Окно авторизации было закрыто до завершения процесса.'));
+				return;
+			}
+			if (Date.now() - startedAt > OAUTH_TIMEOUT_MS) {
+				clearInterval(checkInterval);
+				popup.close();
+				reject(new Error('Истекло время ожидания авторизации.'));
 				return;
 			}
 			
@@ -83,7 +109,7 @@ export async function startOAuth2PKCE(source: SourceState): Promise<void> {
 				const popupUrl = popup.location.href;
 				
 				// Если popup перенаправился на наш redirect_uri
-				if (popupUrl && popupUrl.startsWith(redirectUri)) {
+				if (popupUrl && isMatchingRedirectUrl(popupUrl, redirectUri)) {
 					const urlParams = new URL(popupUrl).searchParams;
 					const code = urlParams.get('code');
 					const returnedState = urlParams.get('state');
@@ -125,7 +151,10 @@ export async function startOAuth2PKCE(source: SourceState): Promise<void> {
 
 async function exchangeCodeForToken(source: SourceState, code: string, codeVerifier: string, redirectUri: string) {
 	const oauth2 = source.manifest.auth.oauth2!;
-	const tokenUrl = resolveSourceUrl(source.manifest.api.baseUrl, oauth2.tokenUrl);
+	if (!isSecureApiUrl(oauth2.tokenUrl)) {
+		throw new Error('Некорректный или небезопасный URL обмена токена OAuth2');
+	}
+	const tokenUrl = new URL(oauth2.tokenUrl).href;
 
 	const body = new URLSearchParams();
 	body.append('grant_type', 'authorization_code');

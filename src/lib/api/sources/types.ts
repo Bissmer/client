@@ -160,7 +160,7 @@ function isSafeWebUrl(url: string): boolean {
 /**
  * Проверяет, является ли URL безопасным адресом API (https или http://localhost).
  */
-function isSecureApiUrl(urlStr: string): boolean {
+export function isSecureApiUrl(urlStr: string): boolean {
 	try {
 		const parsed = new URL(urlStr);
 		return parsed.protocol === 'https:' || 
@@ -180,17 +180,15 @@ function isValidHeaderName(name: string): boolean {
 
 /**
  * Проверяет безопасность относительного пути (защита от URL hijacking и XSS).
+ * Ведущие слэши отбрасываются при сборке адреса, поэтому `/https://…` — тоже чужой хост.
  */
 function isSafeRelativePath(path: string): boolean {
-	const trimmedPath = path.trim();
-	if (trimmedPath.startsWith('//')) {
-		return false;
-	}
 	try {
-		const decoded = decodeURIComponent(trimmedPath);
-		return !decoded.includes('\\') && 
-			!decoded.includes('..') && 
-			!/^[a-z]+:/i.test(decoded);
+		const decoded = decodeURIComponent(path.trim());
+		return !decoded.startsWith('//') &&
+			!/[\\\r\n\t\0]/.test(decoded) &&
+			!decoded.includes('..') &&
+			!/^\/*[a-z][a-z0-9+.-]*:/i.test(decoded);
 	} catch {
 		return false;
 	}
@@ -263,12 +261,15 @@ export function isValidEndpointMapping(obj: unknown): boolean {
 
 /**
  * Безопасно объединяет базовый URL источника и относительный путь эндпоинта.
- * Сохраняет subpaths (например, /api/v1) в baseUrl и корректно обрабатывает ведущие/ведомые слеши.
+ * Сохраняет subpaths (например, /api/v1) в baseUrl и гарантирует сохранение origin.
  */
 export function resolveSourceUrl(baseUrl: string, path: string): string {
-	const base = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
-	const relativePath = path.startsWith('/') ? path.slice(1) : path;
-	return new URL(relativePath, base).href;
+	const base = new URL(baseUrl.endsWith('/') ? baseUrl : baseUrl + '/');
+	const resolved = new URL(path.trim().replace(/^\/+/, ''), base);
+	if (!isSafeRelativePath(path) || resolved.origin !== base.origin) {
+		throw new Error(`Unsafe source endpoint path: ${path}`);
+	}
+	return resolved.href;
 }
 
 export function isSourceManifest(obj: unknown, isBuiltin = false): obj is SourceManifest {
