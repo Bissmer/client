@@ -18,16 +18,30 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.core.content.pm.PackageInfoCompat;
 import com.getcapacitor.BridgeActivity;
+import java.io.File;
 
 public class MainActivity extends BridgeActivity {
+    private static boolean isHttpUri(Uri uri) {
+        if (uri == null) return false;
+        String scheme = uri.getScheme();
+        return scheme != null && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"));
+    }
+
+    /** Безопасное имя файла без разделителей пути, `..` и управляющих символов */
+    private static String sanitizeFilename(String filename) {
+        if (filename == null) return null;
+        String base = new File(filename).getName().replaceAll("[\\r\\n\\t\\x00/\\\\]", "").trim();
+        if (base.isEmpty() || base.equals(".") || base.equals("..")) return null;
+        return base;
+    }
+
     public class AndroidBridge {
         @JavascriptInterface
         public boolean openExternalUrl(String url) {
             try {
                 if (url == null || url.isEmpty()) return false;
                 Uri uri = Uri.parse(url);
-                String scheme = uri.getScheme();
-                if (scheme == null || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))) {
+                if (!isHttpUri(uri)) {
                     return false;
                 }
                 Intent viewIntent = new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE);
@@ -47,12 +61,15 @@ public class MainActivity extends BridgeActivity {
         public boolean download(String url, String filename, String mimeType) {
             try {
                 if (url == null || url.isEmpty()) return false;
+                Uri uri = Uri.parse(url);
+                if (!isHttpUri(uri)) return false;
                 DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
                 if (dm != null) {
-                    DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
-                    if (filename != null && !filename.isEmpty()) {
-                        request.setTitle(filename);
-                        request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+                    DownloadManager.Request request = new DownloadManager.Request(uri);
+                    String safeName = sanitizeFilename(filename);
+                    if (safeName != null) {
+                        request.setTitle(safeName);
+                        request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeName);
                     }
                     if (mimeType != null && !mimeType.isEmpty()) {
                         request.setMimeType(mimeType);
@@ -83,10 +100,13 @@ public class MainActivity extends BridgeActivity {
                 webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
                 webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
                     try {
-                        String filename = URLUtil.guessFileName(url, contentDisposition, mimetype);
+                        Uri uri = Uri.parse(url);
+                        if (!isHttpUri(uri)) return;
+                        String filename = sanitizeFilename(URLUtil.guessFileName(url, contentDisposition, mimetype));
+                        if (filename == null) filename = "download";
                         DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
                         if (dm != null) {
-                            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+                            DownloadManager.Request request = new DownloadManager.Request(uri);
                             request.setTitle(filename);
                             request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
                             request.setDescription("reDTF");
