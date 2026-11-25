@@ -5,9 +5,12 @@
 	import SettingsSwitch from './SettingsSwitch.svelte';
 	import { api } from '$lib/api/index.svelte';
 	import type { NotificationChannel } from '$lib/api/types';
+	import { isNative } from '$lib/capacitor';
+	import { push } from '$lib/push.svelte';
+	import { pwa } from '$lib/pwa.svelte';
 
 	/*
-	 * Страница «Уведомления»: настройки уведомлений по каналам на сервере DTF.
+	 * Страница «Уведомления»: веб-пуши этого браузера и настройки уведомлений по каналам на сервере DTF.
 	 */
 	let channels = $state<NotificationChannel[]>();
 	let channelsError = $state<string>();
@@ -33,12 +36,56 @@
 		}
 	}
 
+	// Пока запрос идёт, переключатель показывает выбранное; после — то, что вышло на деле
+	let pushPending = $state<boolean>();
+	let pushError = $state<string>();
+
+	async function setPush(on: boolean) {
+		if (pushPending !== undefined) return;
+		pushPending = on;
+		pushError = undefined;
+		try {
+			await push.set(on);
+		} catch (e) {
+			pushError = (e as Error).message;
+		} finally {
+			pushPending = undefined;
+		}
+	}
+
+	// Обработчик пушей появляется в service worker вместе с этим экраном; ждущее обновление значит, что работает старый воркер
+	const pushWaitsUpdate = $derived(pwa.needRefresh && !push.subscribed);
+	const pushStatus = $derived(
+		!push.supported
+			? 'Браузер не поддерживает push-уведомления'
+			: push.permission === 'denied'
+				? 'Запрещены в настройках браузера'
+				: pushWaitsUpdate
+					? 'Станут доступны после обновления приложения'
+					: push.subscribed
+						? 'Включены'
+						: 'Выключены'
+	);
+
 	/** «Все» в группе: включить или выключить сразу каждый пункт */
 	const setChannel = (channel: NotificationChannel, enabled: boolean) =>
 		setNotifications(Object.fromEntries(channel.items.map((item) => [item.key, enabled])));
 </script>
 
 <AccountGate>
+	{#if !isNative()}
+		<SettingsGroup
+			title="Push-уведомления в этом браузере"
+			description="Уведомления присылает сервер DTF, даже когда вкладка закрыта. О чём присылать, выбирается в группе пушей ниже. Если пуши включены и на dtf.ru в этом же браузере, уведомления будут приходить дважды."
+		>
+			<SettingsRow tag="label" title="Получать уведомления" subtitle={pushStatus}>
+				{#if push.supported && !pushWaitsUpdate}
+					<SettingsSwitch checked={pushPending ?? push.subscribed} label="Push-уведомления в этом браузере" onchange={setPush} />
+				{/if}
+			</SettingsRow>
+		</SettingsGroup>
+		{#if pushError}<p class="status status--error">{pushError}</p>{/if}
+	{/if}
 	{#if channels}
 		{#each channels as channel (channel.key)}
 			<SettingsGroup title={channel.title}>

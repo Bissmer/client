@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { authStorage } from '$lib/storage/auth.svelte';
+	import { logout } from '$lib/push.svelte';
 	import { getProfilePath, openOverlay, openProfile } from '$lib/navigation';
 	import type { CurrentUser } from '$lib/api/types';
 	import { donationAccount } from '$lib/api/donationAccount.svelte';
@@ -22,7 +22,7 @@
 		{ icon: 'v_rouble', label: 'Донаты', sub: donationsSub ?? '', url: donationAccount.href },
 		{ icon: 'v_bookmark', label: 'Закладки', action: () => openOverlay({ type: 'bookmarks' }) },
 		{ icon: 'v_gear', label: 'Настройки', action: () => openOverlay({ type: 'settings' }) },
-		{ icon: 'v_logout', label: 'Выйти', action: () => authStorage.logout() }
+		{ icon: 'v_logout', label: 'Выйти', action: logout }
 	]);
 
 	function openMyProfile(e: MouseEvent) {

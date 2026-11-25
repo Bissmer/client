@@ -5,6 +5,7 @@
 import { assets, immutable, prerendered } from '$app/manifest';
 import { version } from '$app/env';
 import { resolve } from '$app/paths';
+import { parsePushMessage } from '$lib/pushMessage';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -71,6 +72,35 @@ self.addEventListener('message', (event) => {
 	if (event.data && event.data.type === 'SKIP_WAITING') {
 		self.skipWaiting();
 	}
+});
+
+// Веб-пуши DTF (docs/architecture/push.md). Показываем всегда: подписка с userVisibleOnly, без своего уведомления браузер покажет общее
+self.addEventListener('push', (event) => {
+	const message = parsePushMessage(event.data?.text() ?? '');
+	event.waitUntil(
+		self.registration.showNotification(message.title, {
+			body: message.body,
+			icon: message.icon,
+			data: { path: message.path }
+		})
+	);
+});
+
+// Нажатие: открытая вкладка переходит сама (оверлеи открываются только через навигацию приложения), иначе — новое окно
+self.addEventListener('notificationclick', (event) => {
+	event.notification.close();
+	const path: string = event.notification.data?.path ?? '/notifications';
+	event.waitUntil(
+		(async () => {
+			const [client] = await self.clients.matchAll({ type: 'window' });
+			if (client) {
+				await client.focus();
+				client.postMessage({ type: 'push-open', path });
+				return;
+			}
+			await self.clients.openWindow(resolve(path as '/'));
+		})()
+	);
 });
 
 self.addEventListener('fetch', (event) => {

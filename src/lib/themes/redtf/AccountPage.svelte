@@ -4,6 +4,7 @@
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { donationAccount, loadAccount } from '$lib/api/donationAccount.svelte';
 	import { authStorage } from '$lib/storage/auth.svelte';
+	import { logout as logoutAccount } from '$lib/push.svelte';
 	import { getProfilePath, isNewTabClick, openBookmarks, openDrafts, openOverlay, openProfile, openSettings } from '$lib/navigation';
 	import { haptics } from '$lib/haptics';
 	import Dialog from '$lib/components/Dialog.svelte';
@@ -63,7 +64,7 @@
 		confirmLogout = false;
 		haptics.tick();
 		// Данные пользователя чистит шапка, когда сессия пропадает
-		authStorage.logout();
+		logoutAccount();
 	}
 </script>
 

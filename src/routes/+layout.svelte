@@ -15,7 +15,7 @@
 	import LightboxOverlay from '$lib/components/overlays/LightboxOverlay.svelte';
 	import SupportOverlay from '$lib/components/overlays/SupportOverlay.svelte';
 	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import { overlayReuser, preloadLightbox } from '$lib/navigation';
+	import { openDtfUrl, overlayReuser, preloadLightbox } from '$lib/navigation';
 	import ModalShell from '$lib/components/overlays/ModalShell.svelte';
 	import { dotsAtRest, hideSplash, holdSplash, introDone, showWelcomeBackdrop } from '$lib/splash';
 	import { pageReady } from '$lib/ready';
@@ -30,6 +30,7 @@
 	import { settings } from '$lib/storage/settings.svelte';
 	import { applyAppIcon, setUnreadBadge } from '$lib/icons';
 	import { pwa } from '$lib/pwa.svelte';
+	import { push } from '$lib/push.svelte';
 	import { initCapacitor, syncBackHandler, updateStatusBar } from '$lib/capacitor';
 	
 	import '../app.css';
@@ -393,6 +394,8 @@
 					notifications.clear();
 				}
 				currentUser.load();
+				// Веб-пуши этого браузера переходят к новому аккаунту (прежний снял подписку при выходе)
+				push.restore();
 				prevSessionGen = gen;
 			}
 			// Эффект срабатывает и при обновлении токенов: connect() при живой подписке ничего не делает
@@ -424,6 +427,11 @@
 		preloadThemeComponent(activeTheme.chain, 'ScreenBar');
 		cleanupHangingBio(true);
 		pwa.init();
+		push.refresh();
+		// Нажатие на веб-пуш при открытой вкладке: service worker присылает путь, переход — через навигацию
+		navigator.serviceWorker?.addEventListener('message', (e) => {
+			if (e.data?.type === 'push-open') openDtfUrl(e.data.path);
+		});
 		const stopTracking = startTracking(() => statsContext);
 
 		// Заставка из app.html: тем, кто здесь впервые, она переходит в приветствие, остальным просто растворяется

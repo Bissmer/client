@@ -4,6 +4,7 @@
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { donationAccount, loadAccount } from '$lib/api/donationAccount.svelte';
 	import { authStorage } from '$lib/storage/auth.svelte';
+	import { logout } from '$lib/push.svelte';
 	import { getProfilePath, openBookmarks, openDrafts, openOverlay, openProfile, openSettings } from '$lib/navigation';
 	import { donationsNote } from './format';
 	import { animatedAvatar } from '$lib/actions/animatedAvatar.svelte';
@@ -95,7 +96,7 @@
 		{#if user}
 			<div class="account-menu__items-group">
 				<div class="account-menu__item-wrapper">
-					<button type="button" class="account-menu__item" onclick={() => authStorage.logout()}>
+					<button type="button" class="account-menu__item" onclick={logout}>
 						<svg class="icon account-menu__item-icon" width="24" height="24" aria-hidden="true"><use href="#v_logout"></use></svg>
 						<span class="account-menu__item-label">Выйти</span>
 					</button>

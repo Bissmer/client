@@ -90,6 +90,8 @@ export interface AppSettings {
 	restoreAuthor: boolean;
 	/** Умный ввод тире (--) и кавычек ("") в редакторе постов и комментариев */
 	smartTypography: boolean;
+	/** Пользователь включил веб-пуши в этом браузере: после входа в аккаунт подписка восстанавливается (см. push.svelte.ts) */
+	webPush?: boolean;
 	/** Показывать визуальную подсветку Safe Area и панелей поверх интерфейса */
 	debugSafeAreaOverlay?: boolean;
 	/** Показывать плавающий индикатор метрик (HUD) */
@@ -192,6 +194,7 @@ export const settings = persistedState<AppSettings>(
 		customIconData: null,
 		autoCheckUpdates: true,
 		smartTypography: true,
+		webPush: false,
 		debugSafeAreaOverlay: false,
 		debugHud: false,
 		devMode: false
