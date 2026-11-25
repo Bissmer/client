@@ -3,6 +3,7 @@
 	import FilterChips from './FilterChips.svelte';
 	import SettingsGroup from './SettingsGroup.svelte';
 	import { api } from '$lib/api/index.svelte';
+	import { cssUrl } from '$lib/sanitize';
 	import type { IgnoredSubsite } from '$lib/api/types';
 	import { animatedAvatar } from '$lib/actions/animatedAvatar.svelte';
 	import { filterSettings, unhideUser } from '$lib/storage/filter.svelte';
@@ -42,7 +43,7 @@
 		<SettingsGroup {title}>
 			{#each subsites as item (item.id)}
 				<div class="ignored-row">
-					<span class="avatar" style:background-image={item.avatarUrl ? `url(${item.avatarUrl})` : undefined} {@attach animatedAvatar(item.avatarUrl)}></span>
+					<span class="avatar" style:background-image={cssUrl(item.avatarUrl)} {@attach animatedAvatar(item.avatarUrl)}></span>
 					<div class="ignored-row__info">
 						<span class="ignored-row__name">{item.name}</span>
 						{#if item.description}

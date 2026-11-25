@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { safeBase64Image } from '$lib/sanitize';
+
 	let {
 		src,
 		alt = '',
@@ -20,13 +22,14 @@
 	let loaded = $state(false);
 
 	let aspectRatio = $derived(width && height ? `${width} / ${height}` : 'auto');
-	let bgColor = $derived(color ? `#${color}` : 'transparent');
-	let bgImage = $derived(base64preview ? `url(data:image/png;base64,${base64preview})` : 'none');
+	let bgColor = $derived(color && /^[0-9a-f]{3,8}$/i.test(color) ? `#${color}` : 'transparent');
+	let previewSrc = $derived(safeBase64Image(base64preview, 'image/png'));
+	let bgImage = $derived(previewSrc ? `url("${previewSrc}")` : undefined);
 </script>
 
-<div class={['lazy-image-wrapper', wrapperClass, { loaded }]} style="aspect-ratio: {aspectRatio}; background-color: {bgColor};">
-	{#if base64preview}
-		<div class="preview" style="background-image: {bgImage};"></div>
+<div class={['lazy-image-wrapper', wrapperClass, { loaded }]} style:aspect-ratio={aspectRatio} style:background-color={bgColor}>
+	{#if bgImage}
+		<div class="preview" style:background-image={bgImage}></div>
 	{/if}
 	
 	<div class="shimmer"></div>

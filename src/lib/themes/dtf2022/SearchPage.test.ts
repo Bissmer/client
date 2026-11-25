@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'svelte/server';
 import type { Comment } from '$lib/api/types';
 
-vi.mock('$lib/sanitize', () => ({ sanitizeHtml: (html: string) => html }));
+vi.mock('$lib/sanitize', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/sanitize')>()),
+	sanitizeHtml: (html: string) => html
+}));
 
 import SearchPage from './SearchPage.svelte';
 

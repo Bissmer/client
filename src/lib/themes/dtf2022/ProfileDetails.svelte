@@ -4,6 +4,7 @@
 
 <script lang="ts">
 	import type { CursorData, Profile, ProfileListItem } from '$lib/api/types';
+	import { cssUrl } from '$lib/sanitize';
 	import { api } from '$lib/api/index.svelte';
 	import { appendUnique } from '$lib/api/utils';
 	import { resolve } from '$app/paths';
@@ -83,7 +84,7 @@
 {#snippet personRow(person: ProfileListItem, isMySubscription = false)}
 	<div class="subsite-item">
 		<a href={resolve(getProfilePath(person.id) as any)} class="subsite-item__main" onclick={(e) => openProfile(e, person.id)} {@attach profileContextMenu(person)}>
-			<div class="subsite-item__image" style:background-image={person.avatarUrl ? `url(${person.avatarUrl})` : undefined} {@attach animatedAvatar(person.avatarUrl)}></div>
+			<div class="subsite-item__image" style:background-image={cssUrl(person.avatarUrl)} {@attach animatedAvatar(person.avatarUrl)}></div>
 			<div class="subsite-item__label-container">
 				<span class="subsite-item__label" title={person.name}>{person.name}</span>
 			</div>

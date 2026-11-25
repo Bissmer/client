@@ -4,6 +4,7 @@
 	import { notifications } from '$lib/api/notifications.svelte';
 	import { authStorage } from '$lib/storage/auth.svelte';
 	import { currentUser } from '$lib/api/currentUser.svelte';
+	import { cssUrl } from '$lib/sanitize';
 	import { refreshAccount } from '$lib/api/donationAccount.svelte';
 	import { refreshWithIndicator } from '$lib/pullRefresh';
 	import { haptics } from '$lib/haptics';
@@ -96,7 +97,7 @@
 			<button class="mobile-bar__link" aria-label={hasAccountPage ? 'Аккаунт' : authStorage.isAuthenticated ? 'Настройки' : 'Войти'} onclick={openAccount}>
 				<!-- Как у DTF 2023: вошедшему — аватарка, гостю — значок входа; на открытой странице аккаунта — подсветка -->
 				{#if avatarUrl}
-					<span class={['mobile-bar__profile-avatar', { 'mobile-bar__profile-avatar--is-active': accountOpen }]} style:background-image="url('{avatarUrl}')" {@attach animatedAvatar(avatarUrl)}></span>
+					<span class={['mobile-bar__profile-avatar', { 'mobile-bar__profile-avatar--is-active': accountOpen }]} style:background-image={cssUrl(avatarUrl)} {@attach animatedAvatar(avatarUrl)}></span>
 				{:else}
 					<svg height="28" width="28" class={['icon', { 'mobile-bar__account--is-active': accountOpen }]} aria-hidden="true">
 						<use href="#v_login"></use>

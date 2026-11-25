@@ -1,6 +1,7 @@
 <script lang="ts" generics="T extends string | number">
 	import type { Snippet } from 'svelte';
 	import { appear, disappear } from '$lib/themes/appear';
+	import { cssUrl } from '$lib/sanitize';
 	import { clickOnKey } from '../a11y';
 
 	/**
@@ -118,7 +119,7 @@
 							</div>
 						{/if}
 						{#if item.image !== undefined}
-							<div class="popover-item__image" style:background-image={item.image ? `url('${item.image}')` : undefined}></div>
+							<div class="popover-item__image" style:background-image={cssUrl(item.image)}></div>
 						{/if}
 						<div class="popover-item__main">
 							<div class="popover-item__label">{item.label}</div>

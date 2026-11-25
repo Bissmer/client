@@ -4,6 +4,7 @@
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { donationAccount, loadAccount } from '$lib/api/donationAccount.svelte';
 	import { authStorage } from '$lib/storage/auth.svelte';
+	import { cssUrl } from '$lib/sanitize';
 	import { logout as logoutAccount } from '$lib/push.svelte';
 	import { getProfilePath, isNewTabClick, openBookmarks, openDrafts, openOverlay, openProfile, openSettings } from '$lib/navigation';
 	import { haptics } from '$lib/haptics';
@@ -97,7 +98,7 @@
 					{/if}
 				{:else if user.avatarUrl}
 					<!-- Без обложки фон — размытая аватарка: у каждого своя, но в цветах профиля -->
-					<div class="hero__cover-blur" style:background-image="url('{user.avatarUrl}')"></div>
+					<div class="hero__cover-blur" style:background-image={cssUrl(user.avatarUrl)}></div>
 				{/if}
 				<!-- Только раздел профиля, без бокового меню настроек -->
 				<a class="edit-button" href="{resolve('/settings')}?page=account" onclick={editProfile} aria-label="Редактировать профиль">

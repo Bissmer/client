@@ -27,6 +27,30 @@ export function safeHttpUrl(url?: string | null): string | undefined {
 	}
 }
 
+const DATA_IMAGE_RE = /^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const RAW_BASE64_RE = /^[A-Za-z0-9+/=]+$/;
+
+/** Безопасный data URI растрового превью (защита от CSS-инъекции и SVG/произвольных схем) */
+export function safeBase64Image(base64?: string | null, fallbackMime: 'image/jpeg' | 'image/png' = 'image/jpeg'): string | undefined {
+	if (!base64) return undefined;
+	const clean = base64.replace(/\s+/g, '');
+	if (DATA_IMAGE_RE.test(clean)) return clean;
+	if (RAW_BASE64_RE.test(clean)) return `data:${fallbackMime};base64,${clean}`;
+	return undefined;
+}
+
+/** Безопасное значение CSS `url("...")` для http(s), локального пути `/` или растрового data URI */
+export function cssUrl(url?: string | null): string | undefined {
+	if (!url) return undefined;
+	const trimmed = url.trim();
+	const safe =
+		safeHttpUrl(trimmed) ??
+		(DATA_IMAGE_RE.test(trimmed) ? trimmed : undefined) ??
+		(trimmed.startsWith('/') && !trimmed.startsWith('//') && !/[\r\n\0]/.test(trimmed) ? trimmed : undefined);
+	if (!safe) return undefined;
+	return `url("${safe.replace(/[\\"]/g, '\\$&')}")`;
+}
+
 /** Санитизация HTML через DOMPurify с LRU-кэшированием результата */
 export function sanitizeHtml(html: string): string {
 	if (!html) return '';

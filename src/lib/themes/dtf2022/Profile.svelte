@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Comment, CursorData, Post, Profile, ProfileListItem, ProfileSorting as Sorting, SearchSorting } from '$lib/api/types';
 	import { api } from '$lib/api/index.svelte';
+	import { cssUrl } from '$lib/sanitize';
 	import { SEARCH_DEBOUNCE, searchableQuery } from '$lib/search';
 	import { activeTheme } from '$lib/themes/index.svelte';
 	import ProfileSearch from './ProfileSearch.svelte';
@@ -342,7 +343,7 @@
 	<div class="profile-head">
 		<div
 			class="profile-head__cover"
-			style:background-image={profile.coverUrl ? `url(${profile.coverUrl})` : undefined}
+			style:background-image={cssUrl(profile.coverUrl)}
 			style:background-position="50% {editingCover ? coverY : (profile.coverY ?? 50)}%"
 		>
 			{#if getAnimatedVideoUrl(profile.coverUrl)}
@@ -383,7 +384,7 @@
 				<button
 					type="button"
 					class="profile-avatar"
-					style:background-image={profile.avatarUrl ? `url(${profile.avatarUrl})` : undefined}
+					style:background-image={cssUrl(profile.avatarUrl)}
 					aria-label="Открыть аватарку"
 					disabled={!profile.avatarMedia} onpointerenter={() => profile.avatarMedia && preloadLightbox()}
 					onclick={() => profile.avatarMedia && openLightbox([profile.avatarMedia], 0)}

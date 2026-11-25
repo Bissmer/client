@@ -4,6 +4,7 @@
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { donationAccount, loadAccount } from '$lib/api/donationAccount.svelte';
 	import { authStorage } from '$lib/storage/auth.svelte';
+	import { cssUrl } from '$lib/sanitize';
 	import { logout } from '$lib/push.svelte';
 	import { getProfilePath, openBookmarks, openDrafts, openOverlay, openProfile, openSettings } from '$lib/navigation';
 	import { donationsNote } from './format';
@@ -54,7 +55,7 @@
 		{#if user}
 			<a class="account-menu__user-card" href={resolve(getProfilePath(user.id) as any)} onclick={openMe}>
 				<div class="user-card">
-					<div class="user-card__avatar" style:background-image={user.avatarUrl ? `url('${user.avatarUrl}')` : undefined} {@attach animatedAvatar(user.avatarUrl)}></div>
+					<div class="user-card__avatar" style:background-image={cssUrl(user.avatarUrl)} {@attach animatedAvatar(user.avatarUrl)}></div>
 					<span class="user-card__text">{user.name}</span>
 				</div>
 			</a>

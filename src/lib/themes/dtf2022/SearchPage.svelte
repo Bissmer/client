@@ -3,6 +3,7 @@
 	import type { Comment, Post, SearchFilters, SearchSorting, SearchSubsite } from '$lib/api/types';
 	import type { SearchTab } from '$lib/themes/contract';
 	import { animatedAvatar } from '$lib/actions/animatedAvatar.svelte';
+	import { cssUrl } from '$lib/sanitize';
 	import { reducedMotion } from '$lib/motion';
 	import { getProfilePath, openProfile } from '$lib/navigation';
 	import { profileContextMenu } from './actions.svelte';
@@ -188,7 +189,7 @@
 					{:else}
 						{#each subsites as subsite (subsite.id)}
 							<a class="search-subsite" href={resolve(getProfilePath(subsite.id) as any)} onclick={(e) => openProfile(e, subsite.id)} {@attach profileContextMenu(subsite)}>
-								<span class="search-subsite__avatar" style:background-image={subsite.avatarUrl ? `url('${subsite.avatarUrl}')` : undefined} {@attach animatedAvatar(subsite.avatarUrl)}></span>
+								<span class="search-subsite__avatar" style:background-image={cssUrl(subsite.avatarUrl)} {@attach animatedAvatar(subsite.avatarUrl)}></span>
 								<span class="search-subsite__info">
 									<span class="search-subsite__name">{subsite.name}</span>
 									{#if subsite.description}

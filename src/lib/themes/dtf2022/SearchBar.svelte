@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { api } from '$lib/api/index.svelte';
+	import { cssUrl } from '$lib/sanitize';
 	import type { SearchSubsite } from '$lib/api/types';
 	import { getProfilePath, openProfile, openSearch } from '$lib/navigation';
 	import { SEARCH_DEBOUNCE, SEARCH_MIN_LENGTH } from '$lib/search';
@@ -156,7 +157,7 @@
 						<div class="popup__title">{group.title}</div>
 						{#each group.items as subsite (subsite.id)}
 							<a class="popup-item" role="option" aria-selected="false" href={resolve(getProfilePath(subsite.id) as any)} onclick={(e) => pick(e, subsite)}>
-								<span class="popup-item__avatar" style:background-image={subsite.avatarUrl ? `url('${subsite.avatarUrl}')` : undefined} {@attach animatedAvatar(subsite.avatarUrl)}></span>
+								<span class="popup-item__avatar" style:background-image={cssUrl(subsite.avatarUrl)} {@attach animatedAvatar(subsite.avatarUrl)}></span>
 								<span class="popup-item__info">
 									<span class="popup-item__name">{subsite.name}</span>
 									{#if subsite.subscribersCount}

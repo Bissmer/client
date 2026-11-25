@@ -7,6 +7,8 @@
  * Картинка никогда не растягивается шире своей натуральной ширины.
  */
 
+import { safeBase64Image } from '$lib/sanitize';
+
 export const FEED_MEDIA_MAX_HEIGHT = 460;
 export const COMMENT_MEDIA_MAX_HEIGHT = 300;
 
@@ -22,7 +24,6 @@ export function isWideMedia(width: number, height: number): boolean {
 
 /** data-uri превью для CSS-переменной --media-preview */
 export function mediaPreviewUrl(base64?: string): string | undefined {
-	if (!base64) return undefined;
-	const src = base64.startsWith('data:') ? base64 : `data:image/jpeg;base64,${base64}`;
-	return `url("${src}")`;
+	const src = safeBase64Image(base64, 'image/jpeg');
+	return src ? `url("${src}")` : undefined;
 }

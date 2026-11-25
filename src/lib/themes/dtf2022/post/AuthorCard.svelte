@@ -2,6 +2,7 @@
 	import type { User } from '$lib/api/types';
 	import { resolve } from '$app/paths';
 	import { api } from '$lib/api/index.svelte';
+	import { cssUrl } from '$lib/sanitize';
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { getProfilePath, openProfile } from '$lib/navigation';
 	import { authorZoneMenu, profileContextMenu, subscriptions } from '../actions.svelte';
@@ -50,7 +51,7 @@
 		<a
 			href={profilePath}
 			class="author-card__avatar"
-			style:background-image={author.avatarUrl ? `url(${author.avatarUrl})` : undefined}
+			style:background-image={cssUrl(author.avatarUrl)}
 			aria-label={author.name}
 			onclick={(e) => openProfile(e, author.id)}
 			{@attach animatedAvatar(author.avatarUrl)}

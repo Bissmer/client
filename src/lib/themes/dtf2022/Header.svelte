@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { authStorage } from '$lib/storage/auth.svelte';
+	import { cssUrl } from '$lib/sanitize';
 	import { getProfilePath, openFeed, openOverlay, openProfile } from '$lib/navigation';
 	import { clickOnKey } from './a11y';
 	import AccountMenu from './AccountMenu.svelte';
@@ -204,7 +205,7 @@
 							aria-expanded={openMenu === 'account'}
 							onclick={() => (openMenu = openMenu === 'account' ? null : 'account')}
 						>
-							<div class="header-profile__avatar-image" style:background-image={user?.avatarUrl ? `url('${user.avatarUrl}')` : undefined} {@attach animatedAvatar(user?.avatarUrl)}></div>
+							<div class="header-profile__avatar-image" style:background-image={cssUrl(user?.avatarUrl)} {@attach animatedAvatar(user?.avatarUrl)}></div>
 							<span class={['header-profile__arrow', { 'header-profile__arrow--open': openMenu === 'account' }]}>
 								<svg class="icon" width="20" height="20" aria-hidden="true">
 									<use href="#v_chevron_down"></use>
@@ -222,7 +223,7 @@
 								if (user) openProfile(e, user.id);
 							}}
 						>
-							<div class="header-profile__avatar-image" style:background-image={user?.avatarUrl ? `url('${user.avatarUrl}')` : undefined} {@attach animatedAvatar(user?.avatarUrl)}></div>
+							<div class="header-profile__avatar-image" style:background-image={cssUrl(user?.avatarUrl)} {@attach animatedAvatar(user?.avatarUrl)}></div>
 						</a>
 						<button
 							type="button"

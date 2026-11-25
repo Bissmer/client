@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { cssUrl } from '$lib/sanitize';
 	import { getPostPath, getProfilePath, openPost, openProfile } from '$lib/navigation';
 	import { authorZoneMenu, profileContextMenu } from '../actions.svelte';
 	import { formatDonation } from '../comments/donation';
@@ -38,7 +39,7 @@
 		}}
 	>
 		<div class="note-avatar">
-			<div class="avatar" style:background-image={item.user.avatarUrl ? `url("${item.user.avatarUrl}")` : undefined} {@attach animatedAvatar(item.user.avatarUrl)}></div>
+			<div class="avatar" style:background-image={cssUrl(item.user.avatarUrl)} {@attach animatedAvatar(item.user.avatarUrl)}></div>
 			<div class="note-badge note-badge--{item.notification.kind}">
 				<svg class="icon" width="8" height="8" aria-hidden="true">
 					<use href="#{NOTE_ICONS[item.notification.kind]}"></use>
@@ -51,7 +52,7 @@
 	<div class={['live-item', { 'live-item--donate': !!item.donate, 'live-item--first': first }]}>
 		<div class="header" {@attach authorZoneMenu(() => item.user)}>
 			<a class="user" href={profileHref} onclick={(e) => openProfile(e, item.user.id)} {@attach profileContextMenu(item.user)}>
-				<div class="avatar" style:background-image={item.user.avatarUrl ? `url("${item.user.avatarUrl}")` : undefined} {@attach animatedAvatar(item.user.avatarUrl)}></div>
+				<div class="avatar" style:background-image={cssUrl(item.user.avatarUrl)} {@attach animatedAvatar(item.user.avatarUrl)}></div>
 				<div class="name"><span>{item.user.name}</span></div>
 				{#if item.user.isVerified}
 					<svg class="icon" width="12" height="12" aria-label="Подтверждённый аккаунт" role="img">

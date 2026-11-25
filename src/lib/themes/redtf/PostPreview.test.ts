@@ -4,7 +4,10 @@ import { editorJsToDtf } from '$lib/components/editor/mapper';
 import PostPreview from './PostPreview.svelte';
 
 // DOMPurify в vitest без DOM не работает; чистка HTML здесь не предмет проверки
-vi.mock('$lib/sanitize', () => ({ sanitizeHtml: (html: string) => html }));
+vi.mock('$lib/sanitize', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/sanitize')>()),
+	sanitizeHtml: (html: string) => html
+}));
 
 const file = (uuid: string) => ({ uuid, url: `blob:${uuid}`, width: 800, height: 600, type: 'jpg', kind: 'image', size: 1, color: 'aabbcc' });
 
