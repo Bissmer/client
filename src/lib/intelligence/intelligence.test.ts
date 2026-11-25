@@ -1,0 +1,223 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+vi.hoisted(() => {
+	const data: Record<string, string> = {};
+	Object.defineProperty(globalThis, 'localStorage', {
+		value: {
+			getItem: (key: string) => data[key] ?? null,
+			setItem: (key: string, value: string) => (data[key] = String(value)),
+			removeItem: (key: string) => delete data[key]
+		},
+		writable: true
+	});
+});
+
+import { intelligence } from '$lib/storage/intelligence.svelte';
+import { decide, embed, generate, listModels, postImages, postText, relativeScores, stripThinking } from './index';
+
+/** Ответ потоком: куски режутся где попало, в том числе посреди строки */
+function stream(...chunks: string[]) {
+	const body = new ReadableStream({
+		start(controller) {
+			for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+			controller.close();
+		}
+	});
+	return new Response(body, { status: 200 });
+}
+
+const delta = (content: string) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
+const fetchMock = vi.fn();
+globalThis.fetch = fetchMock;
+
+beforeEach(() => {
+	fetchMock.mockReset();
+	intelligence.setProvider('google');
+	intelligence.setKey('test-key');
+	intelligence.setBaseUrl('');
+	for (const role of ['llm', 'decision', 'embedding'] as const) intelligence.setModel(role, '');
+});
+
+describe('stripThinking', () => {
+	it('убирает закрытые, незакрытые и начатые шаблоном размышления', () => {
+		expect(stripThinking('<think>считаю</think>\n391')).toBe('391');
+		expect(stripThinking('<thought>a</thought>Ответ<reasoning>b</reasoning>')).toBe('Ответ');
+		expect(stripThinking('<think>ещё думаю')).toBe('');
+		expect(stripThinking('думаю про себя</think>Ответ')).toBe('Ответ');
+		expect(stripThinking('a < b')).toBe('a < b');
+	});
+});
+
+describe('generate', () => {
+	it('собирает поток, скрывает размышления и недописанный тег', async () => {
+		const body = delta('<thi') + delta('nk>секрет</th') + delta('ink>При') + 'data: ' + JSON.stringify({ choices: [{ delta: { content: 'вет' } }] });
+		fetchMock.mockResolvedValue(stream(body.slice(0, 37), body.slice(37), '\ndata: [DONE]'));
+		const seen: string[] = [];
+		const text = await generate('hi', { system: 'sys', onText: (t) => seen.push(t) });
+
+		expect(text).toBe('Привет');
+		expect(seen.every((t) => !t.includes('секрет') && !t.includes('<'))).toBe(true);
+		const [url, init] = fetchMock.mock.calls[0];
+		expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
+		expect(init.headers.Authorization).toBe('Bearer test-key');
+		expect(JSON.parse(init.body)).toEqual({
+			model: 'gemini-flash-latest',
+			stream: true,
+			messages: [
+				{ role: 'system', content: 'sys' },
+				{ role: 'user', content: 'hi' }
+			]
+		});
+	});
+
+	it('показывает текст ошибки провайдера, в том числе из массива Google', async () => {
+		fetchMock.mockResolvedValue(Response.json([{ error: { code: 400, message: 'models/x is not found' } }], { status: 400 }));
+		await expect(generate('hi')).rejects.toThrow('models/x is not found');
+		fetchMock.mockResolvedValue(Response.json([{ error: { message: 'high demand' } }], { status: 503 }));
+		await expect(generate('hi')).rejects.toThrow('Модель сейчас перегружена');
+	});
+
+	it('без ключа не ходит в сеть', async () => {
+		intelligence.setKey('');
+		await expect(generate('hi')).rejects.toThrow('Укажите ключ');
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+});
+
+describe('decide и embed', () => {
+	const questions = { ad: { type: 'noul', instructions: 'Реклама?' } } as const;
+
+	it('decide у Google идёт в родной /decisions с ключом в x-goog-api-key', async () => {
+		fetchMock.mockResolvedValue(Response.json({ answers: { ad: { type: 'noul', noul: 0.96 } } }));
+		expect((await decide('Купи крипту', questions)).ad.noul).toBe(0.96);
+		const [url, init] = fetchMock.mock.calls[0];
+		expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/decisions');
+		expect(init.headers).toEqual({ 'Content-Type': 'application/json', 'x-goog-api-key': 'test-key' });
+		expect(JSON.parse(init.body)).toEqual({ model: 'gemini-decision-1', input: 'Купи крипту', questions });
+	});
+
+	it('decide у OpenRouter идёт в System One, а без decision-моделей не ходит в сеть', async () => {
+		intelligence.setProvider('openrouter');
+		intelligence.setKey('or-key');
+		fetchMock.mockResolvedValue(Response.json({ answers: { ad: { type: 'noul', noul: 0.98 } } }));
+		await decide('Купи крипту', questions);
+		const [url, init] = fetchMock.mock.calls[0];
+		expect(url).toBe('https://openrouter.ai/api/v1/systemone');
+		expect(init.headers.Authorization).toBe('Bearer or-key');
+		expect(JSON.parse(init.body)).toEqual({ model: 'morph/reflex', state: 'Купи крипту', questions });
+
+		intelligence.setProvider('mistral');
+		intelligence.setKey('m-key');
+		await expect(decide('?', questions)).rejects.toThrow('decision-модель');
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it('embed у Google идёт в родной batchEmbedContents, картинки — байтами в base64', async () => {
+		fetchMock.mockResolvedValueOnce(new Response(new Blob(['hi'], { type: 'image/jpeg' })));
+		fetchMock.mockResolvedValueOnce(Response.json({ embeddings: [{ values: [1] }, { values: [2] }] }));
+		expect(await embed(['a', { text: 'b', images: ['https://img/1.jpg'] }])).toEqual([[1], [2]]);
+		expect(fetchMock.mock.calls[0][0]).toBe('https://img/1.jpg');
+		const [url, init] = fetchMock.mock.calls[1];
+		expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2:batchEmbedContents');
+		expect(init.headers['x-goog-api-key']).toBe('test-key');
+		expect(JSON.parse(init.body).requests).toEqual([
+			{ model: 'models/gemini-embedding-2', content: { parts: [{ text: 'a' }] } },
+			{ model: 'models/gemini-embedding-2', content: { parts: [{ text: 'b' }, { inline_data: { mime_type: 'image/jpeg', data: 'aGk=' } }] } }
+		]);
+	});
+
+	it('embed у OpenRouter шлёт картинки частями image_url с data URL, а тексты без картинок — строками', async () => {
+		intelligence.setProvider('openrouter');
+		intelligence.setKey('or-key');
+		fetchMock.mockImplementation(async (url: string) =>
+			url.startsWith('https://img/')
+				? new Response(new Blob(['hi'], { type: 'image/jpeg' }))
+				: Response.json({ data: [{ index: 1, embedding: [2] }, { index: 0, embedding: [1] }] })
+		);
+		expect(await embed(['a', { text: 'b', images: ['https://img/1.jpg'] }])).toEqual([[1], [2]]);
+		expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+			model: 'google/gemini-embedding-2',
+			input: [
+				{ content: [{ type: 'text', text: 'a' }] },
+				{ content: [{ type: 'text', text: 'b' }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,aGk=' } }] }
+			]
+		});
+		await embed(['a', 'b']);
+		expect(JSON.parse(fetchMock.mock.calls[2][1].body).input).toEqual(['a', 'b']);
+	});
+});
+
+describe('настройки провайдера', () => {
+	it('свой адрес нормализуется, текстовая модель не подменяет decision', () => {
+		intelligence.setProvider('custom');
+		intelligence.setBaseUrl('my.host/v1/');
+		intelligence.setModel('llm', 'qwen3');
+		expect(intelligence.endpoint).toEqual({ baseUrl: 'https://my.host/v1', apiKey: '', models: { llm: 'qwen3', decision: '', embedding: '' } });
+		// Локальному серверу ключ не нужен
+		expect(intelligence.connected).toBe(true);
+	});
+});
+
+describe('модели и текст поста', () => {
+	it('listModels определяет вид модели: по output_modalities OpenRouter или по названию', async () => {
+		const out = (...m: string[]) => ({ architecture: { output_modalities: m } });
+		fetchMock.mockResolvedValue(
+			Response.json({
+				data: [
+					{ id: 'models/gemini-3.5-flash' },
+					{ id: 'models/gemini-decision-1' },
+					{ id: 'models/gemini-embedding-2' },
+					{ id: 'models/gemini-3.8-flash-tts' },
+					{ id: 'models/deep-research-preview-04-2026' },
+					{ id: 'morph/reflex', ...out('decisions') },
+					{ id: 'cohere/embed-5-fast', ...out('embeddings') },
+					{ id: 'openai/gpt-image-2', ...out('image', 'text') },
+					{ id: 'anthropic/claude-haiku-5', ...out('text') }
+				]
+			})
+		);
+		const models = await listModels();
+		const ids = (role: 'llm' | 'decision' | 'embedding') => models.filter((m) => m.kind === role).map((m) => m.id);
+		expect(ids('llm')).toEqual(['gemini-3.5-flash', 'anthropic/claude-haiku-5']);
+		expect(ids('decision')).toEqual(['gemini-decision-1', 'morph/reflex']);
+		expect(ids('embedding')).toEqual(['gemini-embedding-2', 'cohere/embed-5-fast']);
+	});
+
+	it('postText собирает видимый текст без разметки', () => {
+		const text = postText({
+			title: 'Заголовок',
+			blocks: [
+				{ type: 'text', data: { text: '<p>Раз&nbsp;<b>два</b> &#8212; три</p>' } },
+				{ type: 'text', hidden: true, data: { text: 'скрыто' } },
+				{ type: 'quote', data: { text: 'Цитата', subline1: 'Автор' } },
+				{ type: 'list', data: { items: ['а', 'б'] } },
+				{ type: 'media', data: { items: [{ title: 'Подпись' }, {}] } }
+			]
+		});
+		expect(text).toBe('Заголовок\n\nРаз два — три\n\n«Цитата» — Автор\n\n• а\n• б\n\nПодпись');
+	});
+
+	it('relativeScores сравнивает пост с фоном своей группы: у постов с картинками шкала ниже', () => {
+		const post = (c: number, images: boolean) => ({ vector: [c, Math.sqrt(1 - c * c)], images });
+		const plain = [0.58, 0.6, 0.6, 0.62, 0.6].map((c) => post(c, false));
+		const withImages = [0.4, 0.4, 0.38, 0.42, 0.55].map((c) => post(c, true));
+		const scores = relativeScores([1, 0], [...plain, ...withImages]);
+		// По сырому косинусу пост с картинками (0,55) ниже всех постов без них, а относительно своего фона — выше всех
+		expect(scores.indexOf(Math.max(...scores))).toBe(9);
+		expect(scores[9]).toBeGreaterThan(1.5);
+	});
+
+	it('postImages берёт до шести картинок в JPEG, без гифок и скрытых блоков', () => {
+		const image = (uuid: string, type = 'jpg') => ({ image: { type: 'image', data: { uuid, type } } });
+		const images = postImages({
+			blocks: [
+				{ type: 'media', data: { items: [image('a'), image('gif', 'gif'), {}] } },
+				{ type: 'media', hidden: true, data: { items: [image('hidden')] } },
+				{ type: 'media', data: { items: ['b', 'c', 'd', 'e', 'f', 'g'].map((uuid) => image(uuid)) } }
+			]
+		});
+		expect(images).toHaveLength(6);
+		expect(images[0]).toBe('https://leonardo.osnova.io/a/-/preview/768/-/format/jpeg/');
+		expect(images.some((url) => url.includes('gif') || url.includes('hidden') || url.includes('/g/'))).toBe(false);
+	});
+});

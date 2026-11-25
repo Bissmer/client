@@ -23,9 +23,11 @@
 | `redtf:settings` | settings | `{ theme, proxies, commentNesting, collectStats, … }` | `storage/settings.svelte.ts` |
 | `redtf:settings:filter` | settings | локальные фильтры (скрытые теги, пользователи, стоп-слова, режим скрытия) | `storage/filter.svelte.ts` |
 | `redtf:settings:reactions` | settings | правила реакций (вид и вес), реакции лайка и дизлайка, сортировка по рейтингу | `storage/reactions.svelte.ts` |
+| `redtf:settings:intelligence` | settings | включено ли, выбранный провайдер, свои адрес и модели (текст, решения, векторы) у каждого провайдера | `storage/intelligence.svelte.ts` |
 | `redtf:theme:<id>` | theme | значения полей настроек темы и выбор палитры | `themes/settings.svelte.ts` |
 | `redtf:secrets:dtf-session` | secrets | сессия DTF: токены и сроки | `storage/auth.svelte.ts` |
 | `redtf:secrets:source-tokens` | secrets | токены подключённых источников по их id | `storage/sources.svelte.ts` |
+| `redtf:secrets:intelligence-keys` | secrets | API-ключи провайдеров Generative Intelligence по id провайдера | `storage/intelligence.svelte.ts` |
 | `redtf:data:sources` | data | подключённые источники: манифесты, разрешения, включён ли | `storage/sources.svelte.ts` |
 | `redtf:data:bio-cleanup` | data | отложенная очистка «О себе» после проверки владения аккаунтом | `storage/sources.svelte.ts` |
 | `redtf:data:feedNotice` | data | когда начали пользоваться, отложена ли и отключена ли плашка поддержки в ленте | `feedNotice.svelte.ts` |

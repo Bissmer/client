@@ -27,6 +27,7 @@
 | `src/lib/api/` | фасад `api`, провайдеры, подключаемые источники | [api](docs/architecture/api.md), [data-sources](docs/architecture/data-sources/README.md) |
 | `src/lib/api/providers/dtf/realtime.ts`, подписки `api.subscribe*` в фасаде | сокет DTF: транспорт, разбор событий, подписки на комментарии и уведомления | [realtime](docs/architecture/realtime.md) |
 | `src/lib/push.svelte.ts`, `src/lib/pushMessage.ts`, обработчики `push` в `src/service-worker/` | веб-пуши через Web Push DTF: подписка, выход из аккаунта, показ и нажатие | [push](docs/architecture/push.md) |
+| `src/lib/intelligence/`, `src/lib/storage/intelligence.svelte.ts` | Generative Intelligence: провайдеры и ключи, запросы к моделям (текст, решения, векторы) | [ADR 0019](decisions/0019-generative-intelligence-byok.md) |
 | `src/showcase/`, `src/routes/showcase/` | витрина: сцены на вымышленных данных для рендеров сайта с историей версий, только в сборке с `VITE_SHOWCASE=1` | [showcase](docs/architecture/showcase.md) |
 | `docs/` | документация, решения (ADR), заготовки пользовательских доков | [docs/README.md](docs/README.md) |
 
@@ -44,7 +45,7 @@
 8. **SvelteKit 3.** `$app/env` вместо `$app/environment`, `page` из `$app/state` (`$app/stores` удалён), `goto(url, { shallow: true, state })` вместо `pushState`, `replace` вместо `replaceState`, `reset: false` вместо `keepFocus`. Пути всегда через `resolve()` из `$app/paths` (на GitHub Pages есть `base`).
 9. **Новые зависимости только с разрешения** владельца: важен размер бандла. Тяжёлое грузится через `import()`.
 10. **Стили.** Обычный CSS в компонентах, без Tailwind. Глобально только `app.css` и `theme.css` темы. Цвета и размеры темы — CSS-переменные.
-11. **Секреты и данные пользователя** не писать в логи и в URL. Токены DTF уходят только на `api.dtf.ru` и на прокси из настроек, токены источников — только на их домены.
+11. **Секреты и данные пользователя** не писать в логи и в URL. Токены DTF уходят только на `api.dtf.ru` и на прокси из настроек, токены источников — только на их домены, ключи Generative Intelligence — только на адрес своего провайдера.
 
 Стиль «ленивого senior» (минимум кода, без лишних абстракций, у нетривиальной логики один тест) описан в [.agents/rules/ponytail.md](.agents/rules/ponytail.md) и обязателен.
 

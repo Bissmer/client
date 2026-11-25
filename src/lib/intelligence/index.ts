@@ -1,0 +1,344 @@
+import type { Post } from '$lib/api/types';
+import { getLeonardoUrl, isAnimatedMedia } from '$lib/api/utils';
+import { intelligence, type Role } from '$lib/storage/intelligence.svelte';
+
+/*
+ * Generative Intelligence: запросы к OpenAI-совместимому API выбранного провайдера прямо из браузера.
+ * Три вызова на все случаи: generate (текст, можно потоком), decide (решения decision-моделью), embed (векторы текстов и картинок).
+ * Размышления моделей (<think> и подобные) в ответ не попадают.
+ */
+
+export interface Message {
+	role: 'system' | 'user' | 'assistant';
+	content: string;
+}
+
+export interface GenerateOptions {
+	/** Системная инструкция первым сообщением */
+	system?: string;
+	temperature?: number;
+	/** Просить ответ в JSON (response_format: json_object) */
+	json?: boolean;
+	signal?: AbortSignal;
+	/** Ответ потоком: вызывается с уже пришедшим текстом, пока модель пишет */
+	onText?: (text: string) => void;
+}
+
+export interface ModelInfo {
+	id: string;
+	name?: string;
+	/** Для какой задачи модель; без вида — модель не для нас (картинки, звук, агенты) */
+	kind?: Role;
+}
+
+/*
+ * Вопрос decision-модели. Она не пишет текст, а сразу отвечает вероятностями, поэтому выходных токенов нет:
+ * noul — да или нет, choice — один вариант из criteria { ключ: описание }, score — уровень шкалы criteria [от меньшего к большему]
+ */
+export type Question =
+	| { type: 'noul'; instructions: string }
+	| { type: 'choice'; instructions: string; criteria: Record<string, string> }
+	| { type: 'score'; instructions: string; criteria: string[] };
+
+/** noul — вероятность «да»; score — ожидаемый номер уровня (0 — первый); probabilities — по вариантам или уровням */
+export type Answer<Q extends Question> = Q extends { type: 'noul' }
+	? { noul: number }
+	: Q extends { type: 'choice'; criteria: infer C }
+		? { choice: Extract<keyof C, string>; probabilities: Record<string, number> }
+		: { score: number; probabilities: Record<string, number> };
+
+const THINK_TAGS = 'think|thinking|thought|reasoning';
+const THINK_BLOCK = new RegExp(`<(${THINK_TAGS})>[\\s\\S]*?(?:</\\1>|$)`, 'gi');
+// Шаблон чата сам открыл размышление, и модель пишет только закрывающий тег: всё до него — размышления
+const THINK_TAIL = new RegExp(`^[\\s\\S]*</(?:${THINK_TAGS})>`, 'i');
+
+/** Убирает из ответа размышления модели, в том числе ещё не закрытые (ответ идёт потоком) */
+export function stripThinking(text: string): string {
+	return text.replace(THINK_BLOCK, '').replace(THINK_TAIL, '').trim();
+}
+
+// Частые ошибки понятнее по-русски; остальные (неизвестная модель, неверный запрос) объясняет сам провайдер
+const STATUS_TEXT: Record<number, string> = {
+	401: 'Провайдер не принял ключ',
+	403: 'Провайдер не принял ключ',
+	402: 'На счёте провайдера закончились средства',
+	429: 'Слишком много запросов или исчерпан лимит, попробуйте позже',
+	503: 'Модель сейчас перегружена, попробуйте позже или выберите другую'
+};
+
+async function errorText(res: Response): Promise<string> {
+	if (STATUS_TEXT[res.status]) return STATUS_TEXT[res.status];
+	const raw = await res.json().catch(() => null);
+	// Google отвечает массивом [{ error }], остальные — объектом { error }
+	const data = Array.isArray(raw) ? raw[0] : raw;
+	const message = data?.error?.message ?? (typeof data?.error === 'string' ? data.error : data?.message);
+	return typeof message === 'string' && message.trim() ? message.trim() : `Провайдер ответил ошибкой ${res.status}`;
+}
+
+/** Запрос к провайдеру. `google` — родной API Gemini: адрес без `/openai` и ключ в своём заголовке, Bearer он не принимает */
+async function request(path: string, { body, signal, google = false }: { body?: object; signal?: AbortSignal; google?: boolean } = {}): Promise<Response> {
+	if (!intelligence.connected) throw new Error('Укажите ключ провайдера в настройках Generative Intelligence');
+	const { baseUrl, apiKey } = intelligence.endpoint;
+	const headers: Record<string, string> = body ? { 'Content-Type': 'application/json' } : {};
+	if (apiKey && google) headers['x-goog-api-key'] = apiKey;
+	else if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+	let res: Response;
+	try {
+		res = await fetch((google ? baseUrl.replace(/\/openai$/, '') : baseUrl) + path, { method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body), signal });
+	} catch (e) {
+		if (signal?.aborted) throw e;
+		throw new Error('Не удалось связаться с провайдером: нет сети или он не принимает запросы из браузера');
+	}
+	if (!res.ok) throw new Error(await errorText(res));
+	return res;
+}
+
+/** Куски ответа в формате server-sent events: по объекту на строку `data: {…}` */
+async function* events(res: Response): AsyncGenerator<any> {
+	const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+	let buffer = '';
+	for (;;) {
+		const { value, done } = await reader.read();
+		// Последняя строка может прийти без перевода строки
+		const lines = (buffer + (value ?? '') + (done ? '\n' : '')).split('\n');
+		buffer = lines.pop()!;
+		for (const line of lines) {
+			const data = line.match(/^data:\s*(.+)/)?.[1].trim();
+			if (data && data !== '[DONE]') yield JSON.parse(data);
+		}
+		if (done) return;
+	}
+}
+
+/** Текст от модели через `/chat/completions` */
+export async function generate(input: string | Message[], options: GenerateOptions = {}): Promise<string> {
+	const { system, temperature, json, signal, onText } = options;
+	const messages: Message[] = typeof input === 'string' ? [{ role: 'user', content: input }] : input;
+	const res = await request('/chat/completions', {
+		body: {
+			model: intelligence.endpoint.models.llm,
+			messages: system ? [{ role: 'system', content: system }, ...messages] : messages,
+			temperature,
+			response_format: json ? { type: 'json_object' } : undefined,
+			stream: onText ? true : undefined
+		},
+		signal
+	});
+
+	let text = '';
+	if (onText) {
+		for await (const chunk of events(res)) {
+			if (chunk.error) throw new Error(chunk.error.message ?? 'Провайдер прервал ответ');
+			const delta = chunk.choices?.[0]?.delta?.content;
+			if (typeof delta !== 'string' || !delta) continue;
+			text += delta;
+			// Недописанный тег в конце («<thi») ещё не ясно чем станет: не показываем
+			onText(stripThinking(text.replace(/<\/?[a-z]*$/i, '')));
+		}
+	} else {
+		text = (await res.json())?.choices?.[0]?.message?.content ?? '';
+	}
+	const answer = stripThinking(text);
+	if (!answer) throw new Error('Модель вернула пустой ответ');
+	return answer;
+}
+
+/**
+ * Ответы decision-модели на именованные вопросы о тексте, за один запрос.
+ * Только decision-модели: генерирующие для такого слишком дороги. Google принимает их на своём `/decisions`,
+ * OpenRouter и совместимые — на `/systemone` (System One); вопросы и ответы у них одинаковые
+ */
+export async function decide<Qs extends Record<string, Question>>(text: string, questions: Qs, signal?: AbortSignal): Promise<{ [K in keyof Qs]: Answer<Qs[K]> }> {
+	const { decisions } = intelligence.provider;
+	const model = intelligence.endpoint.models.decision;
+	if (!decisions || !model) throw new Error('Выберите decision-модель в настройках Generative Intelligence');
+	const google = decisions === 'google';
+	const res = await request(google ? '/decisions' : '/systemone', { body: { model, [google ? 'input' : 'state']: text, questions }, signal, google });
+	const answers = (await res.json())?.answers;
+	if (!answers) throw new Error('Decision-модель вернула пустой ответ');
+	return answers;
+}
+
+/** Что превратить в вектор: текст или текст с картинками (адреса PNG или JPEG); всё вместе — один вектор */
+export type EmbedInput = string | { text?: string; images?: string[] };
+
+// Картинки понимают только мультимодальные векторные модели; остальным их не шлём
+const MULTIMODAL_EMBEDDING = /gemini-embedding-2|multimodal/i;
+
+/** Выбранная векторная модель понимает картинки */
+export function embedsImages(): boolean {
+	return MULTIMODAL_EMBEDDING.test(intelligence.endpoint.models.embedding);
+}
+
+/**
+ * Картинка байтами в base64. Адрес провайдеру не отдаём: родной API Google ссылок не берёт,
+ * а Vertex AI за OpenRouter не скачивает картинки DTF (их закрывает robots.txt)
+ */
+async function imageData(url: string, signal?: AbortSignal) {
+	const res = await fetch(url, { signal }).catch((e) => {
+		if (signal?.aborted) throw e;
+		throw new Error('Не удалось загрузить картинку для вектора');
+	});
+	if (!res.ok) throw new Error('Не удалось загрузить картинку для вектора');
+	const blob = await res.blob();
+	let binary = '';
+	for (const byte of new Uint8Array(await blob.arrayBuffer())) binary += String.fromCharCode(byte);
+	return { mime: blob.type || 'image/jpeg', data: btoa(binary) };
+}
+
+/**
+ * Векторы в том же порядке, что входы. Google — через родной `batchEmbedContents`: его OpenAI-совместимый `/embeddings`
+ * картинок не принимает. Остальные — через `/embeddings`, картинки частями `image_url` с data URL (так их берёт OpenRouter)
+ */
+export async function embed(inputs: EmbedInput[], signal?: AbortSignal): Promise<number[][]> {
+	if (!inputs.length) return [];
+	const model = intelligence.endpoint.models.embedding;
+	const items = await Promise.all(
+		inputs.map(async (input) => {
+			const { text, images = [] } = typeof input === 'string' ? { text: input } : input;
+			return { text, images: await Promise.all(images.map((url) => imageData(url, signal))) };
+		})
+	);
+	let vectors: number[][];
+
+	if (intelligence.provider.id === 'google') {
+		const requests = items.map(({ text, images }) => ({
+			model: `models/${model}`,
+			content: { parts: [...(text ? [{ text }] : []), ...images.map(({ mime, data }) => ({ inline_data: { mime_type: mime, data } }))] }
+		}));
+		const res = await request(`/models/${model}:batchEmbedContents`, { body: { requests }, signal, google: true });
+		vectors = ((await res.json())?.embeddings ?? []).map((item: { values: number[] }) => item.values);
+	} else {
+		const multimodal = items.some((item) => item.images.length);
+		const input = multimodal
+			? items.map(({ text, images }) => ({
+					content: [
+						...(text ? [{ type: 'text', text }] : []),
+						...images.map(({ mime, data }) => ({ type: 'image_url', image_url: { url: `data:${mime};base64,${data}` } }))
+					]
+				}))
+			: items.map((item) => item.text ?? '');
+		const res = await request('/embeddings', { body: { model, input }, signal });
+		const data: { index: number; embedding: number[] }[] = (await res.json())?.data ?? [];
+		vectors = data.toSorted((a, b) => a.index - b.index).map((item) => item.embedding);
+	}
+
+	if (vectors.length !== inputs.length) throw new Error('Провайдер вернул не все векторы');
+	return vectors;
+}
+
+const DECISION_MODEL = /decision|decider/i;
+const EMBEDDING_MODEL = /embed|bge|e5-/i;
+// Не текстовые: озвучка, картинки, видео, музыка, живой голос, роботы, агенты
+const NOT_TEXT_MODEL = /tts|image|banana|sora|lyria|transcribe|live|realtime|audio|robotics|computer-use|genie|whisper|dall-e|moderation|deep-research|antigravity|^aqa$/i;
+
+/** Вид модели. OpenRouter прямо пишет, что модель выдаёт; у остальных судим по названию */
+function kindOf(model: any, id: string): Role | undefined {
+	const out: string[] | undefined = model?.architecture?.output_modalities;
+	if (out) return out.includes('decisions') ? 'decision' : out.includes('embeddings') ? 'embedding' : out.join() === 'text' ? 'llm' : undefined;
+	if (DECISION_MODEL.test(id)) return 'decision';
+	if (EMBEDDING_MODEL.test(id)) return 'embedding';
+	return NOT_TEXT_MODEL.test(id) ? undefined : 'llm';
+}
+
+/** Модели провайдера (`GET /models`) с видом каждой */
+export async function listModels(signal?: AbortSignal): Promise<ModelInfo[]> {
+	const res = await request('/models' + (intelligence.provider.modelsQuery ?? ''), { signal });
+	const raw = await res.json().catch(() => null);
+	const list: any[] = raw?.data ?? raw?.models ?? [];
+	return list.flatMap((m) => {
+		const id = String(m?.id ?? '').replace(/^models\//, '');
+		return id ? [{ id, name: m?.display_name ?? m?.name, kind: kindOf(m, id) }] : [];
+	});
+}
+
+const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', laquo: '«', raquo: '»', mdash: '—', ndash: '–' };
+
+function plain(html: unknown): string {
+	if (typeof html !== 'string') return '';
+	return html
+		.replace(/<br\s*\/?>|<\/p>/gi, '\n')
+		.replace(/<[^>]*>/g, '')
+		.replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
+		.replace(/&(\w+);/g, (m, name) => ENTITIES[name] ?? m)
+		.trim();
+}
+
+/** Текст поста для модели: заголовок, абзацы, цитаты, списки, код и подписи к медиа */
+export function postText(post: Pick<Post, 'title' | 'blocks'>): string {
+	const parts = [plain(post.title)];
+	for (const { type, data, hidden } of post.blocks ?? []) {
+		if (hidden || !data) continue;
+		if (type === 'text' || type === 'header' || type === 'code') parts.push(plain(data.text));
+		else if (type === 'quote') parts.push(`«${plain(data.text)}»${data.subline1 ? ` — ${plain(data.subline1)}` : ''}`);
+		else if (type === 'list') parts.push((data.items ?? []).map((item: unknown) => `• ${plain(item)}`).join('\n'));
+		else if (type === 'media') parts.push(...(data.items ?? []).map((item: any) => plain(item?.title)));
+	}
+	return parts.filter(Boolean).join('\n\n');
+}
+
+// Больше шести картинок Google в один вектор не берёт
+const MAX_IMAGES = 6;
+
+/** Картинки поста для вектора: первые шесть, без гифок и видео, уменьшенные и в JPEG (PNG и JPEG понимают все модели) */
+export function postImages(post: Pick<Post, 'blocks'>): string[] {
+	const media = (post.blocks ?? []).flatMap(({ type, data, hidden }) => (type === 'media' && !hidden ? (data?.items ?? []) : []));
+	return media
+		.map((item: any) => item?.image)
+		.filter((image: any) => image?.data?.uuid && !isAnimatedMedia(image))
+		.slice(0, MAX_IMAGES)
+		.map((image: any) => getLeonardoUrl(image.data.uuid, { width: 768, format: 'jpeg' }));
+}
+
+/** Вектор поста и есть ли в нём картинки: от этого зависит его шкала (см. relativeScores) */
+export interface PostVector {
+	vector: number[];
+	images: boolean;
+}
+
+/** Векторы постов одним запросом: текст и, если модель понимает картинки, картинки из них */
+export async function embedPosts(posts: Pick<Post, 'title' | 'blocks'>[], signal?: AbortSignal): Promise<PostVector[]> {
+	const inputs = posts.map((post) => ({ text: postText(post), images: embedsImages() ? postImages(post) : [] }));
+	const vectors = await embed(inputs, signal);
+	return vectors.map((vector, i) => ({ vector, images: inputs[i].images.length > 0 }));
+}
+
+export function cosine(a: number[], b: number[]): number {
+	let dot = 0;
+	let aa = 0;
+	let bb = 0;
+	for (let i = 0; i < a.length; i++) {
+		dot += a[i] * b[i];
+		aa += a[i] * a[i];
+		bb += b[i] * b[i];
+	}
+	return dot / Math.sqrt(aa * bb) || 0;
+}
+
+// Меньше постов в группе — её фон ненадёжен, берём фон всех постов
+const MIN_GROUP = 5;
+
+/**
+ * Насколько каждый пост ближе к запросу, чем фон: в стандартных отклонениях от среднего (0 — как все, больше 1 — заметно ближе).
+ * Сам косинус сравнивать нельзя: у любого текста он около 0,5–0,6, а у постов с картинками вся шкала ниже, примерно на 0,2.
+ * Поэтому фон считается отдельно для постов с картинками и без; фоном служат сами посты, например страница ленты
+ */
+export function relativeScores(query: number[], posts: PostVector[]): number[] {
+	const similarity = posts.map((post) => cosine(query, post.vector));
+	const stats = (xs: number[]) => {
+		const mean = xs.reduce((sum, x) => sum + x, 0) / xs.length;
+		const sd = Math.sqrt(xs.reduce((sum, x) => sum + (x - mean) ** 2, 0) / xs.length);
+		return { mean, sd: sd || 1 };
+	};
+	const all = stats(similarity);
+	const group = (images: boolean) => {
+		const xs = similarity.filter((_, i) => posts[i].images === images);
+		return xs.length >= MIN_GROUP ? stats(xs) : all;
+	};
+	const withImages = group(true);
+	const withoutImages = group(false);
+	return similarity.map((s, i) => {
+		const { mean, sd } = posts[i].images ? withImages : withoutImages;
+		return (s - mean) / sd;
+	});
+}
