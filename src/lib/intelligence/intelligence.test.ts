@@ -13,7 +13,7 @@ vi.hoisted(() => {
 });
 
 import { intelligence } from '$lib/storage/intelligence.svelte';
-import { decide, embed, generate, listModels, postImages, postText, relativeScores, stripThinking } from './index';
+import { cachedSummary, decide, embed, generate, listModels, postImages, postText, relativeScores, stripThinking, summarizePost } from './index';
 
 /** Ответ потоком: куски режутся где попало, в том числе посреди строки */
 function stream(...chunks: string[]) {
@@ -219,5 +219,15 @@ describe('модели и текст поста', () => {
 		expect(images).toHaveLength(6);
 		expect(images[0]).toBe('https://leonardo.osnova.io/a/-/preview/768/-/format/jpeg/');
 		expect(images.some((url) => url.includes('gif') || url.includes('hidden') || url.includes('/g/'))).toBe(false);
+	});
+});
+
+describe('сводка поста', () => {
+	it('берётся из памяти, пока текст поста не изменился', async () => {
+		const post = { id: 1, sourceId: 'dtf', title: 'Пост', blocks: [{ type: 'text', data: { text: 'Было' } }] };
+		fetchMock.mockResolvedValue(Response.json({ choices: [{ message: { content: 'Сводка' } }] }));
+		await summarizePost(post);
+		expect(cachedSummary(post)).toBe('Сводка');
+		expect(cachedSummary({ ...post, blocks: [{ type: 'text', data: { text: 'Стало' } }] })).toBeUndefined();
 	});
 });

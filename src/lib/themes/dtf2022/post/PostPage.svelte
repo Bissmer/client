@@ -3,6 +3,7 @@
 	import type { Post } from '$lib/api/types';
 	import { reactToPost, sharePost, toggleFavoritePost, votePost, withActions } from '../actions.svelte';
 	import { votesOf } from '$lib/reactions';
+	import { intelligence } from '$lib/storage/intelligence.svelte';
 	import { themeSettings } from '../themeSettings.svelte';
 	import { formatNumber, plural } from '../format';
 	import PostHeader from './PostHeader.svelte';
@@ -14,6 +15,7 @@
 	import Rating from './Rating.svelte';
 	import Reactions from './Reactions.svelte';
 	import AuthorCard from './AuthorCard.svelte';
+	import PostSummary from './PostSummary.svelte';
 
 	// `authorCard` выключает карточку автора внизу: она грузит профиль, а образцу в редакторе настроек сеть не нужна
 	let { post: source, evictMedia = false, authorCard = true }: { post: Post; evictMedia?: boolean; authorCard?: boolean } = $props();
@@ -37,6 +39,7 @@
 	let onreact = $derived(post.sourceId === 'dtf' ? (id: number) => reactToPost(post, id) : undefined);
 	// Черновик открывается по id, пока сессия авторизована, но оценки, закладки и репосты сервер на нём не принимает
 	let draft = $derived(post.isDraft === true);
+	let summaryOpen = $state(false);
 
 	function scrollToComments(e: MouseEvent) {
 		e.preventDefault();
@@ -50,10 +53,14 @@
 			<RepostLabel variant="page" />
 		{/if}
 
-		<PostHeader {post} variant="page" />
+		<PostHeader {post} variant="page" onsummary={intelligence.enabled ? () => (summaryOpen = !summaryOpen) : undefined} {summaryOpen} />
 
 		<div class="post-content">
 			<PostBlocks title={post.title} editorial={post.isEditorial} warning={post.warning} blocks={blocks.slice(0, leadEnd)} variant="page" postId={post.id} sourceId={post.sourceId} {evictMedia} />
+
+			{#if summaryOpen && intelligence.enabled}
+				<PostSummary {post} onclose={() => (summaryOpen = false)} />
+			{/if}
 
 			{#if showActions}
 				<div class={['post-actions', { 'post-actions--arrows': arrows, 'post-inactive': draft }]} inert={draft}>

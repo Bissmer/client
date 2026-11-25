@@ -22,7 +22,9 @@
 		post,
 		variant = 'card',
 		subscribe = false,
-		onoverlaychange
+		onoverlaychange,
+		onsummary,
+		summaryOpen = false
 	}: {
 		post: Pick<Post, 'id' | 'sourceId' | 'author' | 'subsite' | 'createdAt' | 'isPinned' | 'isDraft'>;
 		/** card — карточка в ленте и встроенный пост, page — страница поста */
@@ -30,6 +32,9 @@
 		/** Кнопка «Подписаться» справа */
 		subscribe?: boolean;
 		onoverlaychange?: (open: boolean) => void;
+		/** Кнопка «Кратко» слева от «⋯»: показать или убрать краткое содержание (Generative Intelligence) */
+		onsummary?: () => void;
+		summaryOpen?: boolean;
 	} = $props();
 
 	// В личном блоге подсайт — это сам автор, второй раз имя не показываем
@@ -214,9 +219,11 @@
 		{/if}
 	</div>
 
-	{#if showSubscribe}
+	{#if showSubscribe || onsummary || showMenu}
 		<div class="spacer"></div>
+	{/if}
 
+	{#if showSubscribe}
 		<div class="post-header__item post-header__subscribe">
 			<button
 				type="button"
@@ -235,9 +242,24 @@
 		</div>
 	{/if}
 
-	{#if showMenu}
-		{#if !showSubscribe}<div class="spacer"></div>{/if}
+	{#if onsummary}
+		<div class="post-header__etc">
+			<button
+				type="button"
+				class={['post-header__etc-button', { 'post-header__summary--open': summaryOpen }]}
+				title="Кратко"
+				aria-label="Краткое содержание"
+				aria-pressed={summaryOpen}
+				onclick={onsummary}
+			>
+				<svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true">
+					<path d="M10 1.5c.4 4.5 3.9 8.1 8.5 8.5-4.6.4-8.1 4-8.5 8.5-.4-4.5-3.9-8.1-8.5-8.5 4.6-.4 8.1-4 8.5-8.5z" />
+				</svg>
+			</button>
+		</div>
+	{/if}
 
+	{#if showMenu}
 		<div class="post-header__item post-header__etc">
 			<Popover
 				bind:open={() => menuOpen, setMenuOpen}
@@ -334,6 +356,10 @@
 
 	.post-header__etc-button[aria-expanded='true'] {
 		color: var(--text-primary);
+	}
+
+	.post-header__etc-button.post-header__summary--open {
+		color: var(--color-blue);
 	}
 
 	/* Подсайт */

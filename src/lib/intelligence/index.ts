@@ -342,3 +342,30 @@ export function relativeScores(query: number[], posts: PostVector[]): number[] {
 		return (s - mean) / sd;
 	});
 }
+
+const SUMMARY_PROMPT =
+	'Ты помогаешь читать DTF. Перескажи пост коротко: главная мысль, факты и выводы автора, без вступлений вроде «В посте автор рассказывает». ' +
+	'Пиши по-русски, простым текстом без разметки. Несколько отдельных мыслей или новостей — короткий список, каждый пункт с новой строки после «• ». Одна мысль — один-два коротких абзаца.';
+
+// ponytail: сводки живут в памяти до перезагрузки страницы. Рядом лежит текст, по которому сводку писали:
+// пост отредактировали — текст другой, и сводка пишется заново
+const summaries = new Map<string, { source: string; summary: string }>();
+const summaryKey = (post: Pick<Post, 'id' | 'sourceId'>) => `${post.sourceId ?? 'dtf'}:${post.id}`;
+
+/** Готовое краткое содержание из памяти, если пост уже сокращали и с тех пор он не менялся */
+export function cachedSummary(post: Pick<Post, 'id' | 'sourceId' | 'title' | 'blocks'>): string | undefined {
+	const cached = summaries.get(summaryKey(post));
+	return cached?.source === postText(post) ? cached.summary : undefined;
+}
+
+/** Краткое содержание поста текстовой моделью; с `onText` оно приходит потоком */
+export async function summarizePost(
+	post: Pick<Post, 'id' | 'sourceId' | 'title' | 'blocks'>,
+	options: { signal?: AbortSignal; onText?: (text: string) => void } = {}
+): Promise<string> {
+	const text = postText(post);
+	if (!text) throw new Error('В посте нет текста');
+	const summary = await generate(text, { system: SUMMARY_PROMPT, ...options });
+	summaries.set(summaryKey(post), { source: text, summary });
+	return summary;
+}
