@@ -29,6 +29,7 @@ const PRESENTATION: Record<App.OverlayData['type'], App.OverlayState['presentati
 	reposts: 'page',
 	search: 'page',
 	drafts: 'page',
+	top: 'page',
 	bookmarks: 'page',
 	account: 'page',
 	login: 'modal',
@@ -120,6 +121,8 @@ function overlayPath(overlay: Exclude<App.OverlayData, { type: 'lightbox' }>): s
 			return getSearchPath(overlay.data.query);
 		case 'drafts':
 			return '/drafts';
+		case 'top':
+			return '/discovery/blogs';
 		case 'bookmarks':
 			return '/bookmarks';
 		case 'account':
@@ -509,6 +512,11 @@ export function openTag(e: MouseEvent, tag: string) {
 export function openSearch(query: string) {
 	const trimmed = query.trim();
 	if (trimmed) openOverlay({ type: 'search', data: { query: trimmed } });
+}
+
+/** Открыть топ блогов */
+export function openTop(e: MouseEvent) {
+	openFromLink(e, { type: 'top' });
 }
 
 /** Открыть черновики */

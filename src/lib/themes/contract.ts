@@ -1,5 +1,5 @@
 import type { Snippet } from 'svelte';
-import type { Comment, CommentEditorState, CommentTreeItem, Post, Profile, ProfileListItem, ProfileSorting, SearchFilters, SearchSorting, SearchSubsite } from '$lib/api/types';
+import type { Comment, CommentEditorState, CommentTreeItem, Post, Profile, ProfileListItem, ProfileSorting, SearchFilters, SearchSorting, SearchSubsite, TopBlog } from '$lib/api/types';
 import type { FeedName, FeedSorting } from '$lib/feed.svelte';
 
 export type SearchTab = 'posts' | 'comments' | 'blogs' | 'topics';
@@ -12,7 +12,7 @@ export type BookmarkItem = { kind: 'post'; item: Post } | { kind: 'comment'; ite
  *
  * Обязательные: Header, EditorialNews, FeedTabs, Post, Comments, Profile, Notifications, TagPage, RepostsPage, SearchPage, DraftsPage, BookmarksPage, LoginModal, NetworkErrorModal, EditorScreen, Spinner, ReloadPrompt.
  * Необязательные (если нет, ядро обходится без них): MainLayout, Lightbox.
- * Необязательные, которых без темы просто нет на экране: FeedNotice, Recommendations, AccountPage, ScreenBar, PagePeek, образцы визуального редактора (CommentPreview, HeaderPreview, PostPagePreview, MobileBarPreview).
+ * Необязательные, которых без темы просто нет на экране: FeedNotice, Recommendations, AccountPage, ScreenBar, PagePeek, TopPage, образцы визуального редактора (CommentPreview, HeaderPreview, PostPagePreview, MobileBarPreview).
  * Форк темы (`extends`) может не иметь ничего из этого и взять недостающее у основы.
  */
 export interface ThemeComponents {
@@ -35,7 +35,7 @@ export interface ThemeComponents {
 	 */
 	ScreenBar: {
 		/** Какой экран рисует панель */
-		screen: 'feed' | 'post' | 'profile' | 'tag' | 'reposts' | 'search' | 'drafts' | 'bookmarks' | 'notifications' | 'account' | 'messages';
+		screen: 'feed' | 'post' | 'profile' | 'tag' | 'reposts' | 'search' | 'drafts' | 'top' | 'bookmarks' | 'notifications' | 'account' | 'messages';
 		/** Заголовок экрана, если он уже известен */
 		title?: string;
 		/** Открытый пост: для «Поделиться» */
@@ -154,6 +154,13 @@ export interface ThemeComponents {
 		onretry: () => void;
 		onedit: (post: Post) => void;
 		ondelete: (post: Post) => Promise<void>;
+	};
+	/** Топ блогов (оверлей top): все блоги одним списком, без подгрузки; ссылки на него ставит сама тема, у темы без компонента топа нет */
+	TopPage: {
+		blogs: TopBlog[];
+		loading: boolean;
+		error: unknown;
+		onretry: () => void;
 	};
 	/** Закладки вошедшего пользователя: всё вместе или отдельно записи и комментарии (вкладка `tab`) */
 	BookmarksPage: {

@@ -22,6 +22,7 @@ declare global {
 			| { type: 'reposts'; data: { postId: number } }
 			| { type: 'search'; data: { query: string } }
 			| { type: 'drafts' }
+			| { type: 'top' }
 			| { type: 'bookmarks' }
 			| { type: 'account' }
 			| { type: 'login' }
