@@ -507,6 +507,14 @@ export default defineTheme({
 			default: defaultTransparency()
 		},
 		{
+			key: 'floatingContent',
+			type: 'toggle',
+			title: 'Плавающий контент',
+			description: 'Пост, комментарии и шапка профиля — отдельными карточками с отступом от верхней панели, как на современном DTF.',
+			default: false,
+			device: 'desktop'
+		},
+		{
 			key: 'contentWidth',
 			type: 'slider',
 			title: 'Ширина контента',

@@ -343,6 +343,7 @@
 		const redtf = activeTheme.chain.includes('redtf');
 		const flags = {
 			headerBlur: redtf && values.headerBlur ? 'true' : undefined,
+			floatingContent: redtf && values.floatingContent ? 'true' : undefined,
 			mobileBarBlur: redtf && values.mobileBarBlur ? 'true' : undefined,
 			mobileBarFloating: redtf && values.mobileBarFloating ? 'true' : undefined,
 			mobileTopBar: redtf && values.mobileTopBar !== 'web' ? (values.mobileTopBarFloating ? 'floating' : 'attached') : undefined

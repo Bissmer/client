@@ -424,6 +424,70 @@
 	--placeholder-radius: 0px;
 }
 
+/* Плавающий контент: пост, комментарии и шапка профиля — карточки с отступом от верхней панели. Пост и комментарии
+   шириной с ленту, поэтому медиа «на всю ширину» кончается у краёв карточки (100cqw считается от неё).
+   Ниже 720px блоки идут от края до края, как без настройки */
+@media (min-width: 720px) {
+	:root[data-theme~="redtf"][data-floating-content] :is(.post-screen, .profile-screen) {
+		padding-top: 16px;
+	}
+
+	:root[data-theme~="redtf"][data-floating-content] .post-screen :is(.post-page, .comments-section) {
+		max-width: var(--content-width);
+		border-radius: 8px;
+	}
+
+	/* Отступы поста и комментариев внутри карточки равны боковому полю текста (20px): просторные поля широкой плиты
+	   в узкой карточке выглядят несоразмерно. Обрезать карточку не нужно: до углов медиа не доходит (сверху шапка поста,
+	   снизу подвал), а меню у краёв обрезало бы */
+	:root[data-theme~="redtf"][data-floating-content] .post-screen .post-page {
+		/* сверху меньше на 6px: строка шапки поста выше своего текста; снизу на 4px: на столько блок автора выше аватарки */
+		padding-block: 14px 16px;
+	}
+
+	/* Шапка поста ближе к заголовку: в узкой карточке зазор плиты выглядит пустым */
+	:root[data-theme~="redtf"][data-floating-content] .post-screen .post-page .post-header {
+		margin-bottom: 0;
+	}
+
+	:root[data-theme~="redtf"][data-floating-content] .post-screen .post-blocks--page > .post-block--title {
+		margin-top: 8px;
+	}
+
+	:root[data-theme~="redtf"][data-floating-content] .post-screen .post-blocks--page > :is(.media-figure, .post-block--spotify) {
+		margin-block: 20px;
+	}
+
+	:root[data-theme~="redtf"][data-floating-content] .post-screen .post-page .feed-item--embed {
+		margin-block: 20px;
+	}
+
+	:root[data-theme~="redtf"][data-floating-content] .post-screen .post-content > .post-footer {
+		margin-top: 20px;
+	}
+
+	:root[data-theme~="redtf"][data-floating-content] .post-screen .post-page .author-card {
+		margin-block: 24px 0;
+	}
+
+	/* Между карточками поста и комментариев шире, чем над постом: как зазор между островами у современного DTF */
+	:root[data-theme~="redtf"][data-floating-content] .post-screen .comments-section {
+		margin-top: 24px;
+		/* сверху меньше на 2px: на столько опущена шапка комментариев */
+		padding-block: 18px 20px;
+	}
+
+	:root[data-theme~="redtf"][data-floating-content] .comments-wait {
+		--placeholder-width: var(--content-width);
+		--placeholder-radius: 8px;
+	}
+
+	:root[data-theme~="redtf"][data-floating-content] .profile-screen .profile-head__cover {
+		border-radius: 8px 8px 0 0;
+		overflow: clip;
+	}
+}
+
 /*
  * Тёмная тема Re:DTF
  * Активируется:
