@@ -9,6 +9,7 @@ import type {
 	RealtimeCommentEvent,
 	RealtimeNotificationEvent,
 	RealtimeSubscriptionOptions,
+	RealtimeLiveEvent,
 	SearchSubsite,
 	User
 } from './types';
@@ -343,6 +344,18 @@ export const api = {
 		options?: RealtimeSubscriptionOptions
 	): () => void {
 		return dtfApiProvider.subscribeNotifications(onUpdate, options);
+	},
+
+	// --- Правая колонка: топ блогов и комментарии всего сайта (только DTF) ---
+
+	getTopBlogs: () => dtfApiProvider.getTopBlogs(),
+	getPopularComments: () => dtfApiProvider.getPopularComments(),
+	getLiveComments: () => dtfApiProvider.getLiveComments(),
+	subscribeLiveComments(
+		onUpdate: (event: RealtimeLiveEvent) => void,
+		options?: RealtimeSubscriptionOptions
+	): () => void {
+		return dtfApiProvider.subscribeLiveComments(onUpdate, options);
 	},
 
 	// --- Профили (пока только DTF) ---

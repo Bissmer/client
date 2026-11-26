@@ -1,10 +1,12 @@
 import type {
 	RealtimeCommentEvent,
 	RealtimeCommentVotedEvent,
+	RealtimeLiveEvent,
 	RealtimeNotificationEvent,
 	RealtimeSubscriptionOptions
 } from '../../types';
-import { mapComment } from './mappers';
+import { mapComment, mapLiveComment } from './mappers';
+import { extractWatermark } from '$lib/watermark';
 
 const WS_URL = 'wss://ws-sio.dtf.ru/socket.io/?EIO=3&transport=websocket';
 const HANDSHAKE_TIMEOUT_MS = 15_000;
@@ -514,6 +516,37 @@ export function parseNotificationRealtimeEvent(data: Record<string, unknown>): R
 		type: data.type,
 		unread: Math.trunc(data.counter)
 	};
+}
+
+/** Разбор событий общей ленты комментариев из канала `live` */
+export function parseLiveEvent(data: Record<string, unknown>): RealtimeLiveEvent | null {
+	if (data.type === 'comment_removed') {
+		const commentId = Number(data.comment_id);
+		return Number.isInteger(commentId) && commentId > 0 ? { type: data.type, commentId } : null;
+	}
+	if (data.type === 'comment_edited') {
+		const commentId = Number(data.comment_id);
+		return Number.isInteger(commentId) && commentId > 0
+			? { type: 'comment_edited', commentId, text: extractWatermark(typeof data.text === 'string' ? data.text : '').text }
+			: null;
+	}
+	if (data.type !== 'comment_add') return null;
+	const item = mapLiveComment(data);
+	return item && { type: 'comment_add', item };
+}
+
+/** Подписка на общую ленту новых комментариев DTF */
+export function subscribeDtfLive(
+	onUpdate: (event: RealtimeLiveEvent) => void,
+	options?: RealtimeSubscriptionOptions
+): () => void {
+	return subscribeChannel('live', {
+		onEvent: (raw) => {
+			const ev = parseLiveEvent(raw);
+			if (ev) onUpdate(ev);
+		},
+		onReady: options?.onReady
+	});
 }
 
 /** Подписка на все realtime-события комментариев поста DTF (v2 структура + v1 оценки на одном соединении) */

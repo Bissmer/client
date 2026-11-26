@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { REDTF_WATERMARK } from '$lib/watermark';
-import { mapAvatarUrl, mapBadges, mapUser, mapComment, mapCurrentUser, mapDonationAccount, mapEntryToPost, mapIgnoredSubsite, mapLikes, mapMentionUser, mapNotification, mapProfile, mapQuizResult, mapSearchSnippet, parseNotificationHtml } from './mappers';
+import { mapAvatarUrl, mapBadges, mapUser, mapComment, mapCurrentUser, mapDonationAccount, mapEntryToPost, mapIgnoredSubsite, mapLikes, mapLiveComment, mapMentionUser, mapNotification, mapProfile, mapQuizResult, mapSearchSnippet, parseNotificationHtml } from './mappers';
 
 describe('mapQuizResult', () => {
 	it('неизвестный hash приходит пустым массивом — это пустой опрос', () => {
@@ -334,5 +334,39 @@ describe('mapMentionUser', () => {
 			nickname: undefined,
 			avatarUrl: undefined
 		});
+	});
+});
+
+describe('mapLiveComment', () => {
+	it('преобразует плоский комментарий из /live в LiveComment с автором из user.id, миниатюрой и очисткой водяного знака', () => {
+		const item = mapLiveComment({
+			comment_id: 70256619,
+			subsite_id: 68055,
+			user_id: 106507,
+			hash: 'h-1',
+			date: 1795644670,
+			text: 'Привет' + REDTF_WATERMARK,
+			media: [{ type: 'movie', data: { uuid: 'm-1' } }],
+			donation: 500,
+			user: { id: 106670, name: 'Автор', avatar: 'av-1', isVerified: true },
+			content: { id: 5436215, title: 'Заголовок' }
+		});
+		expect(item).toMatchObject({
+			hash: 'h-1',
+			date: 1795644670_000,
+			commentId: 70256619,
+			postId: 5436215,
+			postTitle: 'Заголовок',
+			subsiteId: 68055,
+			text: 'Привет',
+			donate: 500,
+			user: { id: 106670, name: 'Автор', isVerified: true }
+		});
+		expect(item?.user.avatarUrl).toContain('/av-1/-/scale_crop/64x64/');
+		expect(item?.media?.[0]).toEqual({
+			type: 'movie',
+			value: 'https://leonardo.osnova.io/m-1/-/scale_crop/68x68/-/format/jpg/'
+		});
+		expect(mapLiveComment({ comment_id: 0, content: { id: 1 } })).toBeNull();
 	});
 });

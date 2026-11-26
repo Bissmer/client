@@ -1,4 +1,4 @@
-import type { Badge, Comment, CommentEditorState, CurrentUser, DonationAccount, IgnoredSubsite, Likes, MentionUser, Notification, NotificationPart, Post, Profile, ProfileListItem, QuizResult, Reactions, SearchSubsite, User } from '../../types';
+import type { Badge, Comment, CommentEditorState, CurrentUser, DonationAccount, IgnoredSubsite, Likes, LiveComment, LiveMedia, LiveMediaType, MentionUser, Notification, NotificationPart, Post, Profile, ProfileListItem, QuizResult, Reactions, SearchSubsite, User, TopBlog } from '../../types';
 import { getLeonardoUrl, isAnimatedMedia } from '../../utils';
 import { embedToPost } from '../../embed';
 import { extractWatermark } from '$lib/watermark';
@@ -228,6 +228,69 @@ export function mapComment(item: any, postId: number): Comment {
 		isPinned: !!item.isPinned,
 		isFavorited: !!item.isFavorited,
 		postTitle: item.entry?.title
+	};
+}
+
+/** Блог из `discovery/blogs`: сам блог в `data`, прошлое место в `meta` */
+export function mapTopBlog(item: any): TopBlog {
+	const blog = item.data;
+	return {
+		id: blog.id,
+		name: blog.name || 'Аноним',
+		avatarUrl: mapAvatarUrl(blog, '108x108'),
+		rank: blog.rank ?? item.meta?.rank ?? 0,
+		prevRank: item.meta?.prevRank || undefined,
+		subscribersCount: blog.counters?.subscribers ?? 0,
+		isSubscribed: blog.isSubscribed,
+		isPlus: blog.isPlus || undefined
+	};
+}
+
+const LIVE_THUMB_TYPES = new Set<LiveMediaType>(['image', 'video', 'movie']);
+const LIVE_LINK_TYPES = new Set<LiveMediaType>(['link', 'tweet', 'telegram', 'instagram']);
+
+function mapLiveMedia(raw: any): LiveMedia[] | undefined {
+	if (!Array.isArray(raw) || raw.length === 0) return undefined;
+	const out: LiveMedia[] = [];
+	for (const m of raw) {
+		const type = m?.type as LiveMediaType;
+		if (LIVE_THUMB_TYPES.has(type) && typeof m.data?.uuid === 'string' && m.data.uuid) {
+			out.push({ type, value: getLeonardoUrl(m.data.uuid, { scale_crop: '68x68', format: 'jpg' }) });
+		} else if (LIVE_LINK_TYPES.has(type)) {
+			const label = m.data?.title || m.data?.url || '';
+			if (typeof label === 'string' && label) out.push({ type, value: label });
+		}
+	}
+	return out.length ? out : undefined;
+}
+
+/**
+ * Комментарий общей ленты (`/live` и канал `live`): плоская форма, не как у `/comments`.
+ * Профиль автора — `user.id` (верхний `user_id` с ним расходится), аватар — только uuid.
+ */
+export function mapLiveComment(item: any): LiveComment | null {
+	const commentId = Number(item?.comment_id);
+	const postId = Number(item?.content?.id);
+	if (!Number.isInteger(commentId) || commentId <= 0 || !Number.isInteger(postId) || postId <= 0) return null;
+	const avatar = item.user?.avatar;
+	const donate = typeof item.donation === 'number' ? item.donation : item.donation?.amount;
+	const subsiteId = Number(item.subsite_id);
+	return {
+		hash: typeof item.hash === 'string' && item.hash ? item.hash : `c-${commentId}`,
+		date: typeof item.date === 'number' ? item.date * 1000 : Date.now(),
+		user: {
+			id: Number(item.user?.id) || 0,
+			name: item.user?.name || 'Аноним',
+			avatarUrl: typeof avatar === 'string' && avatar ? getLeonardoUrl(avatar, { scale_crop: '64x64' }) : undefined,
+			...(item.user?.isVerified && { isVerified: true })
+		},
+		text: extractWatermark(typeof item.text === 'string' ? item.text : '').text,
+		postId,
+		commentId,
+		postTitle: typeof item.content?.title === 'string' ? item.content.title : '',
+		...(typeof donate === 'number' && donate > 0 && { donate }),
+		media: mapLiveMedia(item.media),
+		...(Number.isInteger(subsiteId) && subsiteId > 0 && { subsiteId })
 	};
 }
 

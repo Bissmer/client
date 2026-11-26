@@ -272,6 +272,49 @@ export interface GifResult {
 	media: CommentMedia;
 }
 
+/** Блог из топа DTF */
+export interface TopBlog {
+	id: number;
+	name: string;
+	avatarUrl?: string;
+	rank: number;
+	/** Место неделей раньше; нет у блога, которого раньше в топе не было */
+	prevRank?: number;
+	subscribersCount: number;
+	/** Только после входа */
+	isSubscribed?: boolean;
+	isPlus?: boolean;
+}
+
+export type LiveMediaType = 'image' | 'video' | 'movie' | 'link' | 'tweet' | 'telegram' | 'instagram';
+
+export interface LiveMedia {
+	type: LiveMediaType;
+	/** Для картинок и видео — адрес миниатюры, для ссылок — подпись */
+	value: string;
+}
+
+/** Комментарий общей ленты DTF (`/v2.5/live` и канал `live`) */
+export interface LiveComment {
+	hash: string;
+	/** Время события, мс */
+	date: number;
+	user: { id: number; name: string; avatarUrl?: string; isVerified?: boolean };
+	text: string;
+	postId: number;
+	commentId: number;
+	postTitle: string;
+	donate?: number;
+	media?: LiveMedia[];
+	subsiteId?: number;
+}
+
+/** Событие общей ленты комментариев DTF (канал `live`) */
+export type RealtimeLiveEvent =
+	| { type: 'comment_add'; item: LiveComment }
+	| { type: 'comment_edited'; commentId: number; text: string }
+	| { type: 'comment_removed'; commentId: number };
+
 export interface Comment {
 	id: number;
 	sourceId: string;
@@ -517,6 +560,13 @@ export interface ApiProvider {
 	/** Восстановленные комментарии из архива (разрешение mutate:comments:restore) */
 	getRestoredComments?(postId: number, cursor?: CursorData, sorting?: string): Promise<PaginatedResult<CommentPatch>>;
 	getEditorialNews?(lastId?: number): Promise<PaginatedResult<Post>>;
+	getTopBlogs?(): Promise<TopBlog[]>;
+	getPopularComments?(): Promise<Comment[]>;
+	getLiveComments?(): Promise<LiveComment[]>;
+	subscribeLiveComments?(
+		onUpdate: (event: RealtimeLiveEvent) => void,
+		options?: RealtimeSubscriptionOptions
+	): () => void;
 	reactToComment?(commentId: number, reactionId: number): Promise<void>;
 	/** reactionId 0 снимает свою реакцию; отвечает актуальными реакциями */
 	reactToPost?(postId: number, reactionId: number): Promise<Reactions>;

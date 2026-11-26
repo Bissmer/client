@@ -27,15 +27,18 @@ import type {
 	QuizResult,
 	Reactions,
 	RealtimeCommentEvent,
+	RealtimeLiveEvent,
 	RealtimeNotificationEvent,
 	RealtimeSubscriptionOptions,
 	RecommendationsCursor,
+	LiveComment,
 	SearchCommentsOptions,
 	SearchCommentsResult,
 	SearchFilters,
 	SearchSorting,
 	SearchSubsite,
 	SubsiteItem,
+	TopBlog,
 	UploadOptions,
 	UploadResult,
 	WebPushSubscription
@@ -47,8 +50,8 @@ import { authStorage } from '$lib/storage/auth.svelte';
 import { addWatermark } from '$lib/watermark';
 import { settings } from '$lib/storage/settings.svelte';
 import { login, loginByToken } from './auth';
-import { mapBadges, mapComment, mapCurrentUser, mapDonationAccount, mapEntryToPost, mapIgnoredSubsite, mapMentionUser, mapNotification, mapProfile, mapProfileListItem, mapQuizResult, mapReactions, mapSearchSnippet, mapSearchSubsite } from './mappers';
-import { parseNotificationRealtimeEvent, subscribeChannel, subscribeDtfComments } from './realtime';
+import { mapBadges, mapComment, mapCurrentUser, mapDonationAccount, mapEntryToPost, mapIgnoredSubsite, mapLiveComment, mapMentionUser, mapNotification, mapProfile, mapProfileListItem, mapQuizResult, mapReactions, mapSearchSnippet, mapSearchSubsite, mapTopBlog } from './mappers';
+import { parseNotificationRealtimeEvent, subscribeChannel, subscribeDtfComments, subscribeDtfLive } from './realtime';
 
 /**
  * Публичный VAPID-ключ DTF: с ним браузер создаёт подписку, на которую шлёт пуши сервер DTF.
@@ -718,6 +721,33 @@ export const dtfApiProvider = {
 		options?: RealtimeSubscriptionOptions
 	): () => void {
 		return subscribeDtfComments(postId, onUpdate, options);
+	},
+
+	/** Топ блогов, 50 мест; отвечает и без входа */
+	async getTopBlogs(): Promise<TopBlog[]> {
+		const response = await fetchWithAuth(`${apiV('2.7')}/discovery/blogs`);
+		return ((await resultOf(response, 'Не удалось загрузить топ блогов')) || []).map(mapTopBlog);
+	},
+
+	/** Пять популярных комментариев; те же поля, что у комментариев профиля, пост — в `entry` */
+	async getPopularComments(): Promise<Comment[]> {
+		const response = await fetchWithAuth(`${apiV('2.5')}/comments/popular`);
+		const items = (await resultOf(response, 'Не удалось загрузить популярные комментарии')) || [];
+		return items.map((item: any) => mapComment(item, item.entry?.id ?? 0));
+	},
+
+	/** Последние комментарии всего сайта, новые первыми */
+	async getLiveComments(): Promise<LiveComment[]> {
+		const response = await fetchWithAuth(`${apiV('2.5')}/live`);
+		const items: any[] = (await resultOf(response, 'Не удалось загрузить ленту комментариев')) || [];
+		return items.map(mapLiveComment).filter((item) => item !== null);
+	},
+
+	subscribeLiveComments(
+		onUpdate: (event: RealtimeLiveEvent) => void,
+		options?: RealtimeSubscriptionOptions
+	): () => void {
+		return subscribeDtfLive(onUpdate, options);
 	},
 
 	subscribeNotifications(
