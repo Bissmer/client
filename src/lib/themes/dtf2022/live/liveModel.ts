@@ -4,13 +4,8 @@
  * замена карточки с тем же hash, обрезка текста до 90 символов.
  */
 
-export type LiveMediaType = 'image' | 'video' | 'movie' | 'link' | 'tweet' | 'telegram' | 'instagram';
-
-export interface LiveMedia {
-	type: LiveMediaType;
-	/** Для картинок — адрес, для ссылок — подпись */
-	value: string;
-}
+import type { LiveMedia, LiveMediaType } from '$lib/api/types';
+export type { LiveMedia, LiveMediaType };
 
 /** Плашка-уведомление: вместо текста комментария показывает действие автора («ответил на ваш комментарий») */
 export interface LiveNotification {
@@ -55,9 +50,11 @@ export interface LiveFilter {
 export const LIVE_LIMIT = 20;
 const PREVIEW_LENGTH = 90;
 
-/** «[@123|Имя] привет» → «@Имя привет» */
+/** «[@123|Имя] привет» и «<mention id="123" nickname="">Имя</mention> привет» → «@Имя привет» */
 function plainText(text: string): string {
-	return text.replace(/\[@\d+\|(.+?)\]/g, '@$1');
+	return text
+		.replace(/<mention\b[^>]*>([\s\S]*?)(?:<\/mention\s*>|$)/g, '@$1')
+		.replace(/\[@\d+\|(.+?)\]/g, '@$1');
 }
 
 /** Текст карточки: без разметки упоминаний, не длиннее 90 символов */

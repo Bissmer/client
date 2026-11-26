@@ -1,14 +1,21 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { activeThemeSettings } from '../../settings.svelte';
 	import { clickOnKey } from '../a11y';
 	import { themeSettings } from '../themeSettings.svelte';
 	import LiveItem from './LiveItem.svelte';
 	import { liveFeed } from './live.svelte';
-	import { visibleItems } from './liveModel';
+	import type { LiveItem as LiveCard } from './liveModel';
 
 	let now = $state(Date.now());
+	/** Снимок ленты, пока курсор мыши наведён на список */
+	let held = $state.raw<LiveCard[]>();
 	let collapsed = $derived(themeSettings.liveCollapsed);
-	let list = $derived(visibleItems(liveFeed.items, themeSettings.liveContent));
+	let list = $derived(liveFeed.visible(themeSettings.liveContent));
+	let shown = $derived(held ?? list);
+
+	// Подписка на общую ленту живёт, пока колонка смонтирована
+	$effect(() => untrack(() => liveFeed.connect()));
 
 	// Даты в карточках обновляются раз в полминуты
 	$effect(() => {
@@ -17,7 +24,13 @@
 	});
 
 	function toggle() {
+		held = undefined;
 		activeThemeSettings().patch({ liveCollapsed: !collapsed });
+	}
+
+	function dismiss(hash: string) {
+		liveFeed.dismiss(hash);
+		if (held) held = held.filter((item) => item.hash !== hash);
 	}
 </script>
 
@@ -34,10 +47,17 @@
 			</div>
 		</div>
 
-		<div class="scrollable">
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div
+			class="scrollable"
+			onpointerenter={(e) => {
+				if (e.pointerType === 'mouse' && list.length) held ??= list;
+			}}
+			onpointerleave={() => (held = undefined)}
+		>
 			<div class="content">
-				{#each list as item, i (item.hash)}
-					<LiveItem {item} {now} first={i === 0} ondismiss={(hash) => liveFeed.dismiss(hash)} />
+				{#each shown as item, i (item.hash)}
+					<LiveItem {item} {now} first={i === 0} ondismiss={dismiss} />
 				{/each}
 			</div>
 		</div>

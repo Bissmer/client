@@ -63,6 +63,7 @@ describe('liveModel', () => {
 
 	it('текст: упоминания без разметки, не длиннее 90 символов; вложения без повторов типа', () => {
 		expect(shorten('[@12|Вася], привет')).toBe('@Вася, привет');
+		expect(shorten('<mention id="1556823" nickname="shadow_tr">Shadow</mention> База?')).toBe('@Shadow База?');
 		expect(shorten('а'.repeat(100))).toBe('а'.repeat(90) + '…');
 		expect(uniqueByType([{ type: 'image', value: 'a' }, { type: 'image', value: 'b' }, { type: 'link', value: 'c' }])).toHaveLength(2);
 	});
