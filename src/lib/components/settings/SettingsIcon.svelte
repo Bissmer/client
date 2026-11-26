@@ -37,6 +37,10 @@
 		<rect x="2.5" y="3" width="11" height="10" rx="2" />
 		<path d="M2.5 6.5h11" />
 		<circle cx="5" cy="4.75" r="0.75" fill="currentColor" />
+	{:else if name === 'right-bar'}
+		<!-- Правая панель -->
+		<rect x="2.5" y="3" width="11" height="10" rx="2" />
+		<path d="M10 3v10" />
 	{:else if name === 'mobile-bar'}
 		<!-- Мобильная панель: смартфон с нижней полосой -->
 		<rect x="4.5" y="2.5" width="7" height="11" rx="2" />

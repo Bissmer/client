@@ -58,6 +58,15 @@ export const themeSettings = {
 	get createButtonPos(): 'top' | 'sidebar' {
 		return (activeThemeSettings().value.createButtonPos as 'top' | 'sidebar') ?? 'top';
 	},
+	/** Блоки правой колонки, или ничего: Live показывается одна, топ и популярные комментарии — вместе или по отдельности */
+	get rightBar(): { topBlogs: boolean; popularComments: boolean; live: boolean } | undefined {
+		const values = activeThemeSettings().value;
+		if (values.rightBar === 'live') return { topBlogs: false, popularComments: false, live: true };
+		if (values.rightBar !== 'widgets') return undefined;
+		const topBlogs = values.rightBarTopBlogs !== false;
+		const popularComments = values.rightBarPopularComments !== false;
+		return topBlogs || popularComments ? { topBlogs, popularComments, live: false } : undefined;
+	},
 	/** Режим строки поиска: 'always' (всегда) или 'button' (скрывать за кнопкой) */
 	get searchBarMode(): 'always' | 'button' {
 		return (activeThemeSettings().value.searchBarMode as 'always' | 'button') ?? 'always';

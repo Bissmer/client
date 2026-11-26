@@ -417,6 +417,45 @@ export default defineTheme({
 				{ value: 'sidebar', title: 'На левом сайдбаре', description: 'Кнопка «Создать» отображается в боковой панели' }
 			]
 		},
+		// Колонку Live основы (liveEnabled и её настройки) в redtf заменяет режим rightBar
+		{
+			key: 'liveEnabled',
+			type: 'toggle',
+			title: 'Колонка «Комментарии»',
+			default: false,
+			hidden: true
+		},
+		{
+			key: 'rightBar',
+			type: 'radio',
+			title: 'Правая колонка',
+			description: 'Панель справа от ленты и постов. Появляется, когда ширина окна от 1400px.',
+			default: 'off',
+			device: 'desktop',
+			options: [
+				{ value: 'off', title: 'Выключена' },
+				{ value: 'widgets', title: 'Виджеты', description: 'Топ блогов и популярные комментарии' },
+				{ value: 'live', title: 'Живые комментарии', description: 'Новые комментарии со всего сайта по мере появления' }
+			]
+		},
+		{
+			key: 'rightBarTopBlogs',
+			type: 'toggle',
+			title: 'Топ блогов',
+			description: 'Первые три блога рейтинга и ссылка на весь топ',
+			default: true,
+			device: 'desktop',
+			dependsOn: { key: 'rightBar', value: 'widgets' }
+		},
+		{
+			key: 'rightBarPopularComments',
+			type: 'toggle',
+			title: 'Популярные комментарии',
+			description: 'Подборка популярных комментариев DTF',
+			default: true,
+			device: 'desktop',
+			dependsOn: { key: 'rightBar', value: 'widgets' }
+		},
 		{
 			key: 'searchBarMode',
 			type: 'radio',

@@ -105,7 +105,7 @@ describe('Header: раскладка кнопок топбара при разн
 
 	it('от 1400px возвращает статичное позиционирование и резервирует правую колонку', () => {
 		expect(cssContent).toMatch(
-			/@media \(min-width: 1400px\) \{\s*:root\[data-theme~="redtf"\] \.header-container \{\s*grid-template-columns: var\(--sidebar-left-width\) 1fr var\(--sidebar-left-width\);\s*\}\s*:root\[data-theme~="redtf"\] \.header-right \{\s*position: static;\s*\}/
+			/@media \(min-width: 1400px\) \{\s*:root\[data-theme~="redtf"\] \.header-container \{\s*grid-template-columns: var\(--sidebar-left-width\) 1fr var\(--side-right-width, var\(--sidebar-left-width\)\);\s*\}\s*:root\[data-theme~="redtf"\] \.header-right \{\s*position: static;\s*\}/
 		);
 	});
 

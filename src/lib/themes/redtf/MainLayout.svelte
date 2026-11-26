@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import SidebarLeft from './SidebarLeft.svelte';
 	import PullRefresh from './PullRefresh.svelte';
 	import MobileBar from '../dtf2022/MobileBar.svelte';
@@ -8,8 +9,20 @@
 	import RemarkEditor from '../dtf2022/ui/RemarkEditor.svelte';
 	import { remarkEditor } from '../dtf2022/actions.svelte';
 	import { mediaFade } from './mediaFade';
+	import { themeSettings } from './themeSettings.svelte';
 
 	let { children }: { children?: Snippet } = $props();
+
+	// Правой колонке есть место только от 1400px; на узком окне её код, запросы и сокет не нужны
+	const wide = new MediaQuery('min-width: 1400px');
+	let rightBar = $derived(wide.current ? themeSettings.rightBar : undefined);
+
+	// Ширину колонки читают и каркас, и шапка (theme.css), а шапка стоит вне каркаса
+	$effect(() => {
+		if (!rightBar) return;
+		document.documentElement.toggleAttribute('data-right-bar', true);
+		return () => document.documentElement.removeAttribute('data-right-bar');
+	});
 </script>
 
 <div class={['layout', { 'layout--no-left': sidebar.collapsed }]}>
@@ -18,6 +31,12 @@
 	<main class="page-content" id="content" {@attach mediaFade}>
 		{@render children?.()}
 	</main>
+
+	{#if rightBar}
+		{#await import('./rightbar/RightBar.svelte') then { default: RightBar }}
+			<RightBar {...rightBar} />
+		{/await}
+	{/if}
 </div>
 
 <PullRefresh />
@@ -49,13 +68,17 @@
 	/* Хватает места: справа резервируем столько же, сколько слева, и контент встаёт по центру окна */
 	@media (min-width: 1400px) {
 		.layout {
-			grid-template-columns: var(--sidebar-left-width) minmax(0, 1fr) var(--sidebar-left-width);
+			grid-template-columns: var(--sidebar-left-width) minmax(0, 1fr) var(--side-right-width, var(--sidebar-left-width));
 		}
 	}
 
 
 	.layout > :global(.sidebar-left) {
 		grid-column: 1;
+	}
+
+	.layout > :global(.right-bar) {
+		grid-column: 3;
 	}
 
 	.page-content {
@@ -74,7 +97,7 @@
 
 	@media (min-width: 1400px) {
 		.layout.layout--no-left {
-			grid-template-columns: 0px minmax(0, 1fr) 0px;
+			grid-template-columns: 0px minmax(0, 1fr) var(--side-right-width, 0px);
 		}
 	}
 

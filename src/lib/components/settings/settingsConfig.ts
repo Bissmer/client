@@ -129,6 +129,7 @@ export const INTERFACE_SUBNAV: SubNavGroup[] = [
 		title: 'Интерфейс',
 		items: [
 			{ id: 'interface-top-bar', title: 'Верхняя панель', icon: 'top-bar' },
+			{ id: 'interface-right-bar', title: 'Правая панель', icon: 'right-bar', device: 'desktop' },
 			{ id: 'interface-mobile-bar', title: 'Мобильная панель', icon: 'mobile-bar', device: 'mobile' },
 			{ id: 'interface-content', title: 'Лента и контент', icon: 'content' },
 			{ id: 'interface-users', title: 'Пользователи', icon: 'profile' },
@@ -151,6 +152,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
 	network: 'прокси proxy cors failover вход',
 	stats: 'статистика время посты графики',
 	animations: 'анимация движение переход слайд material скорость темп',
+	'interface-right-bar': 'правая колонка панель сайдбар райтбар топ блогов популярные комментарии live лайв',
 	app: 'вибрация отклик тактильный жест назад предиктивный иконка значок водяной знак',
 	debug: 'отладка дебаг safe area hud'
 };
@@ -161,6 +163,9 @@ const PAGE_ALIASES: Record<string, { folderId: string | null; pageId: string; se
 	theme: { folderId: null, pageId: 'theme-select' },
 	'interface-top-bar': { folderId: 'interface', pageId: 'interface-top-bar' },
 	'top-bar': { folderId: 'interface', pageId: 'interface-top-bar' },
+	'interface-right-bar': { folderId: 'interface', pageId: 'interface-right-bar' },
+	'right-bar': { folderId: 'interface', pageId: 'interface-right-bar' },
+	rightbar: { folderId: 'interface', pageId: 'interface-right-bar' },
 	'interface-mobile-bar': { folderId: 'interface', pageId: 'interface-mobile-bar' },
 	'mobile-bar': { folderId: 'interface', pageId: 'interface-mobile-bar' },
 	'interface-content': { folderId: 'interface', pageId: 'interface-content' },
@@ -497,6 +502,7 @@ const smartTypographyField: ToggleField = {
 
 const THEME_GROUP_KEYS = {
 	topBar: new Set(['headerBlur', 'avatarOpensMenu', 'createButtonPos', 'searchBarMode', 'mobileTopBar', 'postTitleInBar', 'hideTopBarOnScroll']),
+	rightBar: new Set(['rightBar', 'rightBarTopBlogs', 'rightBarPopularComments', 'liveEnabled', 'liveContent', 'liveCollapsed']),
 	mobileBar: new Set(['mobileBarBlur', 'mobileBarFloating']),
 	content: new Set(['floatingContent', 'floatingActions', 'contentWidth', 'postMediaWidth', 'repostsView']),
 	votes: new Set(['votes', 'arrowsSide', 'arrowsOrder']),
@@ -622,6 +628,15 @@ export function buildDeclarativePages(
 			cardsLayout: true,
 			emptyHint: 'У выбранной темы нет отдельных настроек верхней панели.',
 			entries: themeEntries(group(THEME_GROUP_KEYS.topBar), themeValues)
+		},
+		{
+			pageId: 'interface-right-bar',
+			folderId: 'interface',
+			icon: 'right-bar',
+			searchPath: 'Интерфейс › Правая панель',
+			cardsLayout: true,
+			emptyHint: 'У выбранной темы нет настроек правой панели.',
+			entries: themeEntries(group(THEME_GROUP_KEYS.rightBar), themeValues)
 		},
 		{
 			pageId: 'interface-mobile-bar',

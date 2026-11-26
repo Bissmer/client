@@ -1,5 +1,5 @@
 /* Theme: redtf — шапка в тех же колонках, что и страница (см. MainLayout.svelte).
-   Правой колонки нет. От 1180px блок профиля лежит поверх правого края, от 1400px ему отдана колонка.
+   Правая колонка включается настройкой и видна от 1400px (rightbar/). От 1180px блок профиля лежит поверх правого края, от 1400px ему отдана колонка.
    Селекторы с :root, иначе их перебивают scoped-стили Header основы (та же специфичность, но грузятся позже). */
 @media (min-width: 1180px) {
 	:root[data-theme~="redtf"] .header-container {
@@ -16,11 +16,18 @@
 
 @media (min-width: 1400px) {
 	:root[data-theme~="redtf"] .header-container {
-		grid-template-columns: var(--sidebar-left-width) 1fr var(--sidebar-left-width);
+		grid-template-columns: var(--sidebar-left-width) 1fr var(--side-right-width, var(--sidebar-left-width));
 	}
 
 	:root[data-theme~="redtf"] .header-right {
 		position: static;
+	}
+}
+
+/* Включена правая колонка (MainLayout.svelte): третья колонка у каркаса и шапки шире пустого поля */
+@media (min-width: 1400px) {
+	:root[data-theme~="redtf"][data-right-bar] {
+		--side-right-width: 320px;
 	}
 }
 
