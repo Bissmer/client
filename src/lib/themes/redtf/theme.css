@@ -31,6 +31,48 @@
 	}
 }
 
+/* Раскладка по центру (настройка centeredLayout), как у современного DTF: колонка контента посередине окна, левая и правая
+   колонки прижаты к ней через зазоры до 50px (как у DTF), а лишнее место уходит в края. Колонки общие для каркаса
+   (MainLayout.svelte) и шапки: [левая] [зазор] [лента] [зазор] [правая].
+   Когда места мало, сначала сжимаются края, затем зазоры до обычного поля, и только потом лента.
+   До 1180px шапка своя (профиль справа в отдельной колонке), поэтому режим действует только от 1180px */
+@media (min-width: 1180px) {
+	/* Зазор не шире того, при котором лента ещё стоит ровно посередине (100% — ширина каркаса) */
+	:root[data-theme~="redtf"][data-centered-layout] {
+		--centered-gap: max(var(--page-gutter), min(50px, (100% - var(--content-width)) / 2 - max(var(--sidebar-left-width), var(--side-right-width, 0px))));
+		--centered-columns: minmax(var(--sidebar-left-width), 1fr) minmax(var(--page-gutter), var(--centered-gap))
+			minmax(min(var(--content-width), 100% - var(--sidebar-left-width) - var(--side-right-width, 0px) - 2 * var(--page-gutter)), var(--content-width))
+			minmax(var(--page-gutter), var(--centered-gap)) minmax(var(--side-right-width, 0px), 1fr);
+	}
+
+	:root[data-theme~="redtf"][data-centered-layout] .header-container {
+		grid-template-columns: var(--centered-columns);
+	}
+
+	:root[data-theme~="redtf"][data-centered-layout] .header-left {
+		grid-column: 1;
+		justify-self: end;
+		width: var(--sidebar-left-width);
+	}
+
+	/* Поля ленты дают колонки-зазоры */
+	:root[data-theme~="redtf"][data-centered-layout] .header-center {
+		grid-column: 3;
+		padding-inline: 0;
+	}
+
+	:root[data-theme~="redtf"][data-centered-layout] .header-right {
+		grid-column: 5;
+	}
+}
+
+@media (min-width: 1400px) {
+	:root[data-theme~="redtf"][data-centered-layout] .header-right {
+		justify-self: start;
+		width: var(--side-right-width, var(--sidebar-left-width));
+	}
+}
+
 /* Кнопка «Создать» переходит к колонке текста только от 1400px, когда у страницы появляется правая колонка (MainLayout.svelte).
    До 1400px кнопка остаётся справа рядом с колокольчиком, чтобы при ширине 1180–1399px не наезжать на кнопки профиля. */
 @media (max-width: 1399px) {

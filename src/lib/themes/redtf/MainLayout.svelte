@@ -101,6 +101,32 @@
 		}
 	}
 
+	/* Раскладка по центру (колонки и порог — в theme.css): боковые колонки прижаты к ленте, поля ленты — колонки-зазоры
+	   между ними. Свёрнутый сайдбар места не освобождает, лента остаётся посередине */
+	@media (min-width: 1180px) {
+		:global(:root[data-centered-layout]) .layout,
+		:global(:root[data-centered-layout]) .layout.layout--no-left {
+			grid-template-columns: var(--centered-columns);
+		}
+
+		:global(:root[data-centered-layout]) .layout > :global(.sidebar-left) {
+			justify-self: end;
+		}
+
+		:global(:root[data-centered-layout]) .page-content {
+			grid-column: 3;
+			padding-inline: 0;
+		}
+
+		:global(:root[data-centered-layout]) .layout > :global(.right-bar) {
+			grid-column: 5;
+			justify-self: start;
+			width: var(--side-right-width);
+			/* Виджеты по центру колонки, как у DTF: от ленты они дальше зазора на столько же, на сколько пункты сайдбара */
+			padding-inline: 10px;
+		}
+	}
+
 	@media (max-width: 859px) {
 		.layout {
 			display: flex;

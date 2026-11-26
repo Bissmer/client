@@ -546,6 +546,14 @@ export default defineTheme({
 			default: defaultTransparency()
 		},
 		{
+			key: 'centeredLayout',
+			type: 'toggle',
+			title: 'Раскладка по центру',
+			description: 'Лента ровно посередине окна, а боковые колонки стоят вплотную к ней, а не у краёв экрана, как на современном DTF.',
+			default: false,
+			device: 'desktop'
+		},
+		{
 			key: 'floatingContent',
 			type: 'toggle',
 			title: 'Плавающий контент',
