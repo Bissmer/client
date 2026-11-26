@@ -515,6 +515,13 @@ export default defineTheme({
 			device: 'desktop'
 		},
 		{
+			key: 'floatingActions',
+			type: 'toggle',
+			title: 'Плавающая панель поста',
+			description: 'Пока читаете длинный пост, кнопки из-под него — оценка, комментарии, репост, закладка — остаются внизу экрана.',
+			default: false
+		},
+		{
 			key: 'contentWidth',
 			type: 'slider',
 			title: 'Ширина контента',

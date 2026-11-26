@@ -20,7 +20,7 @@
 </script>
 
 <div class="post-page-preview" {@attach parts} {@attach mediaFade}>
-	<PostPage {post} authorCard={false} />
+	<PostPage {post} authorCard={false} dock={false} />
 </div>
 
 <style>

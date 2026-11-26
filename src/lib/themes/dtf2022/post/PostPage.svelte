@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { scrollBehavior } from '$lib/motion';
+	import { fly } from 'svelte/transition';
+	import { reducedMotion, scrollBehavior } from '$lib/motion';
 	import type { Post } from '$lib/api/types';
 	import { reactToPost, sharePost, toggleFavoritePost, votePost, withActions } from '../actions.svelte';
 	import { votesOf } from '$lib/reactions';
@@ -17,8 +18,9 @@
 	import AuthorCard from './AuthorCard.svelte';
 	import PostSummary from './PostSummary.svelte';
 
-	// `authorCard` выключает карточку автора внизу: она грузит профиль, а образцу в редакторе настроек сеть не нужна
-	let { post: source, evictMedia = false, authorCard = true }: { post: Post; evictMedia?: boolean; authorCard?: boolean } = $props();
+	// `authorCard` выключает карточку автора внизу: она грузит профиль, а образцу в редакторе настроек сеть не нужна.
+	// Плавающая панель образцу тоже не нужна (`dock`): под ним нет страницы, которую читают
+	let { post: source, evictMedia = false, authorCard = true, dock = true }: { post: Post; evictMedia?: boolean; authorCard?: boolean; dock?: boolean } = $props();
 
 	let post = $derived(withActions(source));
 	let score = $derived(votesOf(post));
@@ -45,7 +47,80 @@
 		e.preventDefault();
 		document.getElementById('comments')?.scrollIntoView({ behavior: scrollBehavior() });
 	}
+
+	// Плавающая панель нужна, пока читают середину поста: начало уже ушло под шапку, а до подвала ещё не долистали
+	let docked = $derived(dock && !draft && themeSettings.floatingActions);
+	let startPassed = $state(false);
+	let endReached = $state(true);
+
+	function watchReading(node: HTMLElement) {
+		const [start, end] = [node.parentElement!.firstElementChild!, node.nextElementSibling!];
+		// Высота шапки берётся из scroll-margin-top: там браузер уже свёл calc() переменной к пикселям
+		const style = getComputedStyle(node);
+		const header = parseFloat(style.scrollMarginTop) || 0;
+		const offset = parseFloat(style.bottom) || 0;
+		const above = new IntersectionObserver(
+			([entry]) => (startPassed = !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.bottom ?? 0)),
+			{ rootMargin: `-${header}px 0px 0px` }
+		);
+		// Область уходит далеко вверх: конец поста «достигнут» и тогда, когда его проскочили одним прыжком (переход к комментарию)
+		const below = new IntersectionObserver(([entry]) => (endReached = entry.isIntersecting), { rootMargin: `1000000px 0px -${offset}px` });
+		above.observe(start);
+		below.observe(end);
+		return () => {
+			above.disconnect();
+			below.disconnect();
+		};
+	}
 </script>
+
+{#snippet footer()}
+	<div class={['post-footer', { 'post-footer--arrows': arrows, 'post-footer--arrows-left': arrowsLeft, 'post-inactive': draft }]} inert={draft}>
+		<div class="post-footer__controls">
+			{#if votes === 'likes'}
+				<PostButton
+					kind="like"
+					title="Лайк"
+					value={score.up || undefined}
+					active={score.myVote === 1}
+					reactions={post.reactions}
+					{onreact}
+					onclick={() => votePost(post, 1)}
+				/>
+			{/if}
+			{#if !post.commentsDisabled}
+				<PostButton kind="comments" title="Комментарии" href="#comments" {iconSize} value={post.commentsCount} onclick={scrollToComments} />
+			{/if}
+			<RepostButton {post} {iconSize} />
+			<PostButton kind="bookmark" title="В закладки" {iconSize} active={post.isFavorited} onclick={() => toggleFavoritePost(post)} />
+			{#if arrows}
+				<PostButton kind="share" title="Поделиться" {iconSize} onclick={() => sharePost(post)} />
+			{/if}
+		</div>
+
+		{#if votes === 'likes'}
+			<PostButton
+				kind="dislike"
+				title="Дизлайк"
+				right
+				value={score.down || undefined}
+				active={score.myVote === -1}
+				reactions={post.reactions}
+				onclick={() => votePost(post, -1)}
+			/>
+		{:else if votes === 'rating'}
+			<div class="post-footer__rating">
+				<Rating
+					value={score.up - score.down}
+					myVote={score.myVote}
+					reactions={post.reactions}
+					onvote={(sign) => votePost(post, sign)}
+					{onreact}
+				/>
+			</div>
+		{/if}
+	</div>
+{/snippet}
 
 <div class="post-page">
 	<div class="post-container">
@@ -56,6 +131,8 @@
 		<PostHeader {post} variant="page" onsummary={intelligence.enabled ? () => (summaryOpen = !summaryOpen) : undefined} {summaryOpen} />
 
 		<div class="post-content">
+			{#if docked}<div aria-hidden="true"></div>{/if}
+
 			<PostBlocks title={post.title} editorial={post.isEditorial} warning={post.warning} blocks={blocks.slice(0, leadEnd)} variant="page" postId={post.id} sourceId={post.sourceId} {evictMedia} />
 
 			{#if summaryOpen && intelligence.enabled}
@@ -86,57 +163,25 @@
 				<PostCard post={post.repost.original} embed />
 			{/if}
 
+			{#if docked}
+				<!-- Нулевой высоты и без обёртки-флекса: отступы соседей схлопываются сквозь неё, как без панели -->
+				<div class="post-dock" {@attach watchReading}>
+					{#if startPassed && !endReached}
+						<div class="post-dock__bar" transition:fly={{ y: 8, duration: reducedMotion() ? 0 : 150 }}>
+							{@render footer()}
+						</div>
+					{/if}
+				</div>
+				<div aria-hidden="true"></div>
+			{/if}
+
 			{#if votes === 'reactions'}
 				<div class={{ 'post-inactive': draft }} inert={draft}>
 					<Reactions reactions={post.reactions} {onreact} />
 				</div>
 			{/if}
 
-			<div class={['post-footer', { 'post-footer--arrows': arrows, 'post-footer--arrows-left': arrowsLeft, 'post-inactive': draft }]} inert={draft}>
-				<div class="post-footer__controls">
-					{#if votes === 'likes'}
-						<PostButton
-							kind="like"
-							title="Лайк"
-							value={score.up || undefined}
-							active={score.myVote === 1}
-							reactions={post.reactions}
-							{onreact}
-							onclick={() => votePost(post, 1)}
-						/>
-					{/if}
-					{#if !post.commentsDisabled}
-						<PostButton kind="comments" title="Комментарии" href="#comments" {iconSize} value={post.commentsCount} onclick={scrollToComments} />
-					{/if}
-					<RepostButton {post} {iconSize} />
-					<PostButton kind="bookmark" title="В закладки" {iconSize} active={post.isFavorited} onclick={() => toggleFavoritePost(post)} />
-					{#if arrows}
-						<PostButton kind="share" title="Поделиться" {iconSize} onclick={() => sharePost(post)} />
-					{/if}
-				</div>
-
-				{#if votes === 'likes'}
-					<PostButton
-						kind="dislike"
-						title="Дизлайк"
-						right
-						value={score.down || undefined}
-						active={score.myVote === -1}
-						reactions={post.reactions}
-						onclick={() => votePost(post, -1)}
-					/>
-				{:else if votes === 'rating'}
-					<div class="post-footer__rating">
-						<Rating
-							value={score.up - score.down}
-							myVote={score.myVote}
-							reactions={post.reactions}
-							onvote={(sign) => votePost(post, sign)}
-							{onreact}
-						/>
-					</div>
-				{/if}
-			</div>
+			{@render footer()}
 
 			{#if authorCard}
 				<AuthorCard author={post.author} />
@@ -230,6 +275,47 @@
 		margin: 0 20px 0 0;
 	}
 
+	/*
+	 * Плавающая панель — те же кнопки подвала в «пилюле» по центру колонки, как у современного DTF. Липкая точка нулевой
+	 * высоты стоит перед подвалом: пока он ниже экрана, она держится у нижнего края, а пилюля растёт от неё вверх
+	 */
+	.post-dock {
+		position: sticky;
+		bottom: max(12px, env(safe-area-inset-bottom, 0px));
+		z-index: 5;
+		display: flex;
+		justify-content: center;
+		align-items: flex-end;
+		height: 0;
+		scroll-margin-top: var(--header-height, 0px);
+	}
+
+	.post-dock__bar {
+		flex-shrink: 0;
+		padding: 0 18px;
+		border-radius: 20px;
+		background-color: var(--bg-card);
+		box-shadow: var(--shadow-dropdown);
+	}
+
+	/* Кнопки идут подряд с ровным шагом: дизлайк и стрелки в пилюле не прижимаются к краю */
+	.post-dock__bar > .post-footer {
+		gap: 20px;
+		height: 40px;
+		margin: 0;
+	}
+
+	.post-dock__bar > .post-footer :global(.post-button--right),
+	.post-dock__bar .post-footer__rating {
+		margin: 0;
+	}
+
+	/* Список репостов под кнопкой ушёл бы за край экрана: здесь он открывается вверх */
+	.post-dock__bar :global(.popover) {
+		top: auto;
+		bottom: calc(100% + var(--popover-gap, 8px));
+	}
+
 	@media (min-width: 640px) {
 		.post-page {
 			border-radius: 0 0 8px 8px;
@@ -253,6 +339,13 @@
 
 		.post-footer {
 			margin-top: 12px;
+		}
+	}
+
+	/* На телефоне панель стоит над мобильной строкой */
+	@media (max-width: 719px) {
+		.post-dock {
+			bottom: calc(var(--mobile-bar-height, 0px) + 8px);
 		}
 	}
 

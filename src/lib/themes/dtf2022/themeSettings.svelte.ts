@@ -50,5 +50,9 @@ export const themeSettings = {
 	/** Ширина медиа на странице поста: 'full' (на всю ширину) или 'content' (на ширину контента) */
 	get postMediaWidth(): 'full' | 'content' {
 		return activeThemeSettings().value.postMediaWidth === 'content' ? 'content' : 'full';
+	},
+	/** Плавающая панель с кнопками поста, пока читают длинный пост. Настройка есть только у redtf */
+	get floatingActions(): boolean {
+		return activeThemeSettings().value.floatingActions === true;
 	}
 };
