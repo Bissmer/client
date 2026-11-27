@@ -236,18 +236,31 @@
 					const video = document.createElement('video');
 					video.src = getLeonardoUrl(media.uuid, { format: 'mp4' });
 					video.poster = getLeonardoUrl(media.uuid, { width: 680, format: 'jpg' });
-					video.controls = true;
+					// GIF и в просмотре остаётся гифкой: по кругу, без звука и панели плеера
+					if (media.gif) video.loop = video.muted = true;
+					else video.controls = true;
 					video.playsInline = true;
 					video.preload = 'metadata';
 					video.style.width = video.style.height = '100%';
 					slide.append(video);
 					e.content.element = slide;
 				});
-				pswp.on('contentDeactivate', ({ content }) => {
-					content.element?.querySelector('video')?.pause();
+				// GIF играет только на текущем слайде; autoplay нужен первому кадру, который ещё не вставлен в страницу
+				pswp.on('contentActivate', ({ content }) => {
+					const video = content.element?.querySelector('video');
+					if (!video || !images[content.index].gif) return;
+					video.autoplay = true;
+					video.play().catch(() => {});
 				});
+				pswp.on('contentDeactivate', ({ content }) => {
+					const video = content.element?.querySelector('video');
+					if (!video) return;
+					video.autoplay = false;
+					video.pause();
+				});
+				// Нажатия по плееру отдаём браузеру; GIF без панели перетаскивается и закрывается свайпом, как картинка
 				pswp.addFilter('preventPointerEvent', (prevent, event) =>
-					prevent && !(event.target instanceof HTMLVideoElement)
+					prevent && !(event.target instanceof HTMLVideoElement && event.target.controls)
 				);
 
 				// Подпись и кнопка скачивания оригинала в полном качестве

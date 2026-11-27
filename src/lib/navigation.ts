@@ -342,7 +342,7 @@ export function openLightbox(
 			: undefined;
 	return openOverlay({
 		type: 'lightbox',
-		data: { images: images.map(({ uuid, width, height, type, video, caption }) => ({ uuid, width, height, type, video, caption })), index }
+		data: { images: images.map(({ uuid, width, height, type, video, gif, caption }) => ({ uuid, width, height, type, video, gif, caption })), index }
 	})
 		.catch((e) => {
 			lightboxOrigins = undefined;

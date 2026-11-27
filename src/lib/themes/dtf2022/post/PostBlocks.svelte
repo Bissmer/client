@@ -129,7 +129,7 @@
 <!--
 	Слой поверх одиночной картинки или GIF. Он выше ссылки на пост из PostCard; при 'post' вместо него рисуется mediaLink.
 -->
-{#snippet mediaCover(data: any, video: boolean, menu?: Attachment<HTMLElement>)}
+{#snippet mediaCover(data: any, gif: boolean, menu?: Attachment<HTMLElement>)}
 	{#if mediaClick === 'image'}
 		<button
 			class="media-placeholder__zoom"
@@ -137,9 +137,9 @@
 			onpointerenter={preloadLightbox}
 			onclick={(e) =>
 				openLightbox(
-					[{ ...data, video }],
+					[{ ...data, video: gif, gif }],
 					0,
-					video ? undefined : (e.currentTarget.previousElementSibling as HTMLImageElement)
+					gif ? undefined : (e.currentTarget.previousElementSibling as HTMLImageElement)
 				)}
 			{@attach menu}
 		></button>
@@ -252,7 +252,7 @@
 							onclick={opens
 								? () =>
 										openLightbox(
-											items.map(({ image, title }: any) => ({ ...image.data, video: isAnimatedMedia(image), caption: title })),
+											items.map(({ image, title }: any) => ({ ...image.data, video: isAnimatedMedia(image), gif: isGifMedia(image), caption: title })),
 											i,
 											tiles.map(({ image }: any) => thumbEls[image.data.uuid] ?? null)
 										)

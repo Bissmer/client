@@ -387,7 +387,7 @@
 					style:background-image={cssUrl(profile.avatarUrl)}
 					aria-label="Открыть аватарку"
 					disabled={!profile.avatarMedia} onpointerenter={() => profile.avatarMedia && preloadLightbox()}
-					onclick={() => profile.avatarMedia && openLightbox([profile.avatarMedia], 0)}
+					onclick={() => profile.avatarMedia && openLightbox([{ ...profile.avatarMedia, gif: profile.avatarMedia.video }], 0)}
 					{@attach animatedAvatar(profile.avatarUrl, true)}
 				></button>
 				{#if isMe}
