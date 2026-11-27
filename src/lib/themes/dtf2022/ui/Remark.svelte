@@ -82,6 +82,12 @@
 		};
 	};
 
+	// Касание вне метки сворачивает раскрытую заметку. Слушаем окно, только пока она раскрыта: метка стоит у каждой
+	// карточки и комментария, и постоянный слушатель на каждую множил бы работу любого касания
+	$effect(() => {
+		if (open) return on(window, 'pointerdown', (e) => !chip?.contains(e.target as Node) && (open = false));
+	});
+
 	function onclick(e: MouseEvent) {
 		e.preventDefault();
 		e.stopPropagation();
@@ -91,9 +97,6 @@
 		pointer = '';
 	}
 </script>
-
-<!-- Касание вне метки сворачивает раскрытую заметку -->
-<svelte:window onpointerdown={(e) => open && !chip?.contains(e.target as Node) && (open = false)} />
 
 {#if remark && view !== 'off'}
 	<button
