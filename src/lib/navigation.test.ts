@@ -18,7 +18,7 @@ vi.mock('$app/navigation', () => ({
 
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
-import { getPostPath, getPostShareUrl, getSettingsPath, getSidebarActive, pushSubstate, popSubstate, closeOverlay, resetSubstates, clearSubstates, openOverlay, openPost, openSearch, openDtfUrl, openDtfLink, openLightbox, takeLightboxOrigins, overlayReuser, isOnTop, layerHiding, UNDER_BUDGET } from './navigation';
+import { getPostPath, getPostShareUrl, getSettingsPath, getSidebarActive, pushSubstate, popSubstate, closeOverlay, resetSubstates, clearSubstates, openOverlay, openPost, openSearch, openDtfUrl, openDtfLink, openLightbox, takeLightboxOrigins, overlayReuser, isOnTop, layerHiding, coldLayers, UNDER_BUDGET } from './navigation';
 import { settings } from './storage/settings.svelte';
 import { embedToPost } from './api/embed';
 import { clearPostCache, peekPost } from './postCache';
@@ -411,6 +411,17 @@ describe('navigation', () => {
 		expect(layerHiding('post', 1)).toBe('under');
 		expect(layerHiding('profile', UNDER_BUDGET)).toBe('under');
 		expect(layerHiding('profile', UNDER_BUDGET + 1)).toBe('deep');
+	});
+
+	it('coldLayers: слой холоден с ухода в deep до показа, закрытый выбывает', () => {
+		let cold = coldLayers(new Set(), [['__feed__', 'under'], ['a', 'deep'], ['b', 'under'], ['c', undefined]]);
+		expect([...cold]).toEqual(['a']);
+		// a снова прямо под верхней (under), но раскладки у него по-прежнему нет
+		cold = coldLayers(cold, [['__feed__', 'under'], ['a', 'under'], ['b', undefined]]);
+		expect([...cold]).toEqual(['a']);
+		// показан — согрелся; закрыт — выбыл
+		expect([...coldLayers(cold, [['__feed__', 'under'], ['a', undefined]])]).toEqual([]);
+		expect([...coldLayers(cold, [['__feed__', undefined]])]).toEqual([]);
 	});
 
 	it('getSidebarActive определяет ленту, подсайт, их сохранение под постом и сброс на других экранах', () => {

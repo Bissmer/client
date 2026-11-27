@@ -21,6 +21,8 @@ import { MOBILE_BREAKPOINT } from './themes/types';
  *
  * Слой под страницей на время жеста зафиксирован по окну и прокручен внутри себя на ту позицию, на которую встанет окно
  * после закрытия. Закрытие «приземляется», когда layout сменил слои: он вызывает `land` до того, как прокрутит окно.
+ * Холодный слой (без сохранённой раскладки) под пальцем не показывается: его пересчёт целиком пришёлся бы на кадр жеста.
+ * Вместо него — фон страницы с затемнением, а сам слой layout покажет после закрытия.
  */
 
 /** Насколько слой под страницей сдвинут влево в начале свайпа по странице, доля ширины */
@@ -33,6 +35,8 @@ const LANDING_TIMEOUT = 1500;
 export interface SwipeBackOptions {
 	/** Прокрутка, на которую слой встанет, когда страницу над ним закроют */
 	scrollOf: (layer: string) => number;
+	/** Слой не хранит раскладку: под пальцем вместо него фон */
+	isCold?: (layer: string) => boolean;
 }
 
 export interface PredictiveFrame {
@@ -190,6 +194,14 @@ function backgroundFillOf(el: Element) {
 	return [el, document.body, document.documentElement].map(bg).find((c) => !transparent(c)) ?? '';
 }
 
+/** Фон страницы на месте холодного слоя: встаёт перед верхней страницей, она поднимется над ним своим transform */
+function createBackdrop(top: HTMLElement, box: Partial<CSSStyleDeclaration>) {
+	const fill = document.createElement('div');
+	Object.assign(fill.style, { position: 'fixed', background: backgroundFillOf(document.body), pointerEvents: 'none', ...box });
+	top.before(fill);
+	return fill;
+}
+
 function createDim(under: HTMLElement, box: Partial<CSSStyleDeclaration>) {
 	const shade = document.createElement('div');
 	Object.assign(shade.style, { position: 'fixed', background: '#000', pointerEvents: 'none', willChange: 'opacity', ...box });
@@ -319,17 +331,24 @@ export function swipeBackGesture(options: SwipeBackOptions): Attachment<HTMLElem
 		// Слой под страницей встаёт туда, где окажется после закрытия: прокрутка окна сменится на его собственную,
 		// а в потоке он займёт место страницы (с поправкой на свой отступ сверху).
 		// Не обрезаем по шапке (minTop = 0): при прокрутке слой заходит под топбар и должен быть виден за его блюром
-		const y = rect.top - margin(top) + margin(under) + scrollY - options.scrollOf(from.under);
-		// Стили ставятся, пока слой скрыт, а прокрутка внутри — когда он показан: ей нужна раскладка
-		const unfreeze = freeze(under, new DOMRect(rect.left, y, rect.width, innerHeight), 0);
-		// Слой под страницей: страница поднимется над ним своим transform (порядок по DOM)
-		under.style.zIndex = '';
-		under.style.willChange = 'transform';
-		flushSync(() => (preview = from!.under));
-		swiping(true);
-		under.scrollTop = parseFloat(under.style.top) - y;
+		let unfreeze: () => void;
+		if (options.isCold?.(from.under)) {
+			const fill = (under = createBackdrop(top, { inset: '0', willChange: 'transform' }));
+			unfreeze = () => fill.remove();
+			swiping(true);
+		} else {
+			const y = rect.top - margin(top) + margin(under) + scrollY - options.scrollOf(from.under);
+			// Стили ставятся, пока слой скрыт, а прокрутка внутри — когда он показан: ей нужна раскладка
+			unfreeze = freeze(under, new DOMRect(rect.left, y, rect.width, innerHeight), 0);
+			// Слой под страницей: страница поднимется над ним своим transform (порядок по DOM)
+			under.style.zIndex = '';
+			under.style.willChange = 'transform';
+			flushSync(() => (preview = from!.under));
+			swiping(true);
+			under.scrollTop = parseFloat(under.style.top) - y;
+		}
 		// Затемнение встаёт сразу за слоем: по порядку DOM оно выше слоя и ниже страницы
-		const shade = createDim(under, { inset: `${under.style.top} 0 0 0` });
+		const shade = createDim(under, { inset: `${under.style.top || '0px'} 0 0 0` });
 		dim = shade;
 		restoreUnder = () => {
 			unfreeze();
@@ -416,19 +435,26 @@ export function swipeBackGesture(options: SwipeBackOptions): Attachment<HTMLElem
 			topStyle.boxShadow = PREDICTIVE_SHADOW[previewSpec.kind];
 		}
 
-		const prevUnderVisibility = under.style.visibility;
-		under.style.visibility = 'hidden';
-		flushSync(() => (preview = from!.under));
-		const underRect = under.getBoundingClientRect();
-		const underY = underRect.top + scrollY - options.scrollOf(from.under);
-		under.style.visibility = prevUnderVisibility;
-
-		const unfreezeUnder = freeze(under, new DOMRect(underRect.left, underY, underRect.width, innerHeight), headerBottom);
+		const cold = options.isCold?.(from.under);
+		let unfreezeUnder: () => void;
+		let underY = 0;
+		if (cold) {
+			const fill = (under = createBackdrop(top, { top: `${headerBottom}px`, left: '0px', width: '100%', height: `${innerHeight - headerBottom}px` }));
+			unfreezeUnder = () => fill.remove();
+		} else {
+			const prevUnderVisibility = under.style.visibility;
+			under.style.visibility = 'hidden';
+			flushSync(() => (preview = from!.under));
+			const underRect = under.getBoundingClientRect();
+			underY = underRect.top + scrollY - options.scrollOf(from.under);
+			under.style.visibility = prevUnderVisibility;
+			unfreezeUnder = freeze(under, new DOMRect(underRect.left, underY, underRect.width, innerHeight), headerBottom);
+		}
 		under.style.zIndex = '10';
 		under.style.transformOrigin = origin;
 		under.style.willChange = 'transform, opacity';
 		const targetUnderScroll = Math.max(0, parseFloat(under.style.top) - underY);
-		if (under.scrollTop !== targetUnderScroll) under.scrollTop = targetUnderScroll;
+		if (!cold && under.scrollTop !== targetUnderScroll) under.scrollTop = targetUnderScroll;
 
 		const shade = previewSpec.kind === 'zoom'
 			? undefined

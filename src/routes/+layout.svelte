@@ -16,15 +16,16 @@
 	import LightboxOverlay from '$lib/components/overlays/LightboxOverlay.svelte';
 	import SupportOverlay from '$lib/components/overlays/SupportOverlay.svelte';
 	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import { layerHiding, openDtfUrl, overlayReuser, preloadLightbox } from '$lib/navigation';
+	import { coldLayers, layerHiding, openDtfUrl, overlayReuser, preloadLightbox } from '$lib/navigation';
 	import ModalShell from '$lib/components/overlays/ModalShell.svelte';
 	import { dotsAtRest, hideSplash, holdSplash, introDone, showWelcomeBackdrop } from '$lib/splash';
-	import { nextPaint, pageReady } from '$lib/ready';
+	import { assetsReady, nextPaint, pageReady } from '$lib/ready';
 	import { lockScroll } from '$lib/scrollLock';
 	import { watchUserScroll } from '$lib/watchUserScroll';
 	import { setupCompleted } from '$lib/storage/setup.svelte';
 	import { page } from '$app/state';
 	import { onMount, tick, untrack } from 'svelte';
+	import { fade } from 'svelte/transition';
 	import { dev } from '$app/env';
 	import type { ThemeComponents } from '$lib/themes/contract';
 	import { cleanupHangingBio } from '$lib/api/sources/bio-auth';
@@ -72,6 +73,8 @@
 	
 	// Геометрия страницы, которую закрывают: снимается до того, как DOM поменяет слои
 	let leaving: { layer: string; rect: DOMRect } | undefined;
+	// Конец анимации ухода последней закрытой страницы: после него показывается холодный слой
+	let leaveDone: Promise<unknown> | undefined;
 
 	/**
 	 * Закрытие страницы с анимацией темы (`pageOut`): страница остаётся на месте, но «прилипает» к окну, пока тает поверх ленты,
@@ -92,7 +95,7 @@
 		if (top !== from.top) screen.scrollTop = top - from.top;
 		// Тема может оформить уходящий экран (например, сделать непрозрачным): он уничтожается вместе с атрибутом
 		screen.setAttribute('data-leaving', '');
-		screen.animate(anim.keyframes, { duration: anim.duration, easing: anim.easing, fill: 'forwards' });
+		leaveDone = screen.animate(anim.keyframes, { duration: anim.duration, easing: anim.easing, fill: 'forwards' }).finished.catch(() => {});
 		return { duration: anim.duration };
 	}
 
@@ -120,7 +123,14 @@
 
 	// Лента и страницы до верхней, снизу вверх: расстояние до верха решает, хранит ли слой раскладку
 	let pageLayers = $derived(['__feed__', ...overlays.slice(0, topmostPageOverlayIndex + 1).filter(o => o.presentation === 'page').map(o => o.id)]);
-	const hiddenAs = (layer: string, type: 'feed' | App.OverlayState['type'], shown: boolean) => (shown ? undefined : layerHiding(type, pageLayers.length - 1 - pageLayers.indexOf(layer)));
+	const typeOf = (layer: string) => overlays.find(o => o.id === layer)?.type ?? 'feed';
+	// Холодные слои побывали в `deep` и раскладку не хранят. «Назад» на такой слой (`restoreCold`): пока уходит закрытая
+	// страница (`wait`), он остаётся скрытым, потом встаёт в поток невидимым (`layout`) и проявляется
+	let cold = new Set<string>();
+	let restoring = $state<{ layer: string; phase: 'wait' | 'layout' } | null>(null);
+	let restoreEpoch = 0;
+	const hiddenAs = (layer: string, type: 'feed' | App.OverlayState['type'], shown: boolean) =>
+		restoring?.layer === layer && restoring.phase === 'wait' ? 'under' : shown ? undefined : layerHiding(type, pageLayers.length - 1 - pageLayers.indexOf(layer));
 
 	// Метка у детей слоя, по которой его прячет CSS. С `> *` Chrome при каждом показе слоя пересчитывал стили всего его
 	// поддерева (страница с 1000 комментариев — десятки тысяч элементов, секунды на телефоне): по универсальному селектору
@@ -212,11 +222,52 @@
 		else if (document.body) scrollObserver.observe(document.body);
 	}
 
+	/**
+	 * Возврат на холодный слой: закрытая страница уходит над экраном ожидания, а слой в это время скрыт и ничего не стоит.
+	 * Потом он встаёт в поток невидимым (вся раскладка — одна задача, но уже не поверх анимации), прокрутка доводится, пока
+	 * не устоится три кадра подряд (не дольше секунды), и догружаются картинки на экране. Только тогда ожидание гаснет,
+	 * а слой проявляется. Любой новый переход меняет эпоху, и восстановление молча бросается
+	 */
+	async function restoreCold(layer: string, target: number) {
+		const epoch = restoreEpoch;
+		const alive = () => epoch === restoreEpoch;
+		await leaveDone;
+		await nextPaint();
+		if (!alive()) return;
+		restoring = { layer, phase: 'layout' };
+		cold.delete(layer);
+		await tick();
+		const onTarget = () => Math.abs(window.scrollY - target) <= 1;
+		window.scrollTo({ top: target, left: 0, behavior: 'instant' });
+		const screen = document.querySelector(`[data-layer="${layer}"]`)?.firstElementChild as HTMLElement | null;
+		const assets = screen ? assetsReady(screen, 700) : undefined;
+		let stable = 0;
+		let height = -1;
+		for (const start = performance.now(); stable < 3 && performance.now() - start < 1000; ) {
+			await new Promise(requestAnimationFrame);
+			if (!alive()) return;
+			if (!onTarget()) window.scrollTo({ top: target, left: 0, behavior: 'instant' });
+			const h = document.documentElement.scrollHeight;
+			stable = h === height && onTarget() ? stable + 1 : 0;
+			height = h;
+		}
+		await assets;
+		if (!alive()) return;
+		restoring = null;
+		await tick();
+		const motion = activeTheme.motion;
+		const el = document.querySelector(`[data-layer="${layer}"]`);
+		if (el) playChildren(el, motion?.pageIn ?? motion?.pageBack);
+		// Страница дорастёт уже после показа (подгрузка): доводим, как при обычном возврате
+		if (!onTarget()) startPendingScroll(layer, target);
+	}
+
 	$effect.pre(() => {
 		// Save scroll of the outgoing layer before DOM hides it
 		if (activeScrollId !== previousScrollId) {
 			// Новая страница перехода ещё у верха окна сдвигом, окно стоит на старой: её прокрутка — 0
-			const scroll = pageTransition.isIncoming(previousScrollId) ? 0 : pendingScroll?.layer === previousScrollId ? pendingScroll.target : window.scrollY;
+			// Холодный слой ещё не показан: его прокрутка — та, на которую он вставал
+			const scroll = untrack(() => restoring)?.layer === previousScrollId ? (scrollPositions.get(previousScrollId) ?? 0) : pageTransition.isIncoming(previousScrollId) ? 0 : pendingScroll?.layer === previousScrollId ? pendingScroll.target : window.scrollY;
 			scrollPositions.set(previousScrollId, scroll);
 			const outgoing = document.querySelector(`[data-layer="${previousScrollId}"]`)?.firstElementChild as HTMLElement | null;
 			leaving = outgoing ? { layer: previousScrollId, rect: outgoing.getBoundingClientRect() } : undefined;
@@ -234,6 +285,12 @@
 					}
 
 				}
+				// ponytail: запись в состояние из эффекта — решение нужно до обновления DOM, иначе холодный слой
+				// раскладывается в этой же задаче, до первого кадра анимации ухода. Новый переход отменяет прежнее восстановление
+				restoreEpoch++;
+				const closing = overlays.length < previousDepth;
+				restoring = closing && cold.has(activeScrollId) && activeTheme.motion?.pageOut && !reducedMotion() ? { layer: activeScrollId, phase: 'wait' } : null;
+				cold = coldLayers(cold, pageLayers.map((layer) => [layer, hiddenAs(layer, typeOf(layer), layer === activeScrollId)]));
 			});
 		}
 	});
@@ -264,15 +321,19 @@
 			stopPendingScroll();
 			// Слой показал свайп «назад»: он уже стоит на месте, анимация появления не нужна
 			const landed = swipeBack.land(layer);
+			// Холодный слой ещё скрыт: прокрутит и покажет его restoreCold, когда закрытая страница уйдёт
+			const restore = untrack(() => restoring)?.layer === layer;
+			if (restore) restoreCold(layer, savedScroll);
 			// Новая страница перехода встаёт к верху окна сдвигом, а окно прокрутится на неё в конце перехода
 			const incoming = pageTransition.isIncoming(layer);
 			if (incoming) holdIncoming(document.querySelector(`[data-layer="${layer}"]`)?.firstElementChild as HTMLElement | null);
 			// Сразу, до первой отрисовки слоя: иначе на кадр виден верх страницы. После tick позиция ставится ещё раз —
 			// SvelteKit при возврате по истории прокручивает сам и может перебить
-			else if (Math.abs(window.scrollY - savedScroll) > 1) {
+			else if (!restore && Math.abs(window.scrollY - savedScroll) > 1) {
 				window.scrollTo({ top: savedScroll, left: 0, behavior: 'instant' });
 			}
 			tick().then(() => {
+				if (restore) return;
 				if (!incoming && Math.abs(window.scrollY - savedScroll) > 1) {
 					window.scrollTo({ top: savedScroll, left: 0, behavior: 'instant' });
 				}
@@ -418,7 +479,8 @@
 			const feedScroll = layer === '__feed__' ? feed.consumeScrollTarget() : undefined;
 			if (feedScroll !== undefined) scrollPositions.set('__feed__', feedScroll);
 			return scrollPositions.get(layer) || 0;
-		}
+		},
+		isCold: (layer) => cold.has(layer)
 	});
 
 	// Когда закрывать нечего и включён предиктивный жест, «Назад» достаётся системе: она сама показывает анимацию выхода на главный экран
@@ -527,6 +589,7 @@
 					data-layer={overlay.id}
 					data-hidden={hiddenAs(overlay.id, overlay.type, pageTransition.isOutgoing(overlay.id) || index >= topmostPageOverlayIndex || swipeBack.preview === overlay.id)}
 					style:visibility={pageTransition.isIncoming(overlay.id) && pageTransition.incomingHidden ? 'hidden' : 'visible'}
+					data-restoring={restoring?.layer === overlay.id && restoring.phase === 'layout' ? '' : undefined}
 					out:leavePage|global
 					{@attach markLayerRoots}
 				>
@@ -561,6 +624,12 @@
 
 	{#if pageTransition.slow && !pageTransition.peeking}
 		<div class="transition-wait">
+			<ThemeLoader componentName="Spinner" inline />
+		</div>
+	{/if}
+	<!-- Ожидание холодного слоя: закрытая страница уходит над ним, а гаснет оно вместе с появлением слоя -->
+	{#if restoring}
+		<div class="transition-wait" out:fade={{ duration: 200 }}>
 			<ThemeLoader componentName="Spinner" inline />
 		</div>
 	{/if}
@@ -622,6 +691,12 @@
 
 	.layer[data-hidden='deep'] {
 		display: none;
+	}
+
+	/* Холодный слой раскладывается и прокручивается невидимым. !important — поверх видимости, которую экрану
+	   выставил переход вперёд */
+	.layer[data-restoring] > :global([data-layer-root]) {
+		visibility: hidden !important;
 	}
 
 	@supports not (content-visibility: hidden) {

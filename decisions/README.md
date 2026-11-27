@@ -51,3 +51,4 @@
 | [0018](0018-push-notifications.md) | Push-уведомления: в браузере Web Push самого DTF, в приложении свой сервис | принято |
 | [0019](0019-generative-intelligence-byok.md) | Generative Intelligence: свой ключ пользователя, запросы прямо из браузера | принято |
 | [0020](0020-csp-via-meta-with-hashes.md) | CSP задаёт SvelteKit тегом meta с хэшами скриптов | принято |
+| [0021](0021-layer-budget-and-cold-restore.md) | Бюджет слоёв с раскладкой и экран ожидания для холодных слоёв | принято |

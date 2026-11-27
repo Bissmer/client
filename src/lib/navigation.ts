@@ -179,6 +179,15 @@ export function layerHiding(type: 'feed' | App.OverlayState['type'], depth: numb
 	return depth <= UNDER_BUDGET || type === 'feed' || type === 'notifications' || type === 'account' || type === 'messages' ? 'under' : 'deep';
 }
 
+/**
+ * Холодные слои: побывали в `deep` и раскладку не хранят — переход `deep → under` её не возвращает, и пересчёт целиком
+ * пришёлся бы на показ. `layers` — слои стопки и как каждый сейчас скрыт (`undefined` — показан). Показанный слой
+ * раскладку набрал, закрытый ушёл из стопки
+ */
+export function coldLayers(prev: ReadonlySet<string>, layers: [layer: string, hidden: 'under' | 'deep' | undefined][]): Set<string> {
+	return new Set(layers.filter(([layer, hidden]) => hidden === 'deep' || (hidden && prev.has(layer))).map(([layer]) => layer));
+}
+
 /** Что сейчас активно в боковой панели: одна из лент или открытый профиль/подсайт. Поверх постов сохраняется подложка. */
 export function getSidebarActive(): { feed?: FeedName; profileId?: string } {
 	const overlays = page.state.overlays as App.OverlayState[] | undefined;
