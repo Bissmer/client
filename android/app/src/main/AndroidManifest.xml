@@ -81,8 +81,8 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Пуши FCM, пока приложение не на экране: значок — силуэт лаунчера, канал по умолчанию — тот, что создаёт приложение -->
-        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_launcher_monochrome" />
+        <!-- Пуши FCM, пока приложение не на экране: значок строки состояния, канал по умолчанию — тот, что создаёт приложение -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_notification" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="dtf_notifications" />
     </application>
 
