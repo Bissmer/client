@@ -20,6 +20,7 @@
 	import ModalShell from '$lib/components/overlays/ModalShell.svelte';
 	import { dotsAtRest, hideSplash, holdSplash, introDone, showWelcomeBackdrop } from '$lib/splash';
 	import { nextPaint, pageReady } from '$lib/ready';
+	import { lockScroll } from '$lib/scrollLock';
 	import { watchUserScroll } from '$lib/watchUserScroll';
 	import { setupCompleted } from '$lib/storage/setup.svelte';
 	import { page } from '$app/state';
@@ -136,6 +137,10 @@
 
 	// Модалки и просмотр картинок закрывают страницу целиком: она под ними не прокручивается
 	let hasModalActive = $derived(overlays.some(o => o.presentation !== 'page'));
+	// Не `style:overflow` у <svelte:body>: там Svelte его молча отбрасывает
+	$effect(() => {
+		if (hasModalActive || showWelcome || proxyChangeNotice.items) return lockScroll();
+	});
 	
 	// Scroll Restoration Stack
 	let scrollPositions = new Map<string, number>();
@@ -469,8 +474,6 @@
 		};
 	});
 </script>
-
-<svelte:body style:overflow={hasModalActive || showWelcome || Boolean(proxyChangeNotice.items) ? 'hidden' : 'auto'} />
 
 {#snippet overlayContent(overlay: App.OverlayState, depth: number = 0)}
 	{#if overlay.type === 'post'}

@@ -9,6 +9,7 @@
 	import { getProfilePath, getSidebarActive, openFeed, openPost, openProfile, openSettings, openSupport } from '$lib/navigation';
 	import { contextMenu } from '$lib/contextMenu.svelte';
 	import { pinnedSubsites } from '$lib/storage/pinnedSubsites.svelte';
+	import { lockScroll } from '$lib/scrollLock';
 	import { pinnedSubsiteMenu, startWriting } from '../dtf2022/actions.svelte';
 	import { clickOnKey } from '../dtf2022/a11y';
 	import { sidebar } from '../dtf2022/sidebar.svelte';
@@ -61,8 +62,7 @@
 		if (!sidebar.open) return;
 		// Из панели чаще всего идут в настройки: их код подтягиваем заранее
 		loadSettingsOverlay();
-		document.body.style.overflow = 'hidden';
-		return () => (document.body.style.overflow = '');
+		return lockScroll();
 	});
 
 	/** В режиме панели переход по любой кнопке или ссылке её закрывает; перед окном (`data-opens-modal`) — сразу, без доезда */

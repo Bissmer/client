@@ -4,6 +4,7 @@
 	import { getProfilePath, getSidebarActive, openFeed, openPost, openProfile, openSettings, openSupport } from '$lib/navigation';
 	import { contextMenu } from '$lib/contextMenu.svelte';
 	import { pinnedSubsites } from '$lib/storage/pinnedSubsites.svelte';
+	import { lockScroll } from '$lib/scrollLock';
 	import { pinnedSubsiteMenu, startWriting } from './actions.svelte';
 	import { clickOnKey } from './a11y';
 	import { sidebar } from './sidebar.svelte';
@@ -24,9 +25,7 @@
 
 	// Под открытой панелью страница не скроллится
 	$effect(() => {
-		if (!sidebar.open) return;
-		document.body.style.overflow = 'hidden';
-		return () => (document.body.style.overflow = '');
+		if (sidebar.open) return lockScroll();
 	});
 
 	/** В режиме панели переход по любой кнопке или ссылке её закрывает */
