@@ -10,7 +10,7 @@
 	import { pwa } from '$lib/pwa.svelte';
 
 	/*
-	 * Страница «Уведомления»: веб-пуши этого браузера и настройки уведомлений по каналам на сервере DTF.
+	 * Страница «Уведомления»: пуши этого браузера или (в приложении) этого устройства и настройки уведомлений по каналам на сервере DTF.
 	 */
 	let channels = $state<NotificationChannel[]>();
 	let channelsError = $state<string>();
@@ -55,11 +55,15 @@
 
 	// Обработчик пушей появляется в service worker вместе с этим экраном; ждущее обновление значит, что работает старый воркер
 	const pushWaitsUpdate = $derived(pwa.needRefresh && !push.subscribed);
+	const native = isNative();
+	const pushTitle = native ? 'Push-уведомления на этом устройстве' : 'Push-уведомления в этом браузере';
 	const pushStatus = $derived(
 		!push.supported
 			? 'Браузер не поддерживает push-уведомления'
 			: push.permission === 'denied'
-				? 'Запрещены в настройках браузера'
+				? native
+					? 'Запрещены в настройках Android'
+					: 'Запрещены в настройках браузера'
 				: pushWaitsUpdate
 					? 'Станут доступны после обновления приложения'
 					: push.subscribed
@@ -73,14 +77,17 @@
 </script>
 
 <AccountGate>
-	{#if !isNative()}
+	<!-- В сборке без адреса сервиса пушей приложению показывать нечего -->
+	{#if !native || push.supported}
 		<SettingsGroup
-			title="Push-уведомления в этом браузере"
-			description="Уведомления присылает сервер DTF, даже когда вкладка закрыта. О чём присылать, выбирается в группе пушей ниже. Если пуши включены и на dtf.ru в этом же браузере, уведомления будут приходить дважды."
+			title={pushTitle}
+			description={native
+				? 'Уведомления приходят, даже когда приложение закрыто. О чём присылать, выбирается галочками уведомлений ниже.'
+				: 'Уведомления присылает сервер DTF, даже когда вкладка закрыта. О чём присылать, выбирается в группе пушей ниже. Если пуши включены и на dtf.ru в этом же браузере, уведомления будут приходить дважды.'}
 		>
 			<SettingsRow tag="label" title="Получать уведомления" subtitle={pushStatus}>
 				{#if push.supported && !pushWaitsUpdate}
-					<SettingsSwitch checked={pushPending ?? push.subscribed} label="Push-уведомления в этом браузере" onchange={setPush} />
+					<SettingsSwitch checked={pushPending ?? push.subscribed} label={pushTitle} onchange={setPush} />
 				{/if}
 			</SettingsRow>
 		</SettingsGroup>

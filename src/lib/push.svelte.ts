@@ -2,16 +2,18 @@ import { untrack } from 'svelte';
 import { browser } from '$app/env';
 import { api } from '$lib/api/index.svelte';
 import { isNative } from '$lib/capacitor';
+import { nativePush } from '$lib/nativePush.svelte';
 import { authStorage } from '$lib/storage/auth.svelte';
 import { settings } from '$lib/storage/settings.svelte';
 
 /*
  * Веб-пуши через Web Push самого DTF (docs/architecture/push.md): браузер подписывается с ключом DTF,
  * подписка регистрируется на сервере DTF, уведомления показывает наш service worker.
- * В нативном приложении Push API нет, там блок скрыт.
+ * В нативном приложении Push API нет: там тот же интерфейс ведёт nativePush (устройство в реестре reDTF-push).
  */
+const native = isNative();
 const supported =
-	browser && !isNative() && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+	browser && !native && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 let permission = $state<NotificationPermission>(supported ? Notification.permission : 'denied');
 let subscription = $state.raw<PushSubscription | null>(null);
@@ -59,12 +61,13 @@ function drop(sub: PushSubscription) {
 }
 
 export const push = {
-	supported,
-	get permission() { return permission; },
-	get subscribed() { return subscription !== null; },
+	get supported() { return native ? nativePush.supported : supported; },
+	get permission() { return native ? nativePush.permission : permission; },
+	get subscribed() { return native ? nativePush.subscribed : subscription !== null; },
 
 	/** Состояние браузера: разрешение и подписка. Вызывается при запуске */
 	async refresh() {
+		if (native) return nativePush.refresh();
 		if (!supported) return;
 		permission = Notification.permission;
 		const reg = await navigator.serviceWorker.getRegistration();
@@ -73,6 +76,7 @@ export const push = {
 
 	/** Переключатель в настройках: запоминает желание и подписывает или отписывает этот браузер */
 	async set(on: boolean) {
+		if (native) return nativePush.set(on);
 		settings.patch({ webPush: on });
 		if (on) {
 			try {
@@ -89,6 +93,7 @@ export const push = {
 
 	/** После входа (и при запуске с сессией): если пуши включали и разрешение есть, подписка регистрируется на этот аккаунт */
 	async restore() {
+		if (native) return nativePush.restore();
 		if (!supported || !untrack(() => settings.value.webPush) || Notification.permission !== 'granted') return;
 		await enable().catch((e) => console.warn('[push] Не удалось восстановить подписку:', e));
 	}
@@ -97,9 +102,10 @@ export const push = {
 /**
  * Выход из аккаунта. Подписку снимаем до очистки сессии: запрос к DTF уходит с токеном уходящей сессии
  * (он берётся в момент вызова), а отписка в браузере гасит адрес, даже если запрос не дошёл.
- * Иначе на подписку шли бы уведомления прежнего аккаунта. Желание пользователя остаётся: после входа подписка вернётся
+ * Иначе на подписку шли бы уведомления прежнего аккаунта. В приложении то же с записью в реестре: она снимается до выхода, а недошедшее удаление доотправится позже. Желание пользователя остаётся: после входа подписка вернётся
  */
 export function logout() {
-	if (subscription) drop(subscription);
+	if (native) void nativePush.forget();
+	else if (subscription) drop(subscription);
 	authStorage.logout();
 }

@@ -51,6 +51,18 @@ vi.mock('@capacitor/app', () => ({
 	}
 }));
 
+// Простые функции, а не vi.fn(): vi.restoreAllMocks() в beforeEach не должен их сбрасывать
+const pushListeners = vi.hoisted(() => ({ actionPerformed: undefined as undefined | ((e: unknown) => void) }));
+vi.mock('@capacitor/push-notifications', () => ({
+	PushNotifications: {
+		createChannel: () => Promise.resolve(),
+		addListener: (name: string, listener: (e: unknown) => void) => {
+			if (name === 'pushNotificationActionPerformed') pushListeners.actionPerformed = listener;
+			return Promise.resolve({ remove() {} });
+		}
+	}
+}));
+
 vi.mock('$lib/navigation', () => ({
 	openDtfUrl: mocks.openDtfUrl,
 	openDtfLink: mocks.openDtfLink,
@@ -106,6 +118,21 @@ describe('Capacitor bridge', () => {
 		expect(contextMenuState.current).toBeNull();
 		expect(driver()).toBe(pageDriver);
 		expect(mocks.closeOverlay).not.toHaveBeenCalled();
+	});
+
+	it('нажатие на пуш открывает путь reDTF из data.url, без него — уведомления', async () => {
+		vi.resetModules();
+		appMocks.isNativePlatform.mockReturnValue(true);
+		vi.stubGlobal('window', { history: { length: 1 } });
+		vi.stubGlobal('document', { addEventListener: vi.fn(), documentElement: { dataset: {} } });
+		(await import('./index')).initCapacitor();
+		const tap = (data?: unknown) => pushListeners.actionPerformed!({ actionId: 'tap', notification: { data } });
+
+		mocks.openDtfUrl.mockReturnValue(true);
+		tap({ url: '/post/123?comment=45' });
+		await vi.waitFor(() => expect(mocks.openDtfUrl).toHaveBeenLastCalledWith('/post/123?comment=45'));
+		tap(undefined);
+		await vi.waitFor(() => expect(mocks.openDtfUrl).toHaveBeenLastCalledWith('/notifications'));
 	});
 
 	it('openExternalUrl вызывает window.open при вызове в браузере', async () => {

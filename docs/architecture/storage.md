@@ -28,6 +28,8 @@
 | `redtf:secrets:dtf-session` | secrets | сессия DTF: токены и сроки | `storage/auth.svelte.ts` |
 | `redtf:secrets:source-tokens` | secrets | токены подключённых источников по их id | `storage/sources.svelte.ts` |
 | `redtf:secrets:intelligence-keys` | secrets | API-ключи провайдеров Generative Intelligence по id провайдера | `storage/intelligence.svelte.ts` |
+| `redtf:secrets:native-push` | secrets | запись устройства в реестре пушей приложения: `id`, `secret`, аккаунт, токен, время регистрации | `nativePush.svelte.ts` |
+| `redtf:secrets:native-push-delete` | secrets | записи, удаление которых не дошло до реестра (выход без сети) | `nativePush.svelte.ts` |
 | `redtf:data:sources` | data | подключённые источники: манифесты, разрешения, включён ли | `storage/sources.svelte.ts` |
 | `redtf:data:bio-cleanup` | data | отложенная очистка «О себе» после проверки владения аккаунтом | `storage/sources.svelte.ts` |
 | `redtf:data:feedNotice` | data | когда начали пользоваться, отложена ли и отключена ли плашка поддержки в ленте | `feedNotice.svelte.ts` |

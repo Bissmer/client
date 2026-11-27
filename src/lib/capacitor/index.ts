@@ -3,6 +3,7 @@ import { App } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Browser } from '@capacitor/browser';
+import { PushNotifications } from '@capacitor/push-notifications';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { page } from '$app/state';
 import { contextMenuState } from '$lib/contextMenu.svelte';
@@ -142,6 +143,21 @@ export async function handleAppUrl(url: string): Promise<boolean> {
 	return false;
 }
 
+/** Канал Android, в который сервис пушей кладёт уведомления (его id зашит в сообщениях и в манифесте) */
+const PUSH_CHANNEL_ID = 'dtf_notifications';
+
+/**
+ * Канал уведомлений и нажатие на пуш. Слушатель ставится рано: при холодном старте нажатие приходит сразу после запуска.
+ * Сервис пушей кладёт в `data.url` путь reDTF (пост, комментарий или `/notifications`).
+ */
+function initPush(): void {
+	PushNotifications.createChannel({ id: PUSH_CHANNEL_ID, name: 'Уведомления DTF', importance: 4 }).catch(() => {});
+	PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
+		const url = notification.data?.url;
+		handleAppUrl(typeof url === 'string' && url ? url : '/notifications').catch(() => {});
+	}).catch(() => {});
+}
+
 /**
  * Обработка клика по ссылкам внутри WebView нативного приложения.
  */
@@ -242,6 +258,8 @@ export function syncBackHandler(predictive = predictiveBack): void {
 export function initCapacitor(): void {
 	if (typeof window === 'undefined' || !isNative() || initialized) return;
 	initialized = true;
+
+	initPush();
 
 	// Подтверждаем запуск для OTA
 	notifyAppReady().catch(() => {});
