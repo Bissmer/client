@@ -17,6 +17,7 @@ export function embedToPost(embed: any): Post {
 		subsite: embed.subsite ? { id: embed.subsite.id, name: embed.subsite.name, avatarUrl: avatar(embed.subsite) } : undefined,
 		commentsCount: 0,
 		isEditorial: embed.isEditorial || undefined,
+		isBlur: embed.isBlur || undefined,
 		createdAt: new Date((embed.date || 0) * 1000).toISOString()
 	};
 }

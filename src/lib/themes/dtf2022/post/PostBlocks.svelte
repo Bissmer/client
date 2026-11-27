@@ -40,7 +40,8 @@
 		postId,
 		sourceId,
 		evictMedia = false,
-		gifLink
+		gifLink,
+		inert = false
 	}: {
 		blocks: Block[];
 		/** Заголовок поста — первым блоком */
@@ -56,6 +57,8 @@
 		sourceId?: string;
 		evictMedia?: boolean;
 		gifLink?: Snippet<[Attachment<HTMLElement>]>;
+		/** Содержимое под размытием: ни нажать, ни дойти клавиатурой */
+		inert?: boolean;
 	} = $props();
 
 	const HEADINGS = ['h2', 'h3', 'h4'];
@@ -350,6 +353,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div
 	class={['post-blocks', `post-blocks--${variant}`]}
+	{inert}
 	onclick={handleContainerClick}
 	onauxclick={handleContainerClick}
 >

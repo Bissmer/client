@@ -69,11 +69,11 @@
 	// Карточка далеко от экрана: картинки и видео сняты, заглушка держит место
 	let near = $state(true);
 
-	// Запись 18+ в ленте закрыта размытием, пока её не откроют; встроенные посты не размываем
+	// Запись 18+ в карточке, репосте и встроенном посте закрыта размытием, пока её не откроют
 	let revealed = $state(false);
-	let blurred = $derived(!embed && !revealed && nsfwBlur.isBlurred(post));
+	let blurred = $derived(!revealed && nsfwBlur.isBlurred(post));
 	$effect(() => {
-		if (post.isBlur && !embed) nsfwBlur.ensure();
+		if (post.isBlur) nsfwBlur.ensure();
 	});
 
 	async function revealAlways() {
@@ -110,7 +110,7 @@
 		<PostHeader {post} variant="card" subscribe={subscribe && !draft} onoverlaychange={(v) => { headerOverlay = v; if (embed) onoverlaychange?.(v); }} />
 
 		<div class={['post-content', { 'post-content--blur': blurred }]}>
-			<PostBlocks title={post.title} editorial={post.isEditorial} {blocks} variant={embed ? 'embed' : 'card'} postId={post.id} sourceId={post.sourceId} evictMedia={!near} gifLink={draftActions ? undefined : postLink} />
+			<PostBlocks title={post.title} editorial={post.isEditorial} {blocks} variant={embed ? 'embed' : 'card'} postId={post.id} sourceId={post.sourceId} evictMedia={!near} gifLink={draftActions ? undefined : postLink} inert={blurred} />
 			{#if blurred}
 				<div class="post-adult">
 					<div class="post-adult__text">

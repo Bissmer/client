@@ -124,6 +124,9 @@ describe('mapEntryToPost', () => {
 	it('запись 18+: isBlur только когда true', () => {
 		expect(mapEntryToPost({ id: 1, isBlur: true }).isBlur).toBe(true);
 		expect(mapEntryToPost({ id: 1, isBlur: false }).isBlur).toBeUndefined();
+		const repost = (isBlur: boolean) => mapEntryToPost({ id: 1, repostId: 2, repostData: { data: { original_id: 2, isBlur } } });
+		expect(repost(true).repost?.original?.isBlur).toBe(true);
+		expect(repost(false).repost?.original?.isBlur).toBeUndefined();
 	});
 
 	it('материал дополняется: isStillUpdating только когда true', () => {
