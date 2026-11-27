@@ -172,15 +172,10 @@
 	let pendingScroll: { layer: string; target: number } | undefined;
 	let scrollObserver: ResizeObserver | undefined;
 	let cancelPendingTimeout: ReturnType<typeof setTimeout> | undefined;
-	let pendingScrollRaf: number | undefined;
 	let stopPendingUserScroll: (() => void) | undefined;
 
 	function stopPendingScroll() {
 		pendingScroll = undefined;
-		if (pendingScrollRaf !== undefined) {
-			cancelAnimationFrame(pendingScrollRaf);
-			pendingScrollRaf = undefined;
-		}
 		scrollObserver?.disconnect();
 		scrollObserver = undefined;
 		if (cancelPendingTimeout) {
@@ -202,20 +197,15 @@
 
 		cancelPendingTimeout = setTimeout(stopPendingScroll, 10_000);
 
+		// Прокрутка ставится прямо в колбэке: он идёт после раскладки того же кадра, до отрисовки. Через rAF позиция
+		// вставала кадром позже роста страницы, и на этом кадре был виден её верх. Петли нет: прокрутка размеров не меняет
 		scrollObserver = new ResizeObserver(() => {
 			if (!pendingScroll || pendingScroll.layer !== activeScrollId) {
 				stopPendingScroll();
 				return;
 			}
-			if (pendingScrollRaf !== undefined) return;
-			pendingScrollRaf = requestAnimationFrame(() => {
-				pendingScrollRaf = undefined;
-				if (!pendingScroll || pendingScroll.layer !== activeScrollId) return;
-				window.scrollTo({ top: pendingScroll.target, left: 0, behavior: 'instant' });
-				if (Math.abs(window.scrollY - pendingScroll.target) <= 1) {
-					stopPendingScroll();
-				}
-			});
+			window.scrollTo({ top: pendingScroll.target, left: 0, behavior: 'instant' });
+			if (Math.abs(window.scrollY - pendingScroll.target) <= 1) stopPendingScroll();
 		});
 
 		if (document.documentElement) scrollObserver.observe(document.documentElement);
