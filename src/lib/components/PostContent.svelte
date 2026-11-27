@@ -210,7 +210,7 @@
 	});
 </script>
 
-<div class="post-screen" {@attach pull} {@attach (el) => post && trackOpen(el, post, seenFeed)}>
+<div class="post-screen" {@attach activeTheme.gestures ? pull : undefined} {@attach (el) => post && trackOpen(el, post, seenFeed)}>
 	<ScreenBar screen="post" {post} />
 	<Reveal ready={post !== undefined || error !== undefined} anim="contentIn" onreveal={onReveal}>
 		{#snippet children()}

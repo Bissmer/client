@@ -24,7 +24,7 @@
 	});
 </script>
 
-<div class="notifications-screen under-mobile-bar" {@attach pull}>
+<div class="notifications-screen under-mobile-bar" {@attach activeTheme.gestures ? pull : undefined}>
 	<ScreenBar screen="notifications" />
 	<Reveal ready={shown} anim="contentIn">
 		<ThemeLoader componentName="Notifications" {active} />

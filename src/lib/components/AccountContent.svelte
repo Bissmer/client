@@ -25,7 +25,7 @@
 	});
 </script>
 
-<div class="account-screen under-mobile-bar" {@attach pull}>
+<div class="account-screen under-mobile-bar" {@attach activeTheme.gestures ? pull : undefined}>
 	<ScreenBar screen="account" />
 	<Reveal ready={shown} anim="contentIn">
 		<ThemeLoader componentName="AccountPage">

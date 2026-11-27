@@ -72,3 +72,31 @@ it('отдаёт жест браузеру при нативной прокру�
 		vi.unstubAllGlobals();
 	}
 });
+
+it('держит неотменяемый touchstart, только пока страница у верха', () => {
+	const surface = new EventTarget();
+	const add = vi.spyOn(surface, 'addEventListener');
+	const remove = vi.spyOn(surface, 'removeEventListener');
+	const starts = () => [add, remove].map((f) => f.mock.calls.filter((c) => c[0] === 'touchstart').length).reduce((a, b) => a - b);
+	const scrollTo = (y: number) => {
+		vi.stubGlobal('scrollY', y);
+		surface.dispatchEvent(new Event('scroll'));
+	};
+	vi.stubGlobal('window', surface);
+	vi.stubGlobal('cancelAnimationFrame', vi.fn());
+	vi.stubGlobal('scrollY', 500);
+	const detach = pullRefresh({ enabled: () => true, refresh: async () => {} })(surface as unknown as HTMLElement);
+	try {
+		expect(starts()).toBe(0);
+		scrollTo(0.5);
+		expect(starts()).toBe(1);
+		scrollTo(0);
+		expect(starts()).toBe(1);
+		scrollTo(300);
+		expect(starts()).toBe(0);
+	} finally {
+		if (typeof detach === 'function') detach();
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	}
+});

@@ -174,10 +174,20 @@ export function pullRefresh(options: PullRefreshOptions): Attachment<HTMLElement
 			finish(e.type === 'touchend' && armed);
 		}
 
-		// Браузер должен дождаться установки отменяемого touchmove на элемент под пальцем.
-		window.addEventListener('touchstart', onStart, { passive: false });
+		// Браузер должен дождаться установки отменяемого touchmove на элемент под пальцем. Неотменяемый touchstart заставляет
+		// его ждать главный поток на каждом касании, а жест начинается только у верха страницы: там слушатель и держим
+		let listening = false;
+		const sync = () => {
+			if (listening === scrollY <= 1) return;
+			listening = !listening;
+			if (listening) window.addEventListener('touchstart', onStart, { passive: false });
+			else window.removeEventListener('touchstart', onStart);
+		};
+		sync();
+		window.addEventListener('scroll', sync, { passive: true });
 		return () => {
 			finish(false);
+			window.removeEventListener('scroll', sync);
 			window.removeEventListener('touchstart', onStart);
 		};
 	};
