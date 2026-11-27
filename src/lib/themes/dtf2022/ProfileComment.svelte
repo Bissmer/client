@@ -171,7 +171,7 @@
 			{#each comment.media as media}
 				{#if isAnimatedMedia(media)}
 					{@const gif = isGifMedia(media)}
-					{@const menu = mediaContextMenu({ ...media.data, isGif: gif })}
+					{@const menu = mediaContextMenu({ ...media.data, kind: gif ? 'gif' : 'video' })}
 					<MediaGate media={media.data} kind={gif ? 'gif' : 'video'} {menu}>
 						<video src={getLeonardoUrl(media.data.uuid, { format: 'mp4' })} muted loop playsinline controls={!!media.data.has_audio} {@attach fromAction(lazyVideo)} {@attach menu}></video>
 					</MediaGate>
@@ -187,6 +187,7 @@
 								images.indexOf(media),
 								images.map((m) => thumbEls[m.data.uuid] ?? null)
 							)}
+						{@attach mediaContextMenu({ ...media.data, kind: 'image' })}
 					>
 						<img bind:this={thumbEls[media.data.uuid]} src={getLeonardoUrl(media.data.uuid, { width: 800 })} alt="" loading="lazy" />
 					</button>

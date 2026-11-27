@@ -518,7 +518,7 @@
 								>
 									{#if isAnimatedMedia(media)}
 										{@const gif = isGifMedia(media)}
-										{@const menu = mediaContextMenu({ ...media.data, isGif: gif })}
+										{@const menu = mediaContextMenu({ ...media.data, kind: gif ? 'gif' : 'video' })}
 										<MediaGate media={media.data} kind={gif ? 'gif' : 'video'} fill {menu}>
 											<video
 												src={getLeonardoUrl(media.data.uuid, { format: 'mp4' })}
@@ -543,6 +543,7 @@
 													images.indexOf(media),
 													images.map((m) => thumbEls[m.data.uuid] ?? null)
 												)}
+											{@attach mediaContextMenu({ ...media.data, kind: 'image' })}
 										></button>
 									{/if}
 								</div>

@@ -39,7 +39,7 @@ vi.mock('$lib/api/utils', async () => {
 	const actual = await vi.importActual<typeof utils>('$lib/api/utils');
 	return {
 		...actual,
-		downloadImage: vi.fn().mockResolvedValue(undefined)
+		downloadImage: vi.fn().mockResolvedValue(true)
 	};
 });
 
@@ -62,7 +62,7 @@ describe('buildMediaContextMenu', () => {
 		const writeText = vi.fn().mockResolvedValue(undefined);
 		vi.stubGlobal('navigator', { clipboard: { writeText } });
 
-		const payload = buildMediaContextMenu({ uuid: 'gif-uuid-1', width: 320, height: 240, size: 1234, isGif: true });
+		const payload = buildMediaContextMenu({ uuid: 'gif-uuid-1', width: 320, height: 240, size: 1234, kind: 'gif' });
 		expect(payload.title).toBe('GIF');
 		expect(payload.items.map((item) => item.id)).toEqual(['favorite', 'download', 'open-tab', 'copy-link']);
 
@@ -85,7 +85,7 @@ describe('buildMediaContextMenu', () => {
 
 	it('при попытке добавить GIF в избранное без входа открывает окно авторизации', async () => {
 		authMock.isAuthenticated = false;
-		const payload = buildMediaContextMenu({ uuid: 'gif-uuid-1', isGif: true });
+		const payload = buildMediaContextMenu({ uuid: 'gif-uuid-1', kind: 'gif' });
 		await payload.items.find((item) => item.id === 'favorite')!.action!();
 		expect(openOverlay).toHaveBeenCalledWith({ type: 'login' });
 		expect(api.addFavoriteGif).not.toHaveBeenCalled();
@@ -93,7 +93,7 @@ describe('buildMediaContextMenu', () => {
 
 	it('показывает «Удалить из избранного» вместо добавления, если передан onRemoveFavorite', async () => {
 		const onRemoveFavorite = vi.fn().mockResolvedValue(undefined);
-		const payload = buildMediaContextMenu({ uuid: 'gif-uuid-1', isGif: true, onRemoveFavorite });
+		const payload = buildMediaContextMenu({ uuid: 'gif-uuid-1', kind: 'gif', onRemoveFavorite });
 		expect(payload.items.map((item) => item.id)).toEqual(['download', 'open-tab', 'copy-link', 'unfavorite']);
 
 		const unfavorite = payload.items.find((item) => item.id === 'unfavorite')!;
@@ -103,12 +103,26 @@ describe('buildMediaContextMenu', () => {
 		expect(onRemoveFavorite).toHaveBeenCalledTimes(1);
 	});
 
+	it('для картинки даёт те же пункты без избранного, скачивает в её формате и молчит при отмене сохранения', async () => {
+		vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn() } });
+		const payload = buildMediaContextMenu({ uuid: 'image-uuid-1', kind: 'image', type: 'png' });
+		expect(payload.title).toBe('Изображение');
+		expect(payload.items.map((item) => item.id)).toEqual(['download', 'open-tab', 'copy-link']);
+
+		const download = payload.items.find((item) => item.id === 'download')!;
+		expect(download.label).toBe('Сохранить на устройство');
+		vi.mocked(utils.downloadImage).mockResolvedValueOnce(false);
+		await download.action!();
+		expect(utils.downloadImage).toHaveBeenCalledWith('https://leonardo.osnova.io/image-uuid-1/', 'image-uuid-1', 'png');
+		expect(notify.success).not.toHaveBeenCalled();
+	});
+
 	it('скрывает «Открыть в новой вкладке» в нативном приложении и добавляет «Поделиться» при navigator.share', async () => {
 		capacitorMock.isNative.mockReturnValue(true);
 		const share = vi.fn().mockResolvedValue(undefined);
 		vi.stubGlobal('navigator', { share, clipboard: { writeText: vi.fn() } });
 
-		const payload = buildMediaContextMenu({ uuid: 'video-uuid-1', isGif: false });
+		const payload = buildMediaContextMenu({ uuid: 'video-uuid-1', kind: 'video' });
 		expect(payload.title).toBe('Видео');
 		expect(payload.items.map((item) => item.id)).toEqual(['download', 'copy-link', 'share']);
 

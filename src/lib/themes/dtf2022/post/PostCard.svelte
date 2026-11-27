@@ -88,7 +88,7 @@
 
 {#snippet postLink(menu?: Attachment<HTMLElement>)}
 	<a
-		class={['post-link', { 'post-link--gif': menu }]}
+		class={['post-link', { 'post-link--media': menu }]}
 		href={postPath}
 		aria-label={post.title || undefined}
 		tabindex={menu ? -1 : undefined}
@@ -110,7 +110,7 @@
 		<PostHeader {post} variant="card" subscribe={subscribe && !draft} onoverlaychange={(v) => { headerOverlay = v; if (embed) onoverlaychange?.(v); }} />
 
 		<div class={['post-content', { 'post-content--blur': blurred }]}>
-			<PostBlocks title={post.title} editorial={post.isEditorial} {blocks} variant={embed ? 'embed' : 'card'} postId={post.id} sourceId={post.sourceId} evictMedia={!near} gifLink={draftActions ? undefined : postLink} inert={blurred} />
+			<PostBlocks title={post.title} editorial={post.isEditorial} {blocks} variant={embed ? 'embed' : 'card'} postId={post.id} sourceId={post.sourceId} evictMedia={!near} mediaLink={draftActions ? undefined : postLink} inert={blurred} />
 			{#if blurred}
 				<div class="post-adult">
 					<div class="post-adult__text">
@@ -272,7 +272,7 @@
 		inset: 0;
 	}
 
-	.post-link--gif {
+	.post-link--media {
 		z-index: 2;
 	}
 

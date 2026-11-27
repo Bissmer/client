@@ -6,20 +6,31 @@ import { openOverlay } from '$lib/navigation';
 import { authStorage } from '$lib/storage/auth.svelte';
 import { notify } from '$lib/themes/dtf2022/ui/notify.svelte';
 
+export type MediaKind = 'image' | 'gif' | 'video';
+
+const TITLES: Record<MediaKind, { title: string; label: string }> = {
+	image: { title: 'Изображение', label: 'Действия с изображением' },
+	gif: { title: 'GIF', label: 'Действия с GIF' },
+	video: { title: 'Видео', label: 'Действия с видео' }
+};
+
 export interface MediaContextOptions {
 	uuid: string;
+	kind: MediaKind;
 	width?: number;
 	height?: number;
 	size?: number;
-	isGif?: boolean;
+	/** Формат файла из данных DTF: расширение скачанной картинки, если сервер не назвал тип */
+	type?: string;
 	/** Если задан, вместо «Добавить в избранное» показывается «Удалить из избранного» */
 	onRemoveFavorite?: () => void | Promise<void>;
 }
 
-/** Формирует пункты контекстного меню для GIF и видео */
-export function buildMediaContextMenu({ uuid, width, height, size, isGif = false, onRemoveFavorite }: MediaContextOptions): ContextMenuPayload {
+/** Формирует пункты контекстного меню для картинок, GIF и видео */
+export function buildMediaContextMenu({ uuid, kind, width, height, size, type, onRemoveFavorite }: MediaContextOptions): ContextMenuPayload {
 	const originalUrl = getLeonardoOriginalUrl(uuid);
-	const title = isGif ? 'GIF' : 'Видео';
+	const isGif = kind === 'gif';
+	const { title, label } = TITLES[kind];
 
 	const items: ContextMenuItem[] = [];
 
@@ -50,8 +61,7 @@ export function buildMediaContextMenu({ uuid, width, height, size, isGif = false
 		async action() {
 			try {
 				// Оригинал на Leonardo для гифок и видео отдаётся как video/mp4
-				await downloadImage(originalUrl, uuid, 'mp4');
-				notify.success('Загрузка началась');
+				if (await downloadImage(originalUrl, uuid, kind === 'image' ? type : 'mp4')) notify.success('Загрузка началась');
 			} catch {
 				notify.error('Не удалось скачать файл');
 			}
@@ -115,12 +125,12 @@ export function buildMediaContextMenu({ uuid, width, height, size, isGif = false
 
 	return {
 		title,
-		label: isGif ? 'Действия с GIF' : 'Действия с видео',
+		label,
 		items
 	};
 }
 
-/** Контекстное меню (ПКМ и удержание) для видео и GIF */
+/** Контекстное меню (ПКМ и удержание) для картинок, видео и GIF */
 export function mediaContextMenu(options: MediaContextOptions) {
 	return contextMenu(() => buildMediaContextMenu(options));
 }

@@ -192,7 +192,7 @@
 				{#each item.media as media}
 					{#if isAnimatedMedia(media)}
 						{@const gif = isGifMedia(media)}
-						{@const menu = mediaContextMenu({ ...media.data, isGif: gif })}
+						{@const menu = mediaContextMenu({ ...media.data, kind: gif ? 'gif' : 'video' })}
 						<MediaGate media={media.data} kind={gif ? 'gif' : 'video'} maxHeight={360} {menu}>
 							<video
 								src={getLeonardoUrl(media.data.uuid, { format: 'mp4' })}
@@ -216,6 +216,7 @@
 									images.indexOf(media),
 									images.map((m) => thumbEls[m.data.uuid] ?? null)
 								)}
+							{@attach mediaContextMenu({ ...media.data, kind: 'image' })}
 						>
 							<img bind:this={thumbEls[media.data.uuid]} src={getLeonardoUrl(media.data.uuid, { width: 800 })} alt="" loading="lazy" />
 						</button>

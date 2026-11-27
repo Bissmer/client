@@ -35,7 +35,7 @@ describe('PostBlocks: нажатие на картинку в ленте (feedMe
 		{ type: 'media', data: { items: [{ image: { data: { uuid: 'g1' } } }, { image: { data: { uuid: 'g2' } } }] } }
 	];
 	const card = () => render(PostBlocks, { props: { variant: 'card', blocks } }).body;
-	const tile = /<button[^>]*media-gallery__tile[^>]*>/;
+	const buttonTile = /<button[^>]*media-gallery__tile[^>]*>/;
 	const inertGallery = /<div class="media-gallery [^>]*\sinert/;
 
 	it('post: нажатие проходит к ссылке на пост', () => {
@@ -50,7 +50,7 @@ describe('PostBlocks: нажатие на картинку в ленте (feedMe
 		const body = card();
 		expect(body).not.toMatch(inertGallery);
 		expect(body).toContain('media-placeholder__zoom');
-		expect(body.match(tile)![0]).not.toContain('disabled');
+		expect(body).toMatch(buttonTile);
 	});
 
 	it('none: нажатие гасится и на картинке, и на кадрах', () => {
@@ -59,14 +59,14 @@ describe('PostBlocks: нажатие на картинку в ленте (feedMe
 		expect(body).not.toMatch(inertGallery);
 		expect(body).toContain('media-placeholder__block');
 		expect(body).not.toContain('media-placeholder__zoom');
-		expect(body.match(tile)![0]).toContain('disabled');
+		expect(body).not.toMatch(buttonTile);
 	});
 
 	it('на странице поста настройка не действует', () => {
 		settings.patch({ feedMediaClick: 'none' });
 		const body = render(PostBlocks, { props: { variant: 'page', blocks } }).body;
 		expect(body).toContain('media-placeholder__zoom');
-		expect(body.match(tile)![0]).not.toContain('disabled');
+		expect(body).toMatch(buttonTile);
 	});
 });
 

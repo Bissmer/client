@@ -98,7 +98,7 @@
 					onclick={() => onpick(gif)}
 					{@attach mediaContextMenu({
 						...gif.media.data,
-						isGif: true,
+						kind: 'gif',
 						onRemoveFavorite: searchedQuery ? undefined : () => removeFavorite(gif.media.data.uuid)
 					})}
 				>

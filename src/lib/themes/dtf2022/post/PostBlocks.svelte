@@ -40,7 +40,7 @@
 		postId,
 		sourceId,
 		evictMedia = false,
-		gifLink,
+		mediaLink,
 		inert = false
 	}: {
 		blocks: Block[];
@@ -56,7 +56,8 @@
 		postId?: number | string;
 		sourceId?: string;
 		evictMedia?: boolean;
-		gifLink?: Snippet<[Attachment<HTMLElement>]>;
+		/** Ссылка на пост поверх медиа, несущая его меню: до общей ссылки карточки под ней правый щелчок не доходит */
+		mediaLink?: Snippet<[Attachment<HTMLElement>]>;
 		/** Содержимое под размытием: ни нажать, ни дойти клавиатурой */
 		inert?: boolean;
 	} = $props();
@@ -126,7 +127,7 @@
 </script>
 
 <!--
-	Слой поверх одиночной картинки или GIF. Он выше ссылки на пост из PostCard; при 'post' слоя нет, и нажатие получает ссылка.
+	Слой поверх одиночной картинки или GIF. Он выше ссылки на пост из PostCard; при 'post' вместо него рисуется mediaLink.
 -->
 {#snippet mediaCover(data: any, video: boolean, menu?: Attachment<HTMLElement>)}
 	{#if mediaClick === 'image'}
@@ -172,9 +173,9 @@
 			{#if isAnimatedMedia(image)}
 				{#if !evictMedia}
 					{@const gif = isGifMedia(image)}
-					{@const menu = mediaContextMenu({ ...image.data, isGif: gif })}
+					{@const menu = mediaContextMenu({ ...image.data, kind: gif ? 'gif' : 'video' })}
 					<!-- Меню GIF в карточке висит на слое поверх ролика: на ссылке на пост или на mediaCover -->
-					{@const overlaid = gif && variant !== 'page' && (mediaClick !== 'post' || !!gifLink)}
+					{@const overlaid = gif && variant !== 'page' && (mediaClick !== 'post' || !!mediaLink)}
 					<MediaGate media={image.data} kind={gif ? 'gif' : 'video'} fill {menu}>
 						<video
 							src={getLeonardoUrl(image.data.uuid, { format: 'mp4' })}
@@ -188,7 +189,7 @@
 						></video>
 						{#if overlaid}
 							{#if mediaClick === 'post'}
-								{@render gifLink?.(menu)}
+								{@render mediaLink?.(menu)}
 							{:else}
 								{@render mediaCover(image.data, true, menu)}
 							{/if}
@@ -204,7 +205,12 @@
 					/>
 				{/if}
 				{#if !evictMedia}
-					{@render mediaCover(image.data, false)}
+					{@const menu = mediaContextMenu({ ...image.data, kind: 'image' })}
+					{#if mediaClick === 'post'}
+						{@render mediaLink?.(menu)}
+					{:else}
+						{@render mediaCover(image.data, false, menu)}
+					{/if}
 				{/if}
 			{/if}
 		{/snippet}
@@ -228,23 +234,30 @@
 		{#if items.length > 1}
 			{@const tiles = items.slice(0, GALLERY_LIMIT)}
 			<figure class={figureClass(undefined)} id={anchorId}>
-				<!-- inert пропускает нажатие сквозь кадры к ссылке на пост -->
-				<div class={['media-gallery', `media-gallery--${tiles.length}`]} inert={covered || evictMedia || mediaClick === 'post'}>
+				<!-- Без mediaLink при 'post' inert пропускает нажатие сквозь кадры к ссылке на пост -->
+				<div class={['media-gallery', `media-gallery--${tiles.length}`]} inert={covered || evictMedia || (mediaClick === 'post' && !mediaLink)}>
 					{#each tiles as { image }, i}
 						{@const video = isAnimatedMedia(image)}
 						{@const more = i === GALLERY_LIMIT - 1 ? items.length - GALLERY_LIMIT : 0}
-						<button
+						<!-- Кнопка — только когда кадр открывает просмотр; иначе это рамка с меню, а нажатие получает mediaLink или никто -->
+						{@const opens = mediaClick === 'image'}
+						{@const menu = mediaContextMenu({ ...image.data, kind: video ? (isGifMedia(image) ? 'gif' : 'video') : 'image' })}
+						<svelte:element
+							this={opens ? 'button' : 'div'}
+							role={opens ? 'button' : 'group'}
 							class="media-gallery__tile"
 							style:background-color={image.data.color ? `#${image.data.color}` : undefined}
-							aria-label="{mediaClick === 'none' ? 'Кадр' : 'Открыть кадр'} {i + 1} из {items.length}{more ? `, ещё ${more}` : ''}"
-							disabled={mediaClick === 'none'}
-							onpointerenter={preloadLightbox}
-							onclick={() =>
-								openLightbox(
-									items.map(({ image, title }: any) => ({ ...image.data, video: isAnimatedMedia(image), caption: title })),
-									i,
-									tiles.map(({ image }: any) => thumbEls[image.data.uuid] ?? null)
-								)}
+							aria-label="{opens ? 'Открыть кадр' : 'Кадр'} {i + 1} из {items.length}{more ? `, ещё ${more}` : ''}"
+							onpointerenter={opens ? preloadLightbox : undefined}
+							onclick={opens
+								? () =>
+										openLightbox(
+											items.map(({ image, title }: any) => ({ ...image.data, video: isAnimatedMedia(image), caption: title })),
+											i,
+											tiles.map(({ image }: any) => thumbEls[image.data.uuid] ?? null)
+										)
+								: undefined}
+							{@attach mediaClick === 'post' && mediaLink ? undefined : menu}
 						>
 							{#if !evictMedia}
 								<img bind:this={thumbEls[image.data.uuid]} src={getLeonardoUrl(image.data.uuid, { width: 680, format: video ? 'jpg' : undefined })} alt="" loading="lazy" />
@@ -254,7 +267,10 @@
 							{:else if video}
 								<svg class="icon-play" width="48" height="48" aria-hidden="true"><use href="#andropov_play_default"></use></svg>
 							{/if}
-						</button>
+							{#if mediaClick === 'post' && !evictMedia}
+								{@render mediaLink?.(menu)}
+							{/if}
+						</svelte:element>
 					{/each}
 				</div>
 			</figure>
@@ -550,7 +566,7 @@
 		cursor: var(--gallery-cursor, pointer);
 	}
 
-	.media-gallery__tile:disabled {
+	div.media-gallery__tile {
 		cursor: default;
 	}
 
