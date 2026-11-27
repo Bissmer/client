@@ -132,6 +132,7 @@ export const dtfApiProvider = {
 
 	login,
 	loginByToken,
+	getUserHash: resolveUserHash,
 
 	async getMe(): Promise<CurrentUser> {
 		requireAuth();

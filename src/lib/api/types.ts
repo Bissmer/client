@@ -626,6 +626,8 @@ export interface ApiProvider {
 	setNotificationSettings?(values: Record<string, boolean>): Promise<NotificationChannel[]>;
 	subscribeWebPush?(sub: WebPushSubscription): Promise<void>;
 	unsubscribeWebPush?(endpoint: string): Promise<void>;
+	/** Хеш личного канала `mobile:{userHash}`; `undefined`, если сервер его не дал */
+	getUserHash?(): Promise<string | undefined>;
 	getIgnoredSubsites?(): Promise<IgnoredSubsite[]>;
 	setSubsiteIgnored?(subsiteId: number, ignored: boolean): Promise<void>;
 	setPostIgnored?(postId: number, ignored: boolean, source?: PostIgnoreSource): Promise<void>;

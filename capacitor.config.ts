@@ -28,6 +28,10 @@ const config: CapacitorConfig = {
 		Keyboard: {
 			resize: 'body',
 			resizeOnFullScreen: true
+		},
+		// Пуш при открытом приложении не показываем: колокольчик и так обновляется по сокету
+		PushNotifications: {
+			presentationOptions: []
 		}
 	}
 };

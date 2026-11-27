@@ -118,6 +118,8 @@ export const api = {
 	webPushKey: DTF_VAPID_PUBLIC_KEY,
 	subscribeWebPush: dtfApiProvider.subscribeWebPush,
 	unsubscribeWebPush: dtfApiProvider.unsubscribeWebPush,
+	/** Хеш личного канала `mobile:{userHash}`: по нему сервис пушей приложения слушает уведомления аккаунта */
+	getUserHash: dtfApiProvider.getUserHash,
 	getIgnoredSubsites: dtfApiProvider.getIgnoredSubsites,
 	setSubsiteIgnored: dtfApiProvider.setSubsiteIgnored,
 	setPostIgnored: dtfApiProvider.setPostIgnored,
