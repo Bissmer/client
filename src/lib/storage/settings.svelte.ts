@@ -20,6 +20,7 @@ export type AnimatedAvatarsMode = 'all' | 'hover' | 'off';
 export type RestoreScope = 'all' | 'moderator';
 export type RemarkView = 'text' | 'plain' | 'dot' | 'off';
 export type MediaAutoplay = 'always' | 'auto' | 'off';
+export type FeedMediaClick = 'image' | 'post' | 'none';
 
 export interface ProxyItem {
 	id: string;
@@ -82,6 +83,8 @@ export interface AppSettings {
 	videoAutoplay: MediaAutoplay;
 	/** GIF (ролики без звука) в постах и комментариях: грузить сразу или по нажатию на превью */
 	gifAutoplay: MediaAutoplay;
+	/** Нажатие на картинку, GIF или кадр галереи в карточке поста: 'image' (просмотр), 'post' (открыть пост), 'none' (ничего) */
+	feedMediaClick: FeedMediaClick;
 	/** Заметки о пользователях рядом с именем: 'text' (точка и текст), 'plain' (только текст), 'dot' (только точка), 'off' (не показывать) */
 	remarkView: RemarkView;
 	/** Выбранная иконка приложения и вкладки браузера: 'default' | 'bluer' | 'white' | 'custom' */
@@ -197,6 +200,7 @@ export const settings = persistedState<AppSettings>(
 		animatedAvatars: 'all',
 		videoAutoplay: 'auto',
 		gifAutoplay: 'auto',
+		feedMediaClick: 'post',
 		remarkView: 'text',
 		autoUpvoteComments: false,
 		restoreScope: 'all',

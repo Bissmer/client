@@ -449,8 +449,9 @@
 	opacity: 1;
 }
 
-/* Кнопка зума всегда поверх изображения и превью */
-:root[data-theme~="redtf"] .media-placeholder__zoom {
+/* Кнопка зума и заглушка нажатия всегда поверх изображения и превью */
+:root[data-theme~="redtf"] .media-placeholder__zoom,
+:root[data-theme~="redtf"] .media-placeholder__block {
 	z-index: 3;
 }
 

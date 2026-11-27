@@ -6,6 +6,7 @@ import { render } from 'svelte/server';
 import PostBlocks from './PostBlocks.svelte';
 import { activeTheme } from '../../index.svelte';
 import { getThemeSettings } from '../../settings.svelte';
+import { settings } from '$lib/storage/settings.svelte';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -24,6 +25,49 @@ it('собирает один медиаблок в галерею с пятью
 	expect(body).toContain('+2');
 	expect(body).not.toContain('photo-5');
 	expect(body).toContain('standalone');
+});
+
+describe('PostBlocks: нажатие на картинку в ленте (feedMediaClick)', () => {
+	afterEach(() => settings.patch({ feedMediaClick: 'post' }));
+
+	const blocks = [
+		{ type: 'media', data: { items: [{ image: { data: { uuid: 'single' } } }] } },
+		{ type: 'media', data: { items: [{ image: { data: { uuid: 'g1' } } }, { image: { data: { uuid: 'g2' } } }] } }
+	];
+	const card = () => render(PostBlocks, { props: { variant: 'card', blocks } }).body;
+	const tile = /<button[^>]*media-gallery__tile[^>]*>/;
+	const inertGallery = /<div class="media-gallery [^>]*\sinert/;
+
+	it('post: нажатие проходит к ссылке на пост', () => {
+		const body = card();
+		expect(body).toMatch(inertGallery);
+		expect(body).not.toContain('media-placeholder__zoom');
+		expect(body).not.toContain('media-placeholder__block');
+	});
+
+	it('image: и картинка, и кадры галереи открывают просмотр', () => {
+		settings.patch({ feedMediaClick: 'image' });
+		const body = card();
+		expect(body).not.toMatch(inertGallery);
+		expect(body).toContain('media-placeholder__zoom');
+		expect(body.match(tile)![0]).not.toContain('disabled');
+	});
+
+	it('none: нажатие гасится и на картинке, и на кадрах', () => {
+		settings.patch({ feedMediaClick: 'none' });
+		const body = card();
+		expect(body).not.toMatch(inertGallery);
+		expect(body).toContain('media-placeholder__block');
+		expect(body).not.toContain('media-placeholder__zoom');
+		expect(body.match(tile)![0]).toContain('disabled');
+	});
+
+	it('на странице поста настройка не действует', () => {
+		settings.patch({ feedMediaClick: 'none' });
+		const body = render(PostBlocks, { props: { variant: 'page', blocks } }).body;
+		expect(body).toContain('media-placeholder__zoom');
+		expect(body.match(tile)![0]).not.toContain('disabled');
+	});
 });
 
 describe('PostBlocks DTF link handling', () => {

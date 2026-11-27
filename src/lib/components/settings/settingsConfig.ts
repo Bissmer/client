@@ -11,6 +11,7 @@ import {
 	type RemarkView,
 	type ClientBadgesMode,
 	type CommentVirtualization,
+	type FeedMediaClick,
 	type MobileBadgesPosition,
 	type NestingMode,
 	type PlusBadgesMode,
@@ -452,6 +453,19 @@ const animatedAvatarsField: ChoiceField = {
 	]
 };
 
+const feedMediaClickField: ChoiceField = {
+	key: 'feedMediaClick',
+	type: 'radio',
+	title: 'Нажатие на картинку в ленте',
+	description: 'Для одиночных картинок, GIF и галерей в карточках постов. На странице поста картинка всегда открывается.',
+	default: 'post',
+	options: [
+		{ value: 'post', title: 'Открывать пост (по умолчанию)' },
+		{ value: 'image', title: 'Открывать картинку', description: 'Просмотр на весь экран, не уходя из ленты' },
+		{ value: 'none', title: 'Ничего не делать', description: 'Пост открывается нажатием на остальную часть карточки' }
+	]
+};
+
 const autoplayOptions = [
 	{ value: 'auto', title: 'Авто (по умолчанию)', description: 'Сразу, а если в системе включена экономия трафика, то по нажатию. Работает не во всех браузерах' },
 	{ value: 'always', title: 'Всегда', description: 'Ролик загружается и играет, как только появился на экране' },
@@ -660,6 +674,11 @@ export function buildDeclarativePages(
 					field: recommendationsField,
 					getValue: () => settings.value.recommendations,
 					setValue: (value) => settings.patch({ recommendations: value as RecommendationsMode })
+				},
+				{
+					field: feedMediaClickField,
+					getValue: () => settings.value.feedMediaClick,
+					setValue: (value) => settings.patch({ feedMediaClick: value as FeedMediaClick })
 				},
 				{
 					field: videoAutoplayField,

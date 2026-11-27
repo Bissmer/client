@@ -91,6 +91,7 @@ interface AppSettings {
 	animatedAvatars: 'all' | 'hover' | 'off';
 	videoAutoplay: 'always' | 'auto' | 'off'; // видео в постах и комментариях: сразу, сразу без экономии трафика в системе, по нажатию на превью
 	gifAutoplay: 'always' | 'auto' | 'off';   // то же для GIF (роликов без звука)
+	feedMediaClick: 'image' | 'post' | 'none'; // нажатие на картинку, GIF или кадр галереи в карточке поста
 	autoUpvoteComments: boolean;    // голос за себя при публикации комментария (как на Reddit)
 	appIcon: AppIconId;             // иконка приложения и вкладки
 	customIconData?: string | null; // пользовательская иконка

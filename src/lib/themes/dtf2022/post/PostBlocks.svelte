@@ -11,6 +11,7 @@
 	import { getLeonardoUrl, isAnimatedMedia, isGifMedia } from '$lib/api/utils';
 	import { resolve } from '$app/paths';
 	import { openDtfLink, openLightbox, preloadLightbox } from '$lib/navigation';
+	import { settings } from '$lib/storage/settings.svelte';
 	import { parseDtfUrl, dtfTargetToPath } from '$lib/dtfLinks';
 	import PostCard from './PostCard.svelte';
 	import UnknownBlock from '../UnknownBlock.svelte';
@@ -96,6 +97,9 @@
 		return () => observer.disconnect();
 	};
 
+	/** Что делает нажатие на картинку: на странице поста всегда просмотр, в карточке и встроенном посте — по настройке */
+	let mediaClick = $derived(variant === 'page' ? 'image' : settings.value.feedMediaClick);
+
 	let mediaInContent = $derived(variant === 'page' && themeSettings.postMediaWidth === 'content');
 
 	/** На странице поста горизонтальное медиа не ограничивается по высоте (см. media.ts) */
@@ -117,6 +121,28 @@
 		typeof window !== 'undefined' && Math.min(window.innerWidth, 1024) * (window.devicePixelRatio || 1) > 1024 ? 2048 : 1024;
 
 </script>
+
+<!--
+	Слой поверх одиночной картинки или GIF. Он выше ссылки на пост из PostCard; при 'post' слоя нет, и нажатие получает ссылка.
+-->
+{#snippet mediaCover(data: any, video: boolean, menu?: Attachment<HTMLElement>)}
+	{#if mediaClick === 'image'}
+		<button
+			class="media-placeholder__zoom"
+			aria-label="Открыть изображение"
+			onpointerenter={preloadLightbox}
+			onclick={(e) =>
+				openLightbox(
+					[{ ...data, video }],
+					0,
+					video ? undefined : (e.currentTarget.previousElementSibling as HTMLImageElement)
+				)}
+			{@attach menu}
+		></button>
+	{:else if mediaClick === 'none'}
+		<div class="media-placeholder__block" {@attach menu}></div>
+	{/if}
+{/snippet}
 
 <!--
 	Рамка (серые поля, если картинка уже колонки) → заглушка с пропорциями и цветом → img/video.
@@ -144,6 +170,8 @@
 				{#if !evictMedia}
 					{@const gif = isGifMedia(image)}
 					{@const menu = mediaContextMenu({ ...image.data, isGif: gif })}
+					<!-- Меню GIF в карточке висит на слое поверх ролика: на ссылке на пост или на mediaCover -->
+					{@const overlaid = gif && variant !== 'page' && (mediaClick !== 'post' || !!gifLink)}
 					<MediaGate media={image.data} kind={gif ? 'gif' : 'video'} fill {menu}>
 						<video
 							src={getLeonardoUrl(image.data.uuid, { format: 'mp4' })}
@@ -153,9 +181,15 @@
 							preload="metadata"
 							controls={!!image.data.has_audio}
 							{@attach fromAction(lazyVideo)}
-							{@attach gif && gifLink ? undefined : menu}
+							{@attach overlaid ? undefined : menu}
 						></video>
-						{#if gif && gifLink}{@render gifLink(menu)}{/if}
+						{#if overlaid}
+							{#if mediaClick === 'post'}
+								{@render gifLink?.(menu)}
+							{:else}
+								{@render mediaCover(image.data, true, menu)}
+							{/if}
+						{/if}
 					</MediaGate>
 				{/if}
 			{:else}
@@ -166,19 +200,8 @@
 						loading="lazy"
 					/>
 				{/if}
-				<!-- В ленте и во встроенном посте картинка открывает пост (ссылка поверх карточки), просмотр только на странице -->
-				{#if variant === 'page' && !evictMedia}
-					<button
-						class="media-placeholder__zoom"
-						aria-label="Открыть изображение"
-						onpointerenter={preloadLightbox}
-						onclick={(e) =>
-							openLightbox(
-								[image.data],
-								0,
-								e.currentTarget.previousElementSibling as HTMLImageElement
-							)}
-					></button>
+				{#if !evictMedia}
+					{@render mediaCover(image.data, false)}
 				{/if}
 			{/if}
 		{/snippet}
@@ -202,14 +225,16 @@
 		{#if items.length > 1}
 			{@const tiles = items.slice(0, GALLERY_LIMIT)}
 			<figure class={figureClass(undefined)} id={anchorId}>
-				<div class={['media-gallery', `media-gallery--${tiles.length}`]} inert={covered || evictMedia}>
+				<!-- inert пропускает нажатие сквозь кадры к ссылке на пост -->
+				<div class={['media-gallery', `media-gallery--${tiles.length}`]} inert={covered || evictMedia || mediaClick === 'post'}>
 					{#each tiles as { image }, i}
 						{@const video = isAnimatedMedia(image)}
 						{@const more = i === GALLERY_LIMIT - 1 ? items.length - GALLERY_LIMIT : 0}
 						<button
 							class="media-gallery__tile"
 							style:background-color={image.data.color ? `#${image.data.color}` : undefined}
-							aria-label={more ? `Открыть кадр ${i + 1} из ${items.length}, ещё ${more}` : `Открыть кадр ${i + 1} из ${items.length}`}
+							aria-label="{mediaClick === 'none' ? 'Кадр' : 'Открыть кадр'} {i + 1} из {items.length}{more ? `, ещё ${more}` : ''}"
+							disabled={mediaClick === 'none'}
 							onpointerenter={preloadLightbox}
 							onclick={() =>
 								openLightbox(
@@ -521,6 +546,10 @@
 		cursor: var(--gallery-cursor, pointer);
 	}
 
+	.media-gallery__tile:disabled {
+		cursor: default;
+	}
+
 	.media-gallery__tile img {
 		position: absolute;
 		inset: 0;
@@ -600,7 +629,8 @@
 	}
 
 	.media-placeholder__play,
-	.media-placeholder__zoom {
+	.media-placeholder__zoom,
+	.media-placeholder__block {
 		position: absolute;
 		inset: 0;
 		z-index: 2;
@@ -609,6 +639,10 @@
 
 	.media-placeholder__zoom {
 		cursor: zoom-in;
+	}
+
+	.media-placeholder__block {
+		cursor: default;
 	}
 
 	.icon-play {
