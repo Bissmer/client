@@ -43,7 +43,7 @@
 	import { feed } from '$lib/feed.svelte';
 	import { loadThemeStyles, themeSettingsSchema } from '$lib/themes/registry';
 	import { activeThemeSettings } from '$lib/themes/settings.svelte';
-	import { abortTransition, headerBottomOf, incomingReady, pageTransition, peekPanel, shouldTransition, startTransition } from '$lib/pageTransition.svelte';
+	import { abortTransition, headerBottomOf, holdIncoming, incomingReady, pageTransition, peekPanel, shouldTransition, startTransition } from '$lib/pageTransition.svelte';
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { donationAccount } from '$lib/api/donationAccount.svelte';
 	import { notifications } from '$lib/api/notifications.svelte';
@@ -215,7 +215,8 @@
 	$effect.pre(() => {
 		// Save scroll of the outgoing layer before DOM hides it
 		if (activeScrollId !== previousScrollId) {
-			const scroll = pendingScroll?.layer === previousScrollId ? pendingScroll.target : window.scrollY;
+			// Новая страница перехода ещё у верха окна сдвигом, окно стоит на старой: её прокрутка — 0
+			const scroll = pageTransition.isIncoming(previousScrollId) ? 0 : pendingScroll?.layer === previousScrollId ? pendingScroll.target : window.scrollY;
 			scrollPositions.set(previousScrollId, scroll);
 			const outgoing = document.querySelector(`[data-layer="${previousScrollId}"]`)?.firstElementChild as HTMLElement | null;
 			leaving = outgoing ? { layer: previousScrollId, rect: outgoing.getBoundingClientRect() } : undefined;
@@ -263,19 +264,22 @@
 			stopPendingScroll();
 			// Слой показал свайп «назад»: он уже стоит на месте, анимация появления не нужна
 			const landed = swipeBack.land(layer);
+			// Новая страница перехода встаёт к верху окна сдвигом, а окно прокрутится на неё в конце перехода
+			const incoming = pageTransition.isIncoming(layer);
+			if (incoming) holdIncoming(document.querySelector(`[data-layer="${layer}"]`)?.firstElementChild as HTMLElement | null);
 			// Сразу, до первой отрисовки слоя: иначе на кадр виден верх страницы. После tick позиция ставится ещё раз —
 			// SvelteKit при возврате по истории прокручивает сам и может перебить
-			if (Math.abs(window.scrollY - savedScroll) > 1) {
+			else if (Math.abs(window.scrollY - savedScroll) > 1) {
 				window.scrollTo({ top: savedScroll, left: 0, behavior: 'instant' });
 			}
 			tick().then(() => {
-				if (Math.abs(window.scrollY - savedScroll) > 1) {
+				if (!incoming && Math.abs(window.scrollY - savedScroll) > 1) {
 					window.scrollTo({ top: savedScroll, left: 0, behavior: 'instant' });
 				}
 
 				// Асинхронный контент (пост, комментарии, профиль) на первом кадре короче экрана и скролл сбивается браузером —
 				// доводим его по мере роста страницы
-				if (savedScroll > 0 && Math.abs(window.scrollY - savedScroll) > 1) {
+				if (!incoming && savedScroll > 0 && Math.abs(window.scrollY - savedScroll) > 1) {
 					startPendingScroll(layer, savedScroll);
 				}
 
@@ -288,11 +292,8 @@
 				// Если для входящего слоя запущен универсальный переход, анимацией занимается pageTransition
 				if (pageTransition.isIncoming(layer)) {
 					// Страницы без Reveal: запускаем их через incomingReady напрямую
-					const screen = document.querySelector(`[data-layer="${layer}"]`)?.firstElementChild as HTMLElement | null;
-					const hasReveal = Boolean(screen?.querySelector('.reveal'));
-					if (screen && !hasReveal) {
-						incomingReady(layer, screen);
-					}
+					const root = document.querySelector(`[data-layer="${layer}"]`)?.firstElementChild as HTMLElement | null;
+					if (root && !root.querySelector('.reveal')) incomingReady(layer, root);
 					return;
 				}
 
@@ -534,6 +535,12 @@
 			{/if}
 		{/each}
 
+		<!-- Клики по старому экрану во время перехода гасит перехватчик: pointer-events у корня длинной ленты
+		     пересчитывал стили всего её поддерева (Firefox) -->
+		{#if pageTransition.shield}
+			<div class="transition-shield" style:top="{pageTransition.shield.top}px" style:left="{pageTransition.shield.left}px" style:width="{pageTransition.shield.width}px"></div>
+		{/if}
+
 		<!-- Рядом со слоями: панель встаёт между старым экраном и выезжающим новым -->
 		{#if pageTransition.peeking}
 			<div class="transition-peek" {@attach peekPanel}>
@@ -634,7 +641,14 @@
 		overflow-x: clip;
 	}
 
-	/* Старый экран зафиксирован под ней (z-index 10), новый выезжает над ней (30) */
+	/* Над старым экраном, под новым (30) — там, где прежде стоял зафиксированный старый экран */
+	.transition-shield {
+		position: fixed;
+		bottom: 0;
+		z-index: 10;
+	}
+
+	/* Старый экран под ней, новый выезжает над ней (30) */
 	.transition-peek {
 		position: fixed;
 		inset: 0;

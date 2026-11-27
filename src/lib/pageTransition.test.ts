@@ -289,6 +289,38 @@ describe('pageTransition', () => {
 			abortTransition();
 		});
 
+		it('старый экран остаётся в потоке, новый стоит на месте приземления сдвигом, а в конце окно уходит на него', async () => {
+			const scrollTo = vi.fn();
+			vi.stubGlobal('window', { matchMedia: () => ({ matches: false }), innerHeight: 844, scrollY: 3000, scrollTo });
+			const outgoing = makeScreen(true, true);
+			const incoming = makeScreen(true, true);
+			// Лента прокручена на 3000, её верх — под шапкой на 56; новый экран в потоке после ленты
+			outgoing.getBoundingClientRect = () => ({ top: -2944, bottom: 3056, left: 0, width: 390, height: 6000 }) as DOMRect;
+			incoming.getBoundingClientRect = () => ({ top: 3100, left: 0, width: 390, height: 900 }) as DOMRect;
+
+			startTransition('__feed__', 'layer-8', outgoing);
+			// Корень ленты не выводится из потока и не теряет кликов: их гасит перехватчик поверх
+			expect(outgoing.style.position).toBeUndefined();
+			expect(outgoing.style.overflow).toBeUndefined();
+			expect(outgoing.style.pointerEvents).toBeUndefined();
+			expect(outgoing.style.clipPath).toBe('inset(2944px -100vw 2212px)');
+			expect(pageTransition.shield).toEqual({ top: 0, left: 0, width: 390 });
+
+			const ready = incomingReady('layer-8', incoming);
+			// Новый экран встал туда, где окажется при прокрутке 0: 56 − 3100. Окно пока на ленте
+			expect(incoming.style.position).toBe('relative');
+			expect(incoming.style.top).toBe('-3044px');
+			expect(scrollTo).not.toHaveBeenCalled();
+
+			outgoing.resolveAnims();
+			incoming.resolveAnims();
+			await ready;
+			expect(incoming.style.top).toBeUndefined();
+			expect(outgoing.layer!.toggleAttribute).toHaveBeenCalledWith('data-hidden', true);
+			expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
+			expect(pageTransition.shield).toBeNull();
+		});
+
 		it('incomingReady растягивает входящий экран до низа окна на время анимации и сбрасывает min-height после', async () => {
 			const outgoing = makeScreen(true, true);
 			const incoming = makeScreen(true, true);

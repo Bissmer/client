@@ -40,7 +40,14 @@ let failSafeTimer: ReturnType<typeof setTimeout> | undefined;
 
 let outgoingScreen: HTMLElement | null = null;
 let restoreIncoming: (() => void) | null = null;
-let unfreezeOutgoing: (() => void) | null = null;
+let restoreOutgoing: (() => void) | null = null;
+// Входящий экран, сдвинутый к верху окна (`holdIncoming`), и куда встанет его верх, когда окно прокрутится в 0
+let heldScreen: HTMLElement | null = null;
+let realignIncoming: (() => void) | null = null;
+let landingTop = 0;
+// Область старого экрана, где клики гасит перехватчик (его рисует layout): так было, пока экран фиксировался
+let shield = $state<{ top: number; left: number; width: number } | null>(null);
+let unblockScroll: (() => void) | null = null;
 
 let currentRecedeAnim: Animation | undefined;
 let currentWaitAnim: Animation | undefined;
@@ -146,10 +153,56 @@ export function freeze(screen: HTMLElement, rect: DOMRect, headerBottom: number)
 	};
 }
 
+const marginTop = (el: Element) => (typeof getComputedStyle === 'function' ? parseFloat(getComputedStyle(el).marginTop) || 0 : 0);
+
+// Пока идёт переход, окно не прокручивается: оно ещё стоит на старом экране, а тот обрезан по окну
+const stopScroll = (e: Event) => e.preventDefault();
+function blockScroll() {
+	if (typeof window === 'undefined' || !window.addEventListener) return null;
+	window.addEventListener('wheel', stopScroll, { passive: false });
+	window.addEventListener('touchmove', stopScroll, { passive: false });
+	return () => {
+		window.removeEventListener('wheel', stopScroll);
+		window.removeEventListener('touchmove', stopScroll);
+	};
+}
+
+/**
+ * Входящий экран смонтирован в потоке после старого (окно на старом экране): сдвигаем его туда, где он встанет, когда
+ * старый скроется, а окно прокрутится в 0. Место — то, что занимал старый экран, с поправкой на свой отступ сверху.
+ * Сдвиг — относительным позиционированием, а не transform: так содержимое выравнивается по пикселям как на месте,
+ * и в конце перехода текст не вздрагивает на пиксель
+ */
+export function holdIncoming(screen: HTMLElement | null | undefined) {
+	if (!active || !screen || screen === heldScreen) return;
+	releaseIncoming();
+	heldScreen = screen;
+	// position — до чтений: экран ещё не раскладывался, и смена позиционирования ничего не стоит
+	screen.style.position = 'relative';
+	let shift = landingTop + marginTop(screen) - screen.getBoundingClientRect().top;
+	screen.style.top = `${shift}px`;
+	// Старый экран над новым может поменять высоту (дорисовались карточки ниже окна, догрузилась лента), и новый уехал бы
+	// вместе с потоком. Место в потоке без анимаций даёт offsetTop: если оно сдвинулось относительно окна, сдвиг возвращаем
+	const at = screen.offsetTop - (window.scrollY || 0);
+	realignIncoming = () => {
+		const moved = screen.offsetTop - (window.scrollY || 0) - at;
+		if (Math.abs(moved) < 1) return;
+		shift -= moved;
+		screen.style.top = `${shift}px`;
+	};
+}
+
+function releaseIncoming() {
+	realignIncoming = null;
+	heldScreen?.style.removeProperty('position');
+	heldScreen?.style.removeProperty('top');
+	heldScreen = null;
+}
+
 /** Запустить переход от старого слоя к новому */
 export function startTransition(fromId: string, toId: string, screenEl: HTMLElement) {
-	// Страницу открыли поверх ещё едущей: прежний переход обрывается, а его старый экран прячется сразу. Иначе
-	// он вернулся бы в поток до смены слоёв, сдвинул новый экран вниз и тот заморозился бы не на своём месте
+	// Страницу открыли поверх ещё едущей: прежний переход обрывается, его старый экран прячется сразу, а окно встаёт
+	// на верх прежней новой страницы. Иначе старый экран остался бы в потоке над ней
 	cleanup(active);
 
 	if (!shouldTransition()) return;
@@ -170,14 +223,39 @@ export function startTransition(fromId: string, toId: string, screenEl: HTMLElem
 	const winHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
 	const visibleHeight = Math.max(100, winHeight - top);
 
-	unfreezeOutgoing = freeze(screenEl, rect, headerBottom);
-
-	// Оптический центр масштабирования по оси глубины Z
-	screenEl.style.transformOrigin = `50% ${Math.round(visibleHeight * 0.4)}px`;
+	// Старый экран остаётся в потоке, и окно до конца перехода не прокручивается: новый экран встаёт к верху окна сдвигом
+	// (`holdIncoming`). Смена position/overflow/pointer-events у корня длинной ленты стоила вынужденной раскладки всей ленты
+	// (телефон) и пересоздания её фреймов (Firefox). Видимую часть держит обрезка — как прежде окно зафиксированного экрана;
+	// по бокам она с запасом, чтобы не срезать тень и ореол размытия
+	const clipTop = top - rect.top;
+	const scroll = typeof window !== 'undefined' ? window.scrollY || 0 : 0;
+	// `dy` — на сколько окно сдвинула привязка прокрутки (scroll anchoring), сам переход его не двигает
+	const clip = (height: number, dy: number) => `inset(${clipTop + dy}px -100vw ${Math.max(0, height - clipTop - dy - (winHeight - top))}px)`;
+	const style = screenEl.style;
+	const prev = { clipPath: style.clipPath, transformOrigin: style.transformOrigin, willChange: style.willChange };
+	Object.assign(style, {
+		clipPath: clip(rect.height, 0),
+		// Оптический центр масштабирования по оси глубины Z
+		transformOrigin: `50% ${Math.round(clipTop + visibleHeight * 0.4)}px`,
+		willChange: 'transform, opacity'
+	});
+	// Высота старого экрана в потоке может поменяться: обрезка идёт за его видимой частью, новый экран остаётся на месте
+	const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(([entry]) => {
+		style.clipPath = clip(entry.borderBoxSize?.[0]?.blockSize ?? screenEl.offsetHeight, (window.scrollY || 0) - scroll);
+		realignIncoming?.();
+	}) : undefined;
+	observer?.observe(screenEl);
+	restoreOutgoing = () => {
+		observer?.disconnect();
+		Object.assign(style, prev);
+	};
+	landingTop = rect.top + scroll - marginTop(screenEl);
+	shield = { top, left: rect.left, width: rect.width };
+	unblockScroll = blockScroll();
 
 	// Предохранитель от зависания при упавшей сети
 	failSafeTimer = setTimeout(() => {
-		if (active) abortTransition();
+		if (active) abortTransition(true);
 	}, FAIL_SAFE_TIMEOUT);
 
 	const motion = activeTheme.motion;
@@ -250,6 +328,8 @@ export async function incomingReady(layerId: string, incomingScreen: HTMLElement
 	}
 
 	clearTimers(false);
+	// Обычно layout уже сдвинул экран при монтировании; здесь — если корень экрана появился позже
+	holdIncoming(incomingScreen);
 
 	// Останавливаем дыхание
 	if (currentBreatheAnim) {
@@ -286,8 +366,8 @@ export async function incomingReady(layerId: string, incomingScreen: HTMLElement
 		const visibleHeight = Math.max(100, winHeight - visibleTop);
 		const originY = Math.round(visibleHeight * 0.4);
 
+		// position: relative уже поставил holdIncoming и снимет его в конце перехода
 		incomingScreen.style.zIndex = '30';
-		incomingScreen.style.position = 'relative';
 		incomingScreen.style.minHeight = `${visibleHeight}px`;
 		incomingScreen.style.transformOrigin = `50% ${originY}px`;
 		incomingScreen.style.willChange = 'transform, opacity';
@@ -311,7 +391,7 @@ export async function incomingReady(layerId: string, incomingScreen: HTMLElement
 		// Сбрасывает и cleanup: отклонённый позже `finished` затёр бы стили, которые экрану выставил следующий переход
 		restoreIncoming = () => {
 			restoreIncoming = null;
-			for (const p of ['z-index', 'position', 'min-height', 'transform-origin', 'will-change', 'filter']) incomingScreen.style.removeProperty(p);
+			for (const p of ['z-index', 'min-height', 'transform-origin', 'will-change', 'filter']) incomingScreen.style.removeProperty(p);
 		};
 		if (currentIncomingAnim) promises.push(currentIncomingAnim.finished.then(() => restoreIncoming?.(), () => {}));
 	}
@@ -355,12 +435,16 @@ export async function incomingReady(layerId: string, incomingScreen: HTMLElement
 	cleanup(true);
 }
 
-/** Отмена перехода при нажатии «Назад» до завершения */
-export function abortTransition() {
+/**
+ * Отмена перехода при нажатии «Назад» до завершения. `stay` — новая страница остаётся (сбой сети): в конце окно
+ * прокрутится на неё. Иначе её уводит закрытие, и сдвиг снимается сразу: `leavePage` ставит её на место сам
+ */
+export function abortTransition(stay = false) {
 	if (!active || !outgoingScreen) return;
 
 	const epoch = ++transitionEpoch;
 	clearTimers();
+	if (!stay) releaseIncoming();
 	// Возврат начинается с того вида, до которого старый экран успел уйти, а не со скачка на место
 	try {
 		currentRecedeAnim?.commitStyles?.();
@@ -435,14 +519,18 @@ function cleanup(hideOutgoing = false) {
 		outgoingScreen.style.removeProperty('filter');
 		outgoingScreen.style.removeProperty('transform');
 		outgoingScreen.style.removeProperty('opacity');
-		outgoingScreen.style.removeProperty('transform-origin');
-		outgoingScreen.style.removeProperty('will-change');
 	}
+	restoreOutgoing?.();
+	restoreOutgoing = null;
+	shield = null;
+	unblockScroll?.();
+	unblockScroll = null;
 
-	if (unfreezeOutgoing) {
-		unfreezeOutgoing();
-		unfreezeOutgoing = null;
-	}
+	// Новая страница остаётся: старая уже скрыта (или скроется в этом же сбросе), окно переходит на верх новой
+	const land = hideOutgoing || heldScreen !== null;
+	releaseIncoming();
+	if (land && typeof window !== 'undefined') window.scrollTo?.({ top: 0, left: 0, behavior: 'instant' });
+
 	if (typeof document !== 'undefined') {
 		document.documentElement.removeAttribute('data-transitioning');
 		// Видео стартуют кадром позже, чтобы не совпасть с монтированием комментариев
@@ -482,6 +570,10 @@ export const pageTransition = {
 	/** Расчётный прогресс ожидания для панели, 0…1; 1 — страница готова и сейчас выедет */
 	get progress() {
 		return progress;
+	},
+	/** Где layout держит перехватчик кликов поверх старого экрана (`null` — перехода нет) */
+	get shield() {
+		return shield;
 	},
 	isOutgoing(id: string) {
 		return active && outgoingId === id;
