@@ -45,7 +45,7 @@ export function buildMediaContextMenu({ uuid, width, height, size, isGif = false
 
 	items.push({
 		id: 'download',
-		label: isGif ? 'Сохранить GIF' : 'Сохранить видео',
+		label: 'Сохранить на устройство',
 		icon: 'ui_download',
 		async action() {
 			try {
