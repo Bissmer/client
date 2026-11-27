@@ -188,8 +188,8 @@
 		display: flex;
 		justify-content: center;
 		align-items: center;
-		/* Делает иконку контейнером для круга ::before */
-		transform: translateZ(0);
+		/* Круг ::before и анимации остаются внутри иконки. Без transform: иначе каждая иконка ленты — свой слой композитора */
+		isolation: isolate;
 	}
 
 	.post-button__custom-icon {
