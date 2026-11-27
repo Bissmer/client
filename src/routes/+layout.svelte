@@ -16,7 +16,7 @@
 	import LightboxOverlay from '$lib/components/overlays/LightboxOverlay.svelte';
 	import SupportOverlay from '$lib/components/overlays/SupportOverlay.svelte';
 	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import { openDtfUrl, overlayReuser, preloadLightbox } from '$lib/navigation';
+	import { layerHiding, openDtfUrl, overlayReuser, preloadLightbox } from '$lib/navigation';
 	import ModalShell from '$lib/components/overlays/ModalShell.svelte';
 	import { dotsAtRest, hideSplash, holdSplash, introDone, showWelcomeBackdrop } from '$lib/splash';
 	import { nextPaint, pageReady } from '$lib/ready';
@@ -117,9 +117,9 @@
 	// Determine the topmost 'page' overlay. Layers beneath it should be hidden.
 	let topmostPageOverlayIndex = $derived(overlays.findLastIndex(o => o.presentation === 'page'));
 
-	// Слой прямо под верхней страницей: его показывают закрытие и свайп «назад», поэтому только он хранит раскладку
+	// Слой прямо под верхней страницей: его показывают закрытие и свайп «назад», поэтому он хранит раскладку
 	let underLayer = $derived(topmostPageOverlayIndex < 0 ? undefined : (overlays.slice(0, topmostPageOverlayIndex).findLast(o => o.presentation === 'page')?.id ?? '__feed__'));
-	const hiddenAs = (layer: string, shown: boolean) => (shown ? undefined : layer === underLayer ? 'under' : 'deep');
+	const hiddenAs = (layer: string, type: 'feed' | App.OverlayState['type'], shown: boolean) => (shown ? undefined : layerHiding(type, layer === underLayer));
 
 	// Метка у детей слоя, по которой его прячет CSS. С `> *` Chrome при каждом показе слоя пересчитывал стили всего его
 	// поддерева (страница с 1000 комментариев — десятки тысяч элементов, секунды на телефоне): по универсальному селектору
@@ -520,7 +520,7 @@
 		<div
 			class="layer"
 			data-layer="__feed__"
-			data-hidden={hiddenAs('__feed__', pageTransition.isOutgoing('__feed__') || topmostPageOverlayIndex < 0 || swipeBack.preview === '__feed__')}
+			data-hidden={hiddenAs('__feed__', 'feed', pageTransition.isOutgoing('__feed__') || topmostPageOverlayIndex < 0 || swipeBack.preview === '__feed__')}
 			{@attach markLayerRoots}
 		>
 			{@render children()}
@@ -531,7 +531,7 @@
 				<div
 					class="layer overlay-wrapper"
 					data-layer={overlay.id}
-					data-hidden={hiddenAs(overlay.id, pageTransition.isOutgoing(overlay.id) || index >= topmostPageOverlayIndex || swipeBack.preview === overlay.id)}
+					data-hidden={hiddenAs(overlay.id, overlay.type, pageTransition.isOutgoing(overlay.id) || index >= topmostPageOverlayIndex || swipeBack.preview === overlay.id)}
 					style:visibility={pageTransition.isIncoming(overlay.id) && pageTransition.incomingHidden ? 'hidden' : 'visible'}
 					out:leavePage|global
 					{@attach markLayerRoots}
@@ -611,9 +611,10 @@
 		display: contents;
 	}
 
-	/* Слой прямо под страницей не рисуется и не занимает места, но браузер хранит его раскладку: закрытие страницы
-	   показывает его без пересчёта. Из потока он выведен, чтобы его поля не сдвигали страницу; раскладка содержимого
-	   при этом не пересчитывается, пока слой скрыт. Слои глубже раскладку не держат: её память на каждый слой не нужна */
+	/* Скрытый слой `under` не рисуется и не занимает места, но браузер хранит его раскладку: показ обходится без
+	   пересчёта. Из потока он выведен, чтобы его поля не сдвигали страницу; раскладка содержимого при этом не
+	   пересчитывается, пока слой скрыт. Таких слоёв может быть несколько. Прочие страницы глубже (`deep`) раскладку
+	   не держат: её память на каждый промежуточный слой не нужна */
 	.layer[data-hidden] > :global([data-layer-root]) {
 		content-visibility: hidden;
 		position: absolute;

@@ -166,6 +166,15 @@ export function isOnTop(type: 'feed' | 'notifications' | 'account' | 'messages')
 	return top ? top.type === type : page.route?.id === `/${type}`;
 }
 
+/**
+ * Как спрятать слой под верхней страницей. `under` — не рисуется, но браузер хранит раскладку, и показ обходится без
+ * пересчёта; `deep` — раскладка не хранится. Её держат слой прямо под страницей (его показывают закрытие и свайп «назад»),
+ * лента и разделы нижней панели: к ним возвращаются чаще всего, а строить длинную ленту заново на телефоне — секунды
+ */
+export function layerHiding(type: 'feed' | App.OverlayState['type'], directlyUnder: boolean): 'under' | 'deep' {
+	return directlyUnder || type === 'feed' || type === 'notifications' || type === 'account' || type === 'messages' ? 'under' : 'deep';
+}
+
 /** Что сейчас активно в боковой панели: одна из лент или открытый профиль/подсайт. Поверх постов сохраняется подложка. */
 export function getSidebarActive(): { feed?: FeedName; profileId?: string } {
 	const overlays = page.state.overlays as App.OverlayState[] | undefined;
