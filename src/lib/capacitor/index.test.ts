@@ -52,10 +52,13 @@ vi.mock('@capacitor/app', () => ({
 }));
 
 // Простые функции, а не vi.fn(): vi.restoreAllMocks() в beforeEach не должен их сбрасывать
-const pushListeners = vi.hoisted(() => ({ actionPerformed: undefined as undefined | ((e: unknown) => void) }));
+const pushListeners = vi.hoisted(() => ({
+	actionPerformed: undefined as undefined | ((e: unknown) => void),
+	channels: [] as string[]
+}));
 vi.mock('@capacitor/push-notifications', () => ({
 	PushNotifications: {
-		createChannel: () => Promise.resolve(),
+		createChannel: ({ id }: { id: string }) => (pushListeners.channels.push(id), Promise.resolve()),
 		addListener: (name: string, listener: (e: unknown) => void) => {
 			if (name === 'pushNotificationActionPerformed') pushListeners.actionPerformed = listener;
 			return Promise.resolve({ remove() {} });
@@ -125,7 +128,10 @@ describe('Capacitor bridge', () => {
 		appMocks.isNativePlatform.mockReturnValue(true);
 		vi.stubGlobal('window', { history: { length: 1 } });
 		vi.stubGlobal('document', { addEventListener: vi.fn(), documentElement: { dataset: {} } });
+		pushListeners.channels.length = 0;
 		(await import('./index')).initCapacitor();
+		// Эти id выбирает сервис пушей
+		expect(pushListeners.channels).toEqual(['dtf_replies', 'dtf_reactions', 'dtf_subscriptions', 'dtf_notifications']);
 		const tap = (data?: unknown) => pushListeners.actionPerformed!({ actionId: 'tap', notification: { data } });
 
 		mocks.openDtfUrl.mockReturnValue(true);

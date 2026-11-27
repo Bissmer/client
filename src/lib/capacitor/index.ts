@@ -143,15 +143,25 @@ export async function handleAppUrl(url: string): Promise<boolean> {
 	return false;
 }
 
-/** Канал Android, в который сервис пушей кладёт уведомления (его id зашит в сообщениях и в манифесте) */
-const PUSH_CHANNEL_ID = 'dtf_notifications';
+/**
+ * Каналы Android по видам уведомлений: сервис пушей выбирает канал по id, эти же id зашиты у него.
+ * `dtf_notifications` — «Другое» и канал по умолчанию в манифесте. Звук и вибрацию существующего канала
+ * не изменить, а важность код может только понизить, пока пользователь не менял настройки канала.
+ */
+const PUSH_CHANNELS = [
+	{ id: 'dtf_replies', name: 'Ответы и упоминания', importance: 4 },
+	{ id: 'dtf_reactions', name: 'Реакции', importance: 2 },
+	{ id: 'dtf_subscriptions', name: 'Подписки', importance: 3 },
+	{ id: 'dtf_notifications', name: 'Другое', importance: 3 }
+] as const;
 
 /**
- * Канал уведомлений и нажатие на пуш. Слушатель ставится рано: при холодном старте нажатие приходит сразу после запуска.
+ * Каналы уведомлений и нажатие на пуш. Слушатель ставится рано: при холодном старте нажатие приходит сразу после запуска.
  * Сервис пушей кладёт в `data.url` путь reDTF (пост, комментарий или `/notifications`).
  */
 function initPush(): void {
-	PushNotifications.createChannel({ id: PUSH_CHANNEL_ID, name: 'Уведомления DTF', importance: 4 }).catch(() => {});
+	// Без `visibility` плагин объявляет канал публичным для экрана блокировки; 0 — «скрывать конфиденциальное»
+	for (const channel of PUSH_CHANNELS) PushNotifications.createChannel({ ...channel, visibility: 0 }).catch(() => {});
 	PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
 		const url = notification.data?.url;
 		handleAppUrl(typeof url === 'string' && url ? url : '/notifications').catch(() => {});
