@@ -166,13 +166,17 @@ export function isOnTop(type: 'feed' | 'notifications' | 'account' | 'messages')
 	return top ? top.type === type : page.route?.id === `/${type}`;
 }
 
+/** Сколько страниц под верхней держат раскладку: к ним «Назад» возвращает мгновенно */
+export const UNDER_BUDGET = 4;
+
 /**
  * Как спрятать слой под верхней страницей. `under` — не рисуется, но браузер хранит раскладку, и показ обходится без
- * пересчёта; `deep` — раскладка не хранится. Её держат слой прямо под страницей (его показывают закрытие и свайп «назад»),
- * лента и разделы нижней панели: к ним возвращаются чаще всего, а строить длинную ленту заново на телефоне — секунды
+ * пересчёта; `deep` — раскладка не хранится. `depth` — сколько страниц до верхней (1 — прямо под ней). Раскладку держат
+ * ближайшие к верху страницы (их показывают закрытие и свайп «назад»), лента и разделы нижней панели: к ним возвращаются
+ * чаще всего, а строить длинную ленту заново на телефоне — секунды
  */
-export function layerHiding(type: 'feed' | App.OverlayState['type'], directlyUnder: boolean): 'under' | 'deep' {
-	return directlyUnder || type === 'feed' || type === 'notifications' || type === 'account' || type === 'messages' ? 'under' : 'deep';
+export function layerHiding(type: 'feed' | App.OverlayState['type'], depth: number): 'under' | 'deep' {
+	return depth <= UNDER_BUDGET || type === 'feed' || type === 'notifications' || type === 'account' || type === 'messages' ? 'under' : 'deep';
 }
 
 /** Что сейчас активно в боковой панели: одна из лент или открытый профиль/подсайт. Поверх постов сохраняется подложка. */

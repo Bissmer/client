@@ -18,7 +18,7 @@ vi.mock('$app/navigation', () => ({
 
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
-import { getPostPath, getPostShareUrl, getSettingsPath, getSidebarActive, pushSubstate, popSubstate, closeOverlay, resetSubstates, clearSubstates, openOverlay, openPost, openSearch, openDtfUrl, openDtfLink, openLightbox, takeLightboxOrigins, overlayReuser, isOnTop, layerHiding } from './navigation';
+import { getPostPath, getPostShareUrl, getSettingsPath, getSidebarActive, pushSubstate, popSubstate, closeOverlay, resetSubstates, clearSubstates, openOverlay, openPost, openSearch, openDtfUrl, openDtfLink, openLightbox, takeLightboxOrigins, overlayReuser, isOnTop, layerHiding, UNDER_BUDGET } from './navigation';
 import { settings } from './storage/settings.svelte';
 import { embedToPost } from './api/embed';
 import { clearPostCache, peekPost } from './postCache';
@@ -406,10 +406,11 @@ describe('navigation', () => {
 		mockPageState.overlays = [];
 	});
 
-	it('layerHiding: лента и разделы панели хранят раскладку на любой глубине, прочие страницы — только прямо под верхней', () => {
-		for (const type of ['feed', 'notifications', 'account', 'messages'] as const) expect(layerHiding(type, false)).toBe('under');
-		expect(layerHiding('profile', false)).toBe('deep');
-		expect(layerHiding('post', true)).toBe('under');
+	it('layerHiding: лента и разделы панели хранят раскладку на любой глубине, прочие страницы — в пределах бюджета', () => {
+		for (const type of ['feed', 'notifications', 'account', 'messages'] as const) expect(layerHiding(type, 20)).toBe('under');
+		expect(layerHiding('post', 1)).toBe('under');
+		expect(layerHiding('profile', UNDER_BUDGET)).toBe('under');
+		expect(layerHiding('profile', UNDER_BUDGET + 1)).toBe('deep');
 	});
 
 	it('getSidebarActive определяет ленту, подсайт, их сохранение под постом и сброс на других экранах', () => {

@@ -118,9 +118,9 @@
 	// Determine the topmost 'page' overlay. Layers beneath it should be hidden.
 	let topmostPageOverlayIndex = $derived(overlays.findLastIndex(o => o.presentation === 'page'));
 
-	// Слой прямо под верхней страницей: его показывают закрытие и свайп «назад», поэтому он хранит раскладку
-	let underLayer = $derived(topmostPageOverlayIndex < 0 ? undefined : (overlays.slice(0, topmostPageOverlayIndex).findLast(o => o.presentation === 'page')?.id ?? '__feed__'));
-	const hiddenAs = (layer: string, type: 'feed' | App.OverlayState['type'], shown: boolean) => (shown ? undefined : layerHiding(type, layer === underLayer));
+	// Лента и страницы до верхней, снизу вверх: расстояние до верха решает, хранит ли слой раскладку
+	let pageLayers = $derived(['__feed__', ...overlays.slice(0, topmostPageOverlayIndex + 1).filter(o => o.presentation === 'page').map(o => o.id)]);
+	const hiddenAs = (layer: string, type: 'feed' | App.OverlayState['type'], shown: boolean) => (shown ? undefined : layerHiding(type, pageLayers.length - 1 - pageLayers.indexOf(layer)));
 
 	// Метка у детей слоя, по которой его прячет CSS. С `> *` Chrome при каждом показе слоя пересчитывал стили всего его
 	// поддерева (страница с 1000 комментариев — десятки тысяч элементов, секунды на телефоне): по универсальному селектору
