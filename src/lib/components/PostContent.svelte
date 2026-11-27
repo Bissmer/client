@@ -115,12 +115,15 @@
 		}
 	}
 
+	// Кадром позже конца анимации: уборка перехода и монтирование комментариев в одной задаче рвали её последний кадр
 	function onReveal() {
-		postShown = true;
-		if (pendingRefresh && pendingRefresh !== post) {
-			post = pendingRefresh;
-			pendingRefresh = undefined;
-		}
+		nextPaint().then(() => {
+			postShown = true;
+			if (pendingRefresh && pendingRefresh !== post) {
+				post = pendingRefresh;
+				pendingRefresh = undefined;
+			}
+		});
 	}
 
 	let commentsTarget = $derived(

@@ -54,6 +54,9 @@
 		CHUNK_SIZE
 	);
 	onDestroy(chunks.stop);
+	let revealed = false;
+	let markRevealed: () => void;
+	const untilRevealed = new Promise<void>((done) => (markRevealed = done));
 
 	function loadPosts(reset = false): Promise<boolean> {
 		const currentId = resolvedProfileId;
@@ -81,7 +84,12 @@
 				allPosts = appendUnique(allPosts, result.items, postKey);
 				hasMore = result.items.length > 0 && result.lastId != null;
 				cursor = hasMore ? { lastId: result.lastId!, lastSortingValue: result.lastSortingValue ?? 0 } : undefined;
-				const promise = chunks.run();
+				let promise = chunks.run();
+				// Первая порция — сразу, остальные — после анимации появления профиля: карточки в её кадрах рвут движение
+				if (!revealed && chunks.pending) {
+					chunks.stop();
+					promise = untilRevealed.then(() => (id === requestId ? chunks.run() : false));
+				}
 				loadingPosts = false;
 				return await promise;
 			} catch (e) {
@@ -141,7 +149,14 @@
 
 <div class="profile-screen">
 	<ScreenBar screen="profile" {profile} />
-	<Reveal ready={profile !== undefined || profileError !== undefined} anim="contentIn">
+	<Reveal
+		ready={profile !== undefined || profileError !== undefined}
+		anim="contentIn"
+		onreveal={() => {
+			revealed = true;
+			markRevealed();
+		}}
+	>
 	{#if profile}
 		{@const loaded = profile}
 			<ThemeLoader
