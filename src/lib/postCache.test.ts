@@ -104,16 +104,16 @@ describe('postCache', () => {
 		expect(result).toBe(stalePost);
 	});
 
-	it('LRU вытесняет старые посты при превышении лимита (100)', () => {
-		for (let i = 1; i <= 105; i++) {
+	it('LRU вытесняет старые посты при превышении лимита (1000)', () => {
+		for (let i = 1; i <= 1005; i++) {
 			cachePost(makePost(i));
 		}
 		// Первые 5 должны быть вытеснены
 		for (let i = 1; i <= 5; i++) {
 			expect(peekPost(i)).toBeUndefined();
 		}
-		// 6..105 на месте
-		for (let i = 6; i <= 105; i++) {
+		// 6..1005 на месте
+		for (let i = 6; i <= 1005; i++) {
 			expect(peekPost(i)).toBeDefined();
 		}
 	});
