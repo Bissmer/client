@@ -223,6 +223,8 @@ describe('notifications store: realtime и серверный счётчик', (
 		filterSettings.patch({ users: [{ id: 999, name: 'Blocked' }] });
 		vi.mocked(api.getNotifications).mockResolvedValue([makeNotification(1), makeNotification(2, { userIds: [999] })]);
 
+		const allRead = vi.fn();
+		notifications.onAllRead(allRead);
 		notifications.connect();
 		await notifications.load();
 		capturedOnUpdate?.({ type: 4, unread: 2 });
@@ -245,9 +247,11 @@ describe('notifications store: realtime и серверный счётчик', (
 
 		await notifications.markRead([1]);
 		expect(api.markNotificationsRead).toHaveBeenCalledTimes(2);
+		expect(allRead).not.toHaveBeenCalled();
 
 		await notifications.markRead();
 		expect(api.markAllNotificationsRead).toHaveBeenCalledTimes(1);
+		expect(allRead).toHaveBeenCalledTimes(1);
 		expect(notifications.canMarkAll).toBe(false);
 		expect(notifications.unread).toBe(2);
 	});

@@ -1,6 +1,7 @@
 import { untrack } from 'svelte';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { api } from '$lib/api/index.svelte';
+import { notifications } from '$lib/api/notifications.svelte';
 import { isNative } from '$lib/capacitor';
 import { deleteDevice, pushRegistryConfigured, registerDevice, RegistryError, type DeviceRecord } from '$lib/pushRegistry';
 import { authStorage } from '$lib/storage/auth.svelte';
@@ -113,21 +114,51 @@ async function checkPermission() {
 	return permission === 'granted';
 }
 
-let watchingNetwork = false;
+/**
+ * Всё прочитано в самом приложении — шторку можно очистить. Только пока приложение на экране:
+ * там пуши не показываются, а в фоне список, запрошенный по событию сокета, может отстать от свежего пуша.
+ */
+function dismissAll() {
+	if (globalThis.document?.visibilityState === 'hidden') return;
+	PushNotifications.removeAllDeliveredNotifications().catch((e) => console.warn('[push] Не удалось убрать уведомления:', e));
+}
+
+/**
+ * Запуск и возврат в приложение: если новых уведомлений у DTF не осталось (посмотрели здесь или на dtf.ru),
+ * показанные пуши устарели. Список не запрашиваем: это обнулило бы счётчик колокольчика.
+ * Снимается только то, что висело до запроса счётчика: пуш, пришедший во время запроса, остаётся.
+ */
+async function dismissSeen() {
+	if (!authStorage.isAuthenticated) return;
+	try {
+		const { notifications: delivered } = await PushNotifications.getDeliveredNotifications();
+		if (delivered.length && (await api.getNotificationsUnreadCount()) === 0) {
+			await PushNotifications.removeDeliveredNotifications({ notifications: delivered });
+		}
+	} catch (e) {
+		console.warn('[push] Не удалось убрать уведомления:', e);
+	}
+}
+
+let watching = false;
 
 export const nativePush = {
 	get supported() { return isNative() && pushRegistryConfigured(); },
 	get permission() { return permission; },
 	get subscribed() { return device.value !== null; },
 
-	/** При запуске: состояние разрешения и недоставленные удаления; с сетью они доотправляются и позже */
+	/** При запуске: состояние разрешения, недоставленные удаления (с сетью они доотправляются и позже) и уборка шторки */
 	async refresh() {
 		if (!this.supported) return;
-		if (!watchingNetwork) {
-			watchingNetwork = true;
+		if (!watching) {
+			watching = true;
 			globalThis.addEventListener?.('online', () => void flushPending());
+			globalThis.document?.addEventListener('visibilitychange', () => {
+				if (globalThis.document.visibilityState === 'visible') void dismissSeen();
+			});
+			notifications.onAllRead(dismissAll);
 		}
-		await Promise.all([checkPermission(), flushPending()]);
+		await Promise.all([checkPermission(), flushPending(), dismissSeen()]);
 	},
 
 	/** Переключатель в настройках: запоминает желание и регистрирует или снимает это устройство */

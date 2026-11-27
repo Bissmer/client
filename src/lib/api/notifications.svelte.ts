@@ -32,6 +32,12 @@ let visible = 0;
 let running: Promise<void> | undefined;
 let unsubscribe: (() => void) | undefined;
 let channel: BroadcastChannel | undefined;
+let allReadListener: (() => void) | undefined;
+
+/** В загруженном или отмеченном списке непрочитанных не осталось */
+function reportAllRead() {
+	if (all.every((n) => n.isRead)) allReadListener?.();
+}
 
 function currentUserId(): number | undefined {
 	return untrack(() => currentUser.value?.id);
@@ -98,7 +104,10 @@ async function run(): Promise<void> {
 			loaded = true;
 			unread = 0; // запрос списка сам обнуляет серверный счётчик
 			fresher++;
-			if (!stale) postSync({ type: 'loaded', items: next });
+			if (!stale) {
+				postSync({ type: 'loaded', items: next });
+				reportAllRead();
+			}
 		} while (stale);
 	} catch (e) {
 		if (mine !== epoch) return;
@@ -181,6 +190,11 @@ export const notifications = {
 
 	load,
 
+	/** Кому сообщать, что после загрузки списка или отметки прочитанным непрочитанных не осталось. Один слушатель */
+	onAllRead(listener: () => void) {
+		allReadListener = listener;
+	},
+
 	/** Отметить прочитанными: сразу у себя, на сервере — следом. Без аргументов — все, включая скрытые фильтром */
 	async markRead(ids?: number[]): Promise<void> {
 		const mine = epoch;
@@ -191,7 +205,10 @@ export const notifications = {
 		setRead(true);
 		try {
 			await (ids ? api.markNotificationsRead([...changed]) : api.markAllNotificationsRead());
-			if (mine === epoch) postSync({ type: 'markRead', ids: ids ? [...changed] : undefined });
+			if (mine === epoch) {
+				postSync({ type: 'markRead', ids: ids ? [...changed] : undefined });
+				reportAllRead();
+			}
 		} catch (e) {
 			console.warn('[notifications] Не удалось отметить прочитанными:', e);
 			if (mine === epoch) setRead(false);
