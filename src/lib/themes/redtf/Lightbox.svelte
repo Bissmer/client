@@ -47,7 +47,6 @@
 		--lv-border: rgba(255, 255, 255, 0.13);
 		--lv-border-strong: rgba(255, 255, 255, 0.22);
 		--lv-shadow: 0 4px 16px rgba(0, 0, 0, 0.34), 0 1px 2px rgba(0, 0, 0, 0.22);
-		--lv-media-shadow: 0 18px 52px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.06);
 		--lv-blur: blur(18px) saturate(165%);
 		--lv-text: #f3f3f5;
 		--lv-accent: var(--color-accent, #299ef0);
@@ -99,8 +98,11 @@
 	/* Кадр в исходном положении: скругление и мягкая тень; при приближении уходят, кадр становится на весь экран */
 	:global(.pswp.pswp--redtf .pswp__img),
 	:global(.pswp.pswp--redtf .pswp__content video) {
-		border-radius: var(--lv-radius-media);
-		box-shadow: var(--lv-media-shadow);
+		/* --pswp-unscale есть только у растянутой заглушки (LightboxOverlay); тень задана здесь, а не токеном, чтобы взять его у элемента */
+		border-radius: calc(var(--lv-radius-media) * var(--pswp-unscale, 1));
+		box-shadow:
+			0 calc(18px * var(--pswp-unscale, 1)) calc(52px * var(--pswp-unscale, 1)) rgba(0, 0, 0, 0.48),
+			0 0 0 calc(1px * var(--pswp-unscale, 1)) rgba(255, 255, 255, 0.06);
 		transition: border-radius 220ms ease, box-shadow 220ms ease;
 	}
 

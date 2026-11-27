@@ -220,6 +220,13 @@
 
 				if (framed) pswp.on('beforeResize', refreshSafeArea);
 
+				// Заглушку из миниатюры PhotoSwipe делает шириной 250px и растягивает через scale(): вместе с ней растут
+				// скругление и тень темы. Отдаём обратный масштаб, чтобы тема умножила их на него и совпала с кадром
+				pswp.on('contentResize', ({ content, width }) => {
+					const placeholder = content.placeholder?.element;
+					if (placeholder?.tagName === 'IMG') placeholder.style.setProperty('--pswp-unscale', String(250 / width));
+				});
+
 				pswp.on('contentLoad', (e) => {
 					if (e.content.type !== 'video') return;
 					e.preventDefault();
