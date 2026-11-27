@@ -31,6 +31,11 @@ export function provideDrawer(d: Drawer) {
 	};
 }
 
+/** Закрыть панель сразу, без доезда: поверх открывается окно, и доезд шёл бы на главном потоке вместе с его анимацией */
+export function closeDrawerNow() {
+	drawer?.animate(0, true);
+}
+
 /** Узел берёт общий контроллер только на время своего жеста */
 export function drawerInput() {
 	let pull: typeof drawer;

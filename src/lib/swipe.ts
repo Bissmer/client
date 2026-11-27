@@ -186,13 +186,15 @@ export function progressSwipe(options: {
 			if (!flight?.active) return;
 			return { offset: (p - from) * width, resume: flight.pause() };
 		},
-		/** Кнопка ведёт тот же прогресс и доезд, но без тактильного порога жеста */
-		animate(to: 0 | 1) {
-			if (to === target && (flight?.active || p === to)) return;
-			width = Math.max(1, options.width());
-			from = origin = to ? 0 : 1;
-			tension.reset();
-			coast(to, 0);
+		/** Кнопка ведёт тот же прогресс и доезд, но без тактильного порога жеста. `instant` — сразу в конец, без доезда */
+		animate(to: 0 | 1, instant = false) {
+			if (to !== target || !(flight?.active || p === to)) {
+				width = Math.max(1, options.width());
+				from = origin = to ? 0 : 1;
+				tension.reset();
+				coast(to, 0);
+			}
+			if (instant) flight?.finish();
 		},
 		destroy() {
 			flight?.stop();

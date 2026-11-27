@@ -3,7 +3,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { feed, openFeedTab, type FeedName } from '$lib/feed.svelte';
 	import { prefetchFeed } from '$lib/feedCache';
-	import { drawerSwipe, provideDrawer } from '$lib/drawerSwipe';
+	import { closeDrawerNow, drawerSwipe, provideDrawer } from '$lib/drawerSwipe';
 	import { activeTheme } from '$lib/themes/index.svelte';
 	import { MOBILE_BREAKPOINT } from '$lib/themes/types';
 	import { getProfilePath, getSidebarActive, openFeed, openPost, openProfile, openSettings, openSupport } from '$lib/navigation';
@@ -65,9 +65,12 @@
 		return () => (document.body.style.overflow = '');
 	});
 
-	/** В режиме панели переход по любой кнопке или ссылке её закрывает */
+	/** В режиме панели переход по любой кнопке или ссылке её закрывает; перед окном (`data-opens-modal`) — сразу, без доезда */
 	function closeOnNavigate(e: MouseEvent) {
-		if ((e.target as Element).closest('button, a')) sidebar.close();
+		const target = (e.target as Element).closest('button, a');
+		if (!target) return;
+		if (target.hasAttribute('data-opens-modal')) closeDrawerNow();
+		sidebar.close();
 	}
 </script>
 
@@ -123,7 +126,7 @@
 				</nav>
 
 				<div class={['sidebar-write', { 'sidebar-write--desktop': themeSettings.createButtonPos === 'sidebar' }]}>
-					<Button label="Новая запись" fullWidth onclick={startWriting} />
+					<Button label="Новая запись" fullWidth onclick={startWriting} data-opens-modal />
 				</div>
 
 				{#if pinnedSubsites.value.visible && pinnedSubsites.value.items.length}
@@ -151,12 +154,12 @@
 			<div class="sidebar-bottom">
 				<div class="sidebar-footer">
 					<div class="sidebar-footer__links">
-						<a href={resolve('/settings')} onclick={openSettings}>Настройки</a>
-						<a href="{resolve('/settings')}?page=about" onclick={(e) => openSettings(e, 'about')}>О проекте</a>
+						<a href={resolve('/settings')} onclick={openSettings} data-opens-modal>Настройки</a>
+						<a href="{resolve('/settings')}?page=about" onclick={(e) => openSettings(e, 'about')} data-opens-modal>О проекте</a>
 						<a href="https://github.com/re-dtf/client/releases/latest" target="_blank" rel="noreferrer">Скачать приложение</a>
-						<a href={resolve('/support')} onclick={openSupport}>Поддержать развитие</a>
+						<a href={resolve('/support')} onclick={openSupport} data-opens-modal>Поддержать развитие</a>
 						<a href={resolve('/post/57431' as any)} onclick={(e) => openPost(e, { id: 57431, sourceId: 'dtf' })}>Правила DTF</a>
-						<a href="{resolve('/settings')}?page=about&section=documents" onclick={(e) => openSettings(e, 'about', 'documents')}>Правовая информация</a>
+						<a href="{resolve('/settings')}?page=about&section=documents" onclick={(e) => openSettings(e, 'about', 'documents')} data-opens-modal>Правовая информация</a>
 						<a href="https://github.com/re-dtf/client/issues" target="_blank" rel="noreferrer">Сообщить о проблеме</a>
 					</div>
 				</div>

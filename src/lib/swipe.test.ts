@@ -121,6 +121,23 @@ describe('доезд жестов', () => {
 		expect(commit.mock.calls).toEqual([[1]]);
 		expect(vi.getTimerCount()).toBe(0);
 	});
+
+	it('мгновенное закрытие обрывает идущий доезд и закрывает без кадров', () => {
+		const set = vi.fn();
+		const commit = vi.fn();
+		const gesture = progressSwipe({ width: () => 400, set, commit });
+		gesture.animate(1);
+		vi.runAllTimers();
+		gesture.animate(0);
+		vi.advanceTimersByTime(32);
+		gesture.animate(0, true);
+		expect(set).toHaveBeenLastCalledWith(0);
+		expect(commit.mock.calls).toEqual([[1], [0]]);
+		expect(vi.getTimerCount()).toBe(0);
+		set.mockClear();
+		gesture.animate(1, true);
+		expect(set.mock.calls).toEqual([[1]]);
+	});
 });
 
 describe('swipe', () => {
