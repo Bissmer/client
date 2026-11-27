@@ -114,6 +114,13 @@
 		box-shadow: none;
 	}
 
+	/* У миниатюры тени нет: при закрытии гасим её вместе с фоном, иначе она пропадает рывком, когда кадр уже на месте */
+	:global(.pswp.pswp--redtf.pswp--closing .pswp__img),
+	:global(.pswp.pswp--redtf.pswp--closing .pswp__content video) {
+		box-shadow: none;
+		transition-duration: var(--pswp-transition-duration, 333ms);
+	}
+
 	/* Верхняя панель */
 	:global(.pswp.pswp--redtf .pswp__top-bar) {
 		top: 0;

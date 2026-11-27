@@ -60,6 +60,21 @@
 		let downloadBtn: HTMLButtonElement | undefined;
 		let announceFrame = 0;
 		let safeArea = ZERO_INSETS;
+		let hiddenThumb: HTMLElement | undefined;
+
+		// Пока кадр летит из миниатюры или в неё, сама миниатюра просвечивает сквозь проявляющийся фон
+		// второй картинкой. Прячем её на время анимации вместе с рамкой (цвет-заглушка, «+N», значок видео)
+		const showThumb = () => {
+			if (hiddenThumb) hiddenThumb.style.visibility = '';
+			hiddenThumb = undefined;
+		};
+		const hideThumb = () => {
+			showThumb();
+			const thumb = pswp?.opener._animateZoom ? pswp.currSlide?.data.element?.parentElement : undefined;
+			if (!thumb) return;
+			thumb.style.visibility = 'hidden';
+			hiddenThumb = thumb;
+		};
 
 		const downloads = new Map<string, { state: DownloadState; timer?: ReturnType<typeof setTimeout> }>();
 
@@ -304,8 +319,17 @@
 					if (animateSlides && pswp) applySlideDepth(pswp.mainScroll.x);
 				});
 
+				pswp.on('initialZoomIn', hideThumb);
+				pswp.on('initialZoomInEnd', showThumb);
+				pswp.on('initialZoomOut', () => {
+					hideThumb();
+					// Тема гасит по этому классу то, чего нет у миниатюры (тень кадра), пока кадр летит на место
+					pswp?.element?.classList.add('pswp--closing');
+				});
+
 				// Закрыли крестиком, Esc или свайпом: шаг истории назад
 				pswp.on('destroy', () => {
+					showThumb();
 					back.stop();
 					releaseBackDriver();
 					clearTimers();
@@ -328,6 +352,7 @@
 		// «Назад» в браузере: оверлея уже нет в истории, просто убираем просмотр
 		return () => {
 			closed = true;
+			showThumb();
 			back.stop();
 			releaseBackDriver();
 			clearTimers();
