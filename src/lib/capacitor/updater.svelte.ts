@@ -1,5 +1,6 @@
 import { browser, version } from '$app/env';
 import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { isNative, openExternalUrl } from '$lib/capacitor';
 import { formatMegabytes, installerAvailable, NativeInstaller, progressPercent } from './installer';
@@ -231,6 +232,7 @@ class OtaUpdater {
 			case 'error':
 				return this.errorMessage || 'Проверьте подключение к интернету';
 			default:
+				if (Capacitor.DEBUG) return 'Отладочная сборка: обновления интерфейса отключены';
 				return `Текущая сборка: ${this.currentVersion}${this.activeBundleId !== 'builtin' ? ' (OTA)' : ''}`;
 		}
 	}
@@ -335,6 +337,13 @@ class OtaUpdater {
 				}
 			}
 			shellUpdater.processRelease(release, sumsText);
+
+			// В отладочной сборке OTA заменила бы локально собранный интерфейс релизным
+			if (Capacitor.DEBUG) {
+				this.status = 'idle';
+				this.lastChecked = now;
+				return shellUpdater.hasUpdate;
+			}
 
 			const remoteVersion = (release.tag_name || release.name || '').trim();
 
