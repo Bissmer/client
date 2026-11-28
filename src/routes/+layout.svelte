@@ -692,7 +692,9 @@
 		{/each}
 	</div>
 {/if}
-<ThemeLoader componentName="ReloadPrompt" />
+{#if launched}
+	<ThemeLoader componentName="ReloadPrompt" />
+{/if}
 <ContextMenu />
 <svg width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden;pointer-events:none">{@html svgSpriteDefs}</svg>
 
