@@ -133,9 +133,12 @@
 		animation: title-in 1.1s var(--out) 0.5s backwards;
 	}
 
+	/* Центрируется отступами, а не transform: scale из card-in умножил бы сдвиг и увёл карточку вбок */
 	.card {
 		position: absolute;
-		left: 50%;
+		left: 0;
+		right: 0;
+		margin-inline: auto;
 		bottom: max(16px, env(safe-area-inset-bottom), 4.4vh);
 		width: min(496px, calc(100% - 32px));
 		display: flex;
@@ -146,7 +149,6 @@
 		border-radius: 20px;
 		background: var(--card);
 		box-shadow: 0 0 12.5px rgb(0 0 0 / 0.15);
-		transform: translateX(-50%);
 		transition:
 			opacity 0.45s ease,
 			translate 0.5s var(--out),
@@ -181,7 +183,6 @@
 		margin: auto 0;
 		padding: 24px;
 		gap: 20px;
-		transform: none;
 	}
 	.note, .wish {
 		font-size: 14px;
