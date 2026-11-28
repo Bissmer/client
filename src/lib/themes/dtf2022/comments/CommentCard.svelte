@@ -31,7 +31,7 @@
 	import { notify } from '../ui/notify.svelte';
 	import PlusBadge from '../ui/PlusBadge.svelte';
 	import Popover from '../ui/Popover.svelte';
-	import UnknownBlock from '../UnknownBlock.svelte';
+	import CommentEmbed from './CommentEmbed.svelte';
 
 	/** Единая карточка комментария: используется в глобальном поиске и в профиле темы redtf */
 	let { comment }: { comment: Comment } = $props();
@@ -221,7 +221,7 @@
 							<img bind:this={thumbEls[media.data.uuid]} src={getLeonardoUrl(media.data.uuid, { width: 800 })} alt="" loading="lazy" />
 						</button>
 					{:else}
-						<UnknownBlock type={media.type} postId={item.postId} commentId={item.id} sourceId={item.sourceId} />
+						<CommentEmbed {media} postId={item.postId} commentId={item.id} sourceId={item.sourceId} />
 					{/if}
 				{/each}
 			</div>
@@ -518,6 +518,7 @@
 	}
 
 	.comment-card__media {
+		--comment-embed-radius: 8px;
 		display: flex;
 		flex-direction: column;
 		gap: 4px;

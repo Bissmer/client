@@ -18,7 +18,7 @@
 	import { toggleCommentFavorite } from './comments/votes.svelte';
 	import ComplaintDialog from './ComplaintDialog.svelte';
 	import { formatFullDate, formatTime } from './format';
-	import UnknownBlock from './UnknownBlock.svelte';
+	import CommentEmbed from './comments/CommentEmbed.svelte';
 	import Popover from './ui/Popover.svelte';
 	import PlusBadge from './ui/PlusBadge.svelte';
 	import { notify } from './ui/notify.svelte';
@@ -192,7 +192,7 @@
 						<img bind:this={thumbEls[media.data.uuid]} src={getLeonardoUrl(media.data.uuid, { width: 800 })} alt="" loading="lazy" />
 					</button>
 				{:else}
-					<UnknownBlock type={media.type} postId={comment.postId} commentId={comment.id} sourceId={comment.sourceId} />
+					<CommentEmbed {media} postId={comment.postId} commentId={comment.id} sourceId={comment.sourceId} />
 				{/if}
 			{/each}
 		</div>
@@ -444,6 +444,7 @@
 	}
 
 	.profile-comment__media {
+		--comment-embed-radius: 8px;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;

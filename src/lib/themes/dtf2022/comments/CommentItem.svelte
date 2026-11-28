@@ -27,7 +27,7 @@
 	import PostButton from '../post/PostButton.svelte';
 	import Rating from '../post/Rating.svelte';
 	import Reactions from '../post/Reactions.svelte';
-	import UnknownBlock from '../UnknownBlock.svelte';
+	import CommentEmbed from './CommentEmbed.svelte';
 	import { COMMENT_MEDIA_MAX_HEIGHT, mediaMaxWidth, mediaPreviewUrl } from '../media';
 	import { parseCommentText } from './commentText';
 	import { commentKey, type CommentRow } from './flatten';
@@ -549,7 +549,7 @@
 								</div>
 							</figure>
 						{:else}
-							<UnknownBlock type={media.type} postId={comment.postId} commentId={comment.id} sourceId={comment.sourceId} />
+							<CommentEmbed {media} postId={comment.postId} commentId={comment.id} sourceId={comment.sourceId} />
 						{/if}
 					{/each}
 				</div>

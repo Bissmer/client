@@ -1,4 +1,4 @@
-import type { Badge, Comment, CommentEditorState, CurrentUser, DonationAccount, IgnoredSubsite, Likes, LiveComment, LiveMedia, LiveMediaType, MentionUser, Notification, NotificationPart, Post, Profile, ProfileListItem, QuizResult, Reactions, SearchSubsite, User, TopBlog } from '../../types';
+import type { Badge, Comment, CommentEditorState, CommentMedia, CurrentUser, DonationAccount, IgnoredSubsite, Likes, LiveComment, LiveMedia, LiveMediaType, MentionUser, Notification, NotificationPart, Post, Profile, ProfileListItem, QuizResult, Reactions, SearchSubsite, User, TopBlog } from '../../types';
 import { getLeonardoUrl, isAnimatedMedia } from '../../utils';
 import { embedToPost } from '../../embed';
 import { extractWatermark } from '$lib/watermark';
@@ -184,6 +184,27 @@ function mapRepost(entry: any): Post['repost'] {
 	return { id, original: embed && !embed.isNotAvailable ? embedToPost(embed) : undefined };
 }
 
+function mapCommentMedia(m: any): CommentMedia {
+	const type = m.type || 'image';
+	// link, video и прочие отдаём как есть: при правке комментария они уходят обратно на DTF
+	if (type !== 'image' && type !== 'movie') return { type, data: m.data ?? {} };
+	return {
+		type,
+		data: {
+			uuid: m.data?.uuid || '',
+			width: m.data?.width || 0,
+			height: m.data?.height || 0,
+			size: m.data?.size || 0,
+			type: m.data?.type || '',
+			color: m.data?.color,
+			base64preview: m.data?.base64preview,
+			duration: m.data?.duration,
+			has_audio: m.data?.has_audio,
+			isVideo: m.data?.isVideo
+		}
+	};
+}
+
 export function mapComment(item: any, postId: number): Comment {
 	const { text: content, isRedtf } = extractWatermark(item.text || '');
 	const isHiddenByBan = Boolean(item.isHiddenByBan);
@@ -207,21 +228,7 @@ export function mapComment(item: any, postId: number): Comment {
 		// Заморозка автора сюда не входит: аккаунт замораживают и по просьбе самого автора
 		removedByModerator: item.isRemovedByModerator || isHiddenByBan ? true : undefined,
 		isHiddenByBan: isHiddenByBan ? true : undefined,
-		media: item.media?.length ? item.media.map((m: any) => ({
-			type: m.type || 'image',
-			data: {
-				uuid: m.data?.uuid || '',
-				width: m.data?.width || 0,
-				height: m.data?.height || 0,
-				size: m.data?.size || 0,
-				type: m.data?.type || '',
-				color: m.data?.color,
-				base64preview: m.data?.base64preview,
-				duration: m.data?.duration,
-				has_audio: m.data?.has_audio,
-				isVideo: m.data?.isVideo
-			}
-		})) : undefined,
+		media: item.media?.length ? item.media.map(mapCommentMedia) : undefined,
 		donation: item.donation || undefined,
 		reactions: mapReactions(item.reactions),
 		likes: mapLikes(item.likes),

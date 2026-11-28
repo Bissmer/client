@@ -169,10 +169,13 @@ describe('mapComment', () => {
 		expect(comment.media).toBeUndefined();
 	});
 
-	it('оставляет тип вложения, чтобы неизвестные показать заглушкой', () => {
-		const comment = mapComment({ id: 3, media: [{ type: 'link', data: { url: 'https://habr.com/' } }] }, 99);
+	it('отдаёт link и video как есть, чтобы правка комментария не стёрла вложение', () => {
+		const media = [
+			{ type: 'link', data: { url: 'https://habr.com/', title: 'Хабр', image: null, v: 1 } },
+			{ type: 'video', data: { width: 800, height: 450, time: 31, external_service: { name: 'youtube', id: 'abc' } } }
+		];
 
-		expect(comment.media?.[0].type).toBe('link');
+		expect(mapComment({ id: 3, media }, 99).media).toEqual(media);
 	});
 
 	it('берёт закладку и заголовок поста из списка комментариев профиля', () => {

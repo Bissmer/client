@@ -102,9 +102,11 @@ async function resultOf(response: Response, fallback: string): Promise<any> {
 	return json.result;
 }
 
-/** Вложение комментария в виде, который ждёт DTF: те же поля, что у media комментария, плюс служебные */
+/** Вложение комментария в виде, который ждёт DTF: те же поля, что у media комментария; файлам — плюс служебные */
 function attachmentsOf(media: CommentMedia[]): string {
-	return JSON.stringify(media.map(({ type, data }) => ({ type, data: { hash: '', external_service: [], ...data } })));
+	return JSON.stringify(
+		media.map(({ type, data }) => ({ type, data: type === 'image' || type === 'movie' ? { hash: '', external_service: [], ...data } : data }))
+	);
 }
 
 /** Записи в ответах приходят то в `data`, то напрямую; бывают и пустые */

@@ -250,8 +250,12 @@ export interface ProfileListItem {
 
 
 export interface CommentMedia {
-	/** `image` и `movie` показываются, остальные типы (link, video…) — заглушкой */
+	/** Показываются `image`, `movie`, `link` и `video`, остальные типы — заглушкой */
 	type: string;
+	/**
+	 * У `image` и `movie` — поля файла. У остальных типов `data` приходит от DTF как есть и уходит обратно
+	 * при правке комментария: полей файла там нет, у `video` есть только размеры.
+	 */
 	data: {
 		uuid: string;
 		width: number;
@@ -263,6 +267,16 @@ export interface CommentMedia {
 		duration?: number;
 		has_audio?: boolean;
 		isVideo?: boolean;
+		/** `link` */
+		url?: string;
+		title?: string;
+		description?: string;
+		hostname?: string;
+		image?: { data?: { uuid?: string } } | null;
+		/** `video`: превью, плеер и секунда начала */
+		thumbnail?: { data?: { uuid?: string; color?: string } } | null;
+		external_service?: { name?: string; id?: string };
+		time?: number;
 	};
 }
 

@@ -18,6 +18,7 @@
 	import DonateAttacher from './DonateAttacher.svelte';
 	import { formatDonation } from './donation';
 	import GifPicker from './GifPicker.svelte';
+	import { attachmentThumbUrl } from './attachments';
 	import { extractMediaFiles, isVideoFile } from './clipboard';
 	import { findMentionQuery, mentionDisplayText, mergeMentionCandidates, parseCommentEditorParts, serializeEditorElement } from './mentions';
 
@@ -551,7 +552,9 @@
 
 				{#if media.length > 0 || uploading}
 					<div class="comment-editor-box__media">
-						{#each media as item, index (item.data.uuid + index)}
+						<!-- У ссылок и внешних видео uuid нет: ключ из индекса, иначе у двух таких вложений он совпал бы -->
+						{#each media as item, index (`${item.data.uuid || item.data.url}:${index}`)}
+							{@const thumb = attachmentThumbUrl(item, 160)}
 							<div
 								class="comment-editor-box__media-item"
 								style:aspect-ratio={item.data.width && item.data.height ? `${item.data.width} / ${item.data.height}` : undefined}
@@ -559,8 +562,10 @@
 							>
 								{#if isAnimatedMedia(item)}
 									<video src={getLeonardoUrl(item.data.uuid, { format: 'mp4' })} muted loop playsinline {@attach fromAction(lazyVideo)}></video>
+								{:else if thumb}
+									<img src={thumb} alt="" />
 								{:else}
-									<img src={getLeonardoUrl(item.data.uuid, { width: 160 })} alt="" />
+									<span class="comment-editor-box__media-stub">{item.data.hostname || item.type}</span>
 								{/if}
 								<button type="button" class="comment-editor-box__media-remove" aria-label="Убрать вложение" onclick={() => (media = media.filter((_, i) => i !== index))}>×</button>
 							</div>
@@ -866,6 +871,16 @@
 
 	.comment-editor-box__media-item--pending {
 		min-width: 56px;
+	}
+
+	/* Ссылка без картинки: в плитке только адрес сайта */
+	.comment-editor-box__media-stub {
+		display: flex;
+		align-items: center;
+		height: 100%;
+		padding: 0 28px 0 10px;
+		color: var(--text-muted);
+		font-size: 13px;
 	}
 
 	.comment-editor-box__media-overlay {

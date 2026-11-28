@@ -99,7 +99,7 @@ export function transformLeonardoImage(val: unknown): string | undefined {
 
 /**
  * Санитизирует один медиа-элемент, защищая от внешних URL и инъекций.
- * Допустимы только картинки и гифки с uuid Leonardo: комментарии не показывают остальные типы.
+ * Допустимы только картинки и гифки с uuid Leonardo: ссылки и видео несут внешние адреса, из источников они не принимаются.
  */
 export function sanitizeMediaItem(raw: unknown): CommentMedia | null {
 	if (!isRecord(raw) || (raw.type !== 'image' && raw.type !== 'movie')) return null;
