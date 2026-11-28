@@ -71,9 +71,10 @@ export const themeSettings = {
 	get searchBarMode(): 'always' | 'button' {
 		return (activeThemeSettings().value.searchBarMode as 'always' | 'button') ?? 'always';
 	},
-	/** Ширина медиа на странице поста: 'full' (на всю ширину) или 'content' (на ширину контента) */
-	get postMediaWidth(): 'full' | 'content' {
-		return activeThemeSettings().value.postMediaWidth === 'content' ? 'content' : 'full';
+	/** Ширина медиа: 'full' (до краёв), 'content' (по тексту на странице поста) или 'everywhere' (по тексту и в ленте) */
+	get postMediaWidth(): 'full' | 'content' | 'everywhere' {
+		const value = activeThemeSettings().value.postMediaWidth;
+		return value === 'content' || value === 'everywhere' ? value : 'full';
 	},
 	/** Отладка: поднять панель редактора над клавиатурой на поправку (костыль для Chrome на Android, см. EditorToolbar) */
 	get keyboardBarGap(): boolean {

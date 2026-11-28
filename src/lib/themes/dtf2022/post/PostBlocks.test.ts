@@ -206,4 +206,16 @@ describe('PostBlocks: настройка postMediaWidth в redtf', () => {
 		expect(cardBody).not.toContain('media-figure--rounded');
 		expect(embedBody).not.toContain('media-figure--rounded');
 	});
+
+	it('everywhere: по ширине текста и на странице поста, и в ленте, и во встроенном посте', () => {
+		activeTheme.set('redtf');
+		getThemeSettings('redtf').patch({ postMediaWidth: 'everywhere' });
+
+		for (const variant of ['page', 'card', 'embed'] as const) {
+			const { body } = render(PostBlocks, { props: { variant, blocks: sampleBlocks } });
+			const figures = [...body.matchAll(/<figure class="([^"]+)"/g)].map((m) => m[1]);
+			expect(figures).toHaveLength(3);
+			for (const cls of figures) expect(cls).toContain('media-figure--rounded');
+		}
+	});
 });

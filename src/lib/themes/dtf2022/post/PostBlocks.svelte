@@ -104,13 +104,16 @@
 	/** Что делает нажатие на картинку: на странице поста всегда просмотр, в карточке и встроенном посте — по настройке */
 	let mediaClick = $derived(variant === 'page' ? 'image' : settings.value.feedMediaClick);
 
-	let mediaInContent = $derived(variant === 'page' && themeSettings.postMediaWidth === 'content');
+	/** Медиа по ширине текста: 'content' — только на странице поста, 'everywhere' — ещё в ленте и встроенных постах */
+	let mediaInContent = $derived(
+		themeSettings.postMediaWidth === 'everywhere' || (variant === 'page' && themeSettings.postMediaWidth === 'content')
+	);
 
 	/** На странице поста горизонтальное медиа не ограничивается по высоте (см. media.ts) */
 	const isWideOnPage = (data: any) => variant === 'page' && isWideMedia(data?.width, data?.height);
 
 	function figureClass(data: any) {
-		if (variant === 'card') return 'post-block post-block--media';
+		if (variant === 'card') return ['post-block post-block--media', { 'media-figure--rounded': mediaInContent }];
 		return [
 			'media-figure',
 			{
@@ -527,6 +530,17 @@
 	.media-figure--rounded > .media-gallery {
 		border-radius: 8px;
 		overflow: hidden;
+	}
+
+	/* В ленте и встроенном посте медиа по ширине текста: боковые поля те же, что у него. Поля подписи уже даёт фигура */
+	.post-blocks--card > .media-figure--rounded,
+	.post-blocks--embed > .media-figure--rounded {
+		padding-inline: var(--island-offset-x, 16px);
+	}
+
+	.post-blocks--card > .media-figure--rounded > .media-caption,
+	.post-blocks--embed > .media-figure--rounded > .media-caption {
+		padding-inline: 0;
 	}
 
 	/* Медиа */
@@ -953,6 +967,11 @@
 
 	.post-hidden:has(> .media-figure--rounded) > .post-hidden__cover {
 		border-radius: 8px;
+	}
+
+	/* В ленте и встроенном посте плашка спойлера — по размеру картинки, а не карточки */
+	.post-hidden:is(.post-blocks--card, .post-blocks--embed):has(> .media-figure--rounded) > .post-hidden__cover {
+		inset-inline: var(--island-offset-x, 16px);
 	}
 
 	@media (max-width: 859px) {

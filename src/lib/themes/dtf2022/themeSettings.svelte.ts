@@ -47,9 +47,10 @@ export const themeSettings = {
 	get searchBarMode(): 'always' | 'button' {
 		return (activeThemeSettings().value.searchBarMode as 'always' | 'button') ?? 'always';
 	},
-	/** Ширина медиа на странице поста: 'full' (на всю ширину) или 'content' (на ширину контента) */
-	get postMediaWidth(): 'full' | 'content' {
-		return activeThemeSettings().value.postMediaWidth === 'content' ? 'content' : 'full';
+	/** Ширина медиа: 'full' (до краёв), 'content' (по тексту на странице поста) или 'everywhere' (по тексту и в ленте) */
+	get postMediaWidth(): 'full' | 'content' | 'everywhere' {
+		const value = activeThemeSettings().value.postMediaWidth;
+		return value === 'content' || value === 'everywhere' ? value : 'full';
 	},
 	/** Плавающая панель с кнопками поста, пока читают длинный пост. Настройка есть только у redtf */
 	get floatingActions(): boolean {

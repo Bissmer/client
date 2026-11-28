@@ -583,12 +583,13 @@ export default defineTheme({
 		{
 			key: 'postMediaWidth',
 			type: 'radio',
-			title: 'Медиа в посте',
-			description: 'Как отображать фото, видео и галереи на странице поста.',
+			title: 'Ширина медиа',
+			description: 'Как отображать фото, видео и галереи в постах.',
 			default: 'full',
 			options: [
 				{ value: 'full', title: 'На всю ширину', description: 'Горизонтальные медиа выходят на всю ширину поста, как на DTF 2022' },
-				{ value: 'content', title: 'На ширину контента', description: 'Медиа выравниваются по ширине текста, как на современном DTF' }
+				{ value: 'content', title: 'По тексту внутри поста', description: 'На странице поста медиа шириной с текст, в ленте — до краёв карточки' },
+				{ value: 'everywhere', title: 'По тексту везде', description: 'Медиа шириной с текст и на странице поста, и в ленте' }
 			]
 		},
 		{
