@@ -1170,6 +1170,11 @@
 		transform: translateY(-50%);
 	}
 
+	/* overflow: hidden у действий (для многоточия) обрезал бы зону нажатия ::after до самой иконки 16×20 */
+	.comment-item__action.comment-item__icon-action {
+		overflow: visible;
+	}
+
 	.comment-item__action.comment-item__icon-action::after {
 		left: 50%;
 		right: auto;
