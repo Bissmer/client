@@ -59,6 +59,15 @@ const LARGE_SCREEN_QUERY = '(min-width: 600px) and (min-height: 600px)';
 const claimedTouch = new WeakSet<Event>();
 
 /**
+ * Занять удержание под свой жест: `contextMenu` предков не откроет по этому `pointerdown` меню.
+ * Вызывать из слушателя на самом элементе (`on` из `svelte/events`): делегированный `onpointerdown=`
+ * срабатывает на корне, когда предки уже запустили свои таймеры.
+ */
+export function claimTouch(e: PointerEvent) {
+	claimedTouch.add(e);
+}
+
+/**
  * Вычисляет координаты всплывающего меню внутри окна с переворотом у правого и нижнего краёв.
  */
 export function clampMenuPosition(

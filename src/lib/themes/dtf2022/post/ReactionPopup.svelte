@@ -7,6 +7,7 @@
 	import { fade } from 'svelte/transition';
 	import { reducedMotion } from '$lib/motion';
 	import { haptics } from '$lib/haptics';
+	import { claimTouch } from '$lib/contextMenu.svelte';
 
 	let {
 		reactions,
@@ -101,6 +102,8 @@
 
 	function onPointerDown(e: PointerEvent) {
 		if (e.pointerType !== 'touch') return;
+		// Иначе шапка автора, где стоят стрелки комментария, по тому же удержанию откроет меню пользователя
+		claimTouch(e);
 		if ((e.target as Element)?.closest?.('.reactions-popup')) return;
 		cancelTouch();
 		touchStart = { x: e.clientX, y: e.clientY };
@@ -172,9 +175,9 @@
 	<div
 		class="reactions-tooltip-anchor"
 		bind:this={anchor}
-		onpointerdown={onPointerDown}
-		onpointermove={onPointerMove}
+		{@attach (node) => on(node, 'pointerdown', onPointerDown)}
 		{@attach (node) => on(node, 'contextmenu', onContextMenu)}
+		onpointermove={onPointerMove}
 		onclick={handleClick}
 	>
 		{@render children()}

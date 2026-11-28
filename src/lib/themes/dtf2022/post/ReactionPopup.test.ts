@@ -21,11 +21,19 @@ describe('ReactionPopup interactions', () => {
 	});
 
 	it('поддерживает удержание пальцем на сенсорных экранах с тактильным откликом', () => {
-		expect(content).toContain('onpointerdown={onPointerDown}');
+		expect(content).toContain("on(node, 'pointerdown', onPointerDown)");
 		expect(content).toContain('onpointermove={onPointerMove}');
 		expect(content).toContain('e.pointerType !== \'touch\'');
 		expect(content).toContain('haptics.heavy()');
 		expect(content).toContain('triggerLongPress');
+	});
+
+	// Регрессия: стрелки комментария стоят в шапке автора с меню пользователя. Делегированные onpointerdown= и oncontextmenu=
+	// срабатывают позже слушателей шапки, и вместе с реакциями открывается её меню. Поведение claimTouch — в contextMenu.test.ts
+	it('забирает удержание и ПКМ у меню предков слушателями на самом элементе', () => {
+		expect(content).toContain('claimTouch(e)');
+		expect(content).not.toContain('onpointerdown={onPointerDown}');
+		expect(content).not.toContain('oncontextmenu={onContextMenu}');
 	});
 
 	it('предотвращает ложный клик по кнопке оценки после удержания', () => {

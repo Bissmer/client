@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { clampMenuPosition, contextMenu, contextMenuState } from './contextMenu.svelte';
+import { claimTouch, clampMenuPosition, contextMenu, contextMenuState } from './contextMenu.svelte';
 import { haptics } from '$lib/haptics';
 
 vi.mock('$lib/haptics', () => ({
@@ -259,6 +259,24 @@ describe('contextMenu attachment', () => {
 
 		cleanInner();
 		cleanOuter();
+	});
+
+	it('не открывает меню по удержанию, которое занял вложенный элемент (claimTouch)', () => {
+		const cleanup = contextMenu(() => ({ items: [{ id: 'profile', label: 'Открыть профиль' }] }))(node) as () => void;
+		const hold = () => makeEvent({ type: 'pointerdown', pointerType: 'touch', clientX: 10, clientY: 20 });
+
+		const claimed = hold();
+		claimTouch(claimed as unknown as PointerEvent);
+		node.dispatchEvent(claimed);
+		vi.advanceTimersByTime(450);
+		expect(contextMenuState.current).toBeNull();
+
+		// Следующее удержание мимо вложенного элемента снова открывает меню
+		node.dispatchEvent(hold());
+		vi.advanceTimersByTime(450);
+		expect(contextMenuState.current?.mode).toBe('sheet');
+
+		cleanup();
 	});
 
 	it('пропускает перехват, если внутри элемента есть выделенный текст', () => {
