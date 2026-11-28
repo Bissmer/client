@@ -29,6 +29,7 @@
 	import { dev } from '$app/env';
 	import type { ThemeComponents } from '$lib/themes/contract';
 	import { cleanupHangingBio } from '$lib/api/sources/bio-auth';
+	import { sourceUpdates } from '$lib/api/sources/updates.svelte';
 	import { startTracking, type TickContext } from '$lib/storage/stats.svelte';
 	import { autoSync, startAutoSync } from '$lib/sync/autoSync';
 	import { proxyChangeNotice, settings } from '$lib/storage/settings.svelte';
@@ -54,6 +55,8 @@
 	
 	let { children } = $props();
 	let showWelcome = $state(false);
+	// Заставка и приветствие позади: до этого плашке обновления поверх них не место
+	let launched = $state(false);
 	let WelcomeComp = $state<typeof import('$lib/components/Welcome.svelte').default>();
 	let SettingsComp = $state<typeof import('$lib/components/SettingsOverlay.svelte').default>();
 	const loadSettings = () => loadSettingsOverlay().then((m) => void (SettingsComp = m.default));
@@ -488,6 +491,15 @@
 	// Когда закрывать нечего и включён предиктивный жест, «Назад» достаётся системе: она сама показывает анимацию выхода на главный экран
 	$effect(() => syncBackHandler(settings.value.predictiveBack));
 
+	/** Раз в сутки перечитывает манифесты источников; о каждой новой версии один раз сообщает тема */
+	const checkSourceUpdates = () => void sourceUpdates.check();
+
+	/** Заставка и приветствие ушли: теперь можно показывать плашки поверх страницы */
+	function onLaunched() {
+		launched = true;
+		checkSourceUpdates();
+	}
+
 	onMount(() => {
 		initCapacitor();
 		// Панель экрана рисуется на первом же кадре: её компонент нужен раньше остальных
@@ -501,6 +513,11 @@
 		});
 		const stopTracking = startTracking(() => statsContext);
 		const stopAutoSync = startAutoSync();
+		// Долго открытая вкладка или приложение не перезапускаются: об обновлениях спрашиваем и при возвращении
+		const onReturn = () => {
+			if (document.visibilityState === 'visible' && launched) checkSourceUpdates();
+		};
+		document.addEventListener('visibilitychange', onReturn);
 
 		// Заставка из app.html: тем, кто здесь впервые, она переходит в приветствие, остальным растворяется в готовую страницу
 		const welcomeImport = setupCompleted.value ? undefined : import('$lib/components/Welcome.svelte');
@@ -508,7 +525,10 @@
 			if (welcomeImport) await introDone();
 			// Под заставкой должна быть готовая лента, а не спиннеры; пока она грузится, заставка играет индикатор загрузки
 			await holdSplash(page.route.id === '/' ? pageReady() : nextPaint());
-			if (!welcomeImport) return hideSplash();
+			if (!welcomeImport) {
+				await hideSplash();
+				return onLaunched();
+			}
 			const [{ default: Welcome }] = await Promise.all([welcomeImport, dotsAtRest()]);
 			WelcomeComp = Welcome;
 			showWelcomeBackdrop();
@@ -526,6 +546,7 @@
 			notifications.clear();
 			stopTracking();
 			stopAutoSync();
+			document.removeEventListener('visibilitychange', onReturn);
 			stopPendingScroll();
 			(window.cancelIdleCallback ?? clearTimeout)(idle);
 		};
@@ -640,7 +661,7 @@
 </div>
 
 {#if showWelcome && WelcomeComp}
-	<WelcomeComp ondone={() => (showWelcome = false)} />
+	<WelcomeComp ondone={() => { showWelcome = false; onLaunched(); }} />
 {/if}
 
 {#if themeReady && proxyChangeNotice.items}

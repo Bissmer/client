@@ -1,7 +1,10 @@
 import { haptics } from '$lib/haptics';
 
-/** Уведомления об успехе и ошибке — как $notify у DTF: плашка справа сверху, пропадает через 3 секунды */
-export type ToastType = 'success' | 'error';
+/**
+ * Уведомления об успехе и ошибке — как $notify у DTF: плашка справа сверху, пропадает через 3 секунды.
+ * `info` — сообщение, которого пользователь не ждал: без вибрации
+ */
+export type ToastType = 'success' | 'error' | 'info';
 
 /** Кнопка в плашке, например «Отменить» */
 export interface ToastAction {
@@ -36,5 +39,6 @@ export const toasts = {
 
 export const notify = {
 	success: (message: string, action?: ToastAction) => toasts.add('success', message, action),
-	error: (message: string) => toasts.add('error', message)
+	error: (message: string) => toasts.add('error', message),
+	info: (message: string, action?: ToastAction) => toasts.add('info', message, action)
 };

@@ -15,6 +15,7 @@
 	import SettingsGroup from './SettingsGroup.svelte';
 	import SettingsIcon from './SettingsIcon.svelte';
 	import SettingsRow from './SettingsRow.svelte';
+	import { sourceUpdates } from '$lib/api/sources/updates.svelte';
 	import { activeTheme } from '$lib/themes/index.svelte';
 	import { hasThemeComponent, preloadThemeComponent } from '$lib/themes/ThemeLoader.svelte';
 	import { BLUEPRINT_IDS, BLUEPRINTS, blueprintOf, shortTitle, type BlueprintId } from './blueprint/config';
@@ -527,6 +528,9 @@
 														>
 															<SettingsIcon name={item.icon} />
 															<span class="nav__title">{item.title}</span>
+															{#if item.id === 'sources' && sourceUpdates.count}
+																<span class="nav__dot" role="img" aria-label="Есть обновление"></span>
+															{/if}
 															{#if item.type === 'folder'}
 																<svg class="nav__arrow nav__arrow--folder" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
 																	<path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
@@ -1190,6 +1194,14 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	.nav__dot {
+		flex: none;
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--st-accent, var(--color-blue));
 	}
 
 	.nav__item:hover {

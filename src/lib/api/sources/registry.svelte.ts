@@ -16,6 +16,54 @@ export interface ManifestUpdateResult {
 	newManifest: SourceManifest;
 }
 
+/** Чем новый манифест отличается от установленного */
+export function compareManifests(oldManifest: SourceManifest, newManifest: SourceManifest): Omit<ManifestUpdateResult, 'changelog'> {
+	const permDiff = diffPermissions(oldManifest, newManifest);
+
+	const oldEndpoints = oldManifest.endpoints || {};
+	const newEndpoints = newManifest.endpoints || {};
+
+	const addedEndpoints: Record<string, SourceEndpoint> = {};
+	const removedEndpoints: string[] = [];
+	const modifiedEndpoints: Record<string, { old: SourceEndpoint; new: SourceEndpoint }> = {};
+
+	for (const key of Object.keys(newEndpoints)) {
+		if (!oldEndpoints[key]) {
+			addedEndpoints[key] = newEndpoints[key];
+		} else if (JSON.stringify(oldEndpoints[key]) !== JSON.stringify(newEndpoints[key])) {
+			modifiedEndpoints[key] = { old: oldEndpoints[key], new: newEndpoints[key] };
+		}
+	}
+
+	for (const key of Object.keys(oldEndpoints)) {
+		if (!newEndpoints[key]) {
+			removedEndpoints.push(key);
+		}
+	}
+
+	return {
+		newVersion: newManifest.version,
+		oldVersion: oldManifest.version,
+		addedPermissions: permDiff.added,
+		removedPermissions: permDiff.removed,
+		addedEndpoints,
+		removedEndpoints,
+		modifiedEndpoints,
+		requiresReapproval: permDiff.requiresReapproval,
+		newManifest
+	};
+}
+
+/** Есть ли что предлагать пользователю: новая версия, эндпоинты или разрешения */
+export function hasManifestChanges(update: Omit<ManifestUpdateResult, 'changelog'>): boolean {
+	return (
+		update.newVersion !== update.oldVersion ||
+		[update.addedEndpoints, update.removedEndpoints, update.modifiedEndpoints, update.addedPermissions, update.removedPermissions].some(
+			(part) => Object.keys(part).length > 0
+		)
+	);
+}
+
 export const sourceRegistry = {
 	get activeSources(): SourceState[] {
 		return sourceStorage.sources.filter((s) => s.enabled);
@@ -94,44 +142,9 @@ export const sourceRegistry = {
 			throw new Error('ID манифеста изменился, что недопустимо при обновлении');
 		}
 
-		const oldManifest = source.manifest;
-		const permDiff = diffPermissions(oldManifest, newManifest);
-
-		const oldEndpoints = oldManifest.endpoints || {};
-		const newEndpoints = newManifest.endpoints || {};
-
-		const addedEndpoints: Record<string, SourceEndpoint> = {};
-		const removedEndpoints: string[] = [];
-		const modifiedEndpoints: Record<string, { old: SourceEndpoint; new: SourceEndpoint }> = {};
-
-		for (const key of Object.keys(newEndpoints)) {
-			if (!oldEndpoints[key]) {
-				addedEndpoints[key] = newEndpoints[key];
-			} else if (JSON.stringify(oldEndpoints[key]) !== JSON.stringify(newEndpoints[key])) {
-				modifiedEndpoints[key] = { old: oldEndpoints[key], new: newEndpoints[key] };
-			}
-		}
-
-		for (const key of Object.keys(oldEndpoints)) {
-			if (!newEndpoints[key]) {
-				removedEndpoints.push(key);
-			}
-		}
-
 		const changelog = await loadChangelog(source.manifestUrl);
 
-		return {
-			newVersion: newManifest.version,
-			oldVersion: oldManifest.version,
-			addedPermissions: permDiff.added,
-			removedPermissions: permDiff.removed,
-			addedEndpoints,
-			removedEndpoints,
-			modifiedEndpoints,
-			changelog,
-			requiresReapproval: permDiff.requiresReapproval,
-			newManifest
-		};
+		return { ...compareManifests(source.manifest, newManifest), changelog };
 	},
 
 	/**

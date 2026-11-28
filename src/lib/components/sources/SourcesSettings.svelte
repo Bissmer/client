@@ -10,6 +10,8 @@
 	import SourceCard from './SourceCard.svelte';
 	import SourcePermissions from './SourcePermissions.svelte';
 	import SourceUpdate from './SourceUpdate.svelte';
+	import { hasManifestChanges } from '$lib/api/sources/registry.svelte';
+	import { sourceUpdates } from '$lib/api/sources/updates.svelte';
 	import SourceCatalog from './SourceCatalog.svelte';
 	import type { SourceManifest } from '$lib/api/sources/types';
 	import type { ManifestUpdateResult } from '$lib/api/sources/registry.svelte';
@@ -71,12 +73,8 @@
 	}
 
 	function handleUpdateReady(sourceId: string, result: ManifestUpdateResult): boolean {
-		if (result.newVersion === result.oldVersion && 
-			Object.keys(result.addedEndpoints).length === 0 &&
-			result.removedEndpoints.length === 0 &&
-			Object.keys(result.modifiedEndpoints).length === 0 &&
-			result.addedPermissions.length === 0 &&
-			result.removedPermissions.length === 0) {
+		if (!hasManifestChanges(result)) {
+			sourceUpdates.forget(sourceId);
 			return false;
 		}
 		updateResult = result;

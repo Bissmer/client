@@ -65,7 +65,7 @@
 	onpointermove={swipe}
 >
 	<svg class="notify-item__icon icon" width="24" height="24" aria-hidden="true">
-		<use href="#{type === 'error' ? 'v_cancel' : 'v_success'}"></use>
+		<use href="#{type === 'error' ? 'v_cancel' : type === 'info' ? 'v_info' : 'v_success'}"></use>
 	</svg>
 	<p bind:this={text}>
 		{message}
@@ -154,6 +154,11 @@
 		top: 10px;
 		flex: 0 0 auto;
 		margin-right: 10px;
+	}
+
+	/* У значков успеха и ошибки свой цвет, значок сведений рисуется currentColor */
+	.notify-item--info .notify-item__icon {
+		color: var(--color-blue, #4683d9);
 	}
 
 	.notify-item__close {

@@ -45,6 +45,7 @@
 | `redtf:cache:sync-base` | cache | снимок после прошлой синхронизации; без него она просит подключиться заново | `sync/sync.svelte.ts` |
 | `redtf:cache:current-user` | cache | вошедший пользователь, чтобы аватар в шапке был сразу | `api/currentUser.svelte.ts` |
 | `redtf:cache:search-rate-limit` | cache | время недавних поисковых запросов, чтобы не превысить лимит | `storage/searchLimit.svelte.ts` |
+| `redtf:cache:source-updates` | cache | когда проверяли обновления источников и найденные новые манифесты | `api/sources/updates.svelte.ts` |
 | `redtf:cache:sync-times` | cache | время последнего изменения остальных ключей; по нему синхронизация решает конфликты | `storage/persisted.svelte.ts` |
 | `redtf:setup:completed` | вне слоёв | пройдено ли приветствие первого запуска | `storage/setup.svelte.ts` |
 

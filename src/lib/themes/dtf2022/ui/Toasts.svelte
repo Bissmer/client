@@ -1,6 +1,19 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { sourceUpdates } from '$lib/api/sources/updates.svelte';
+	import { openSettings } from '$lib/navigation';
 	import Toast from './Toast.svelte';
-	import { toasts } from './notify.svelte';
+	import { notify, toasts } from './notify.svelte';
+
+	// Находки фоновой проверки источников: проверку запускает корневой layout, сообщает о них тема
+	onMount(() =>
+		sourceUpdates.onFound((found) =>
+			notify.info(
+				found.length === 1 ? `Есть обновление источника «${found[0].manifest.name}»` : `Есть обновления источников: ${found.length}`,
+				{ label: 'Открыть', onclick: () => openSettings(undefined, 'sources') }
+			)
+		)
+	);
 </script>
 
 <div class="notify" aria-live="polite">

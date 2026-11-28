@@ -3,6 +3,7 @@
 	import { sourceRegistry } from '$lib/api/sources/registry.svelte';
 	import type { ManifestUpdateResult } from '$lib/api/sources/registry.svelte';
 	import { sourceStorage } from '$lib/storage/sources.svelte';
+	import { sourceUpdates } from '$lib/api/sources/updates.svelte';
 	import BioVerification from './BioVerification.svelte';
 	import SourcePermissions from './SourcePermissions.svelte';
 	import type { ConfirmRequest } from '$lib/components/settings/ConfirmDialog.svelte';
@@ -18,6 +19,8 @@
 	} = $props();
 
 	let manifest = $derived(source.manifest);
+	/** Версия найденного фоновой проверкой обновления */
+	let newVersion = $derived(sourceUpdates.pending(source));
 	let hasToken = $derived(!!sourceStorage.getToken(source));
 	/** Вход был, но для другого адреса: токен туда не уходит, нужен новый вход */
 	let tokenElsewhere = $derived(sourceStorage.tokenElsewhere(source));
@@ -107,6 +110,11 @@
 
 	<p class="card__description">{manifest.description}</p>
 	<p class="card__meta">Адрес: {manifest.api.baseUrl}</p>
+	{#if newVersion}
+		<p class="card__update">
+			{newVersion === manifest.version ? 'Доступно обновление источника' : `Доступна версия ${newVersion}`}
+		</p>
+	{/if}
 	{#if !hasToken && tokenElsewhere !== undefined && manifest.auth?.type !== 'none'}
 		<p class="card__meta">Вход выполнен для другого адреса{tokenElsewhere ? ` (${tokenElsewhere})` : ''}. Войдите заново</p>
 	{/if}
@@ -133,7 +141,7 @@
 
 	<footer class="card__footer">
 		<SettingsButton>Настроить</SettingsButton>
-		<SettingsButton onclick={handleUpdate} disabled={isUpdating}>
+		<SettingsButton variant={newVersion ? 'suggested' : 'flat'} onclick={handleUpdate} disabled={isUpdating}>
 			{isUpdating ? 'Поиск...' : 'Обновить'}
 		</SettingsButton>
 		{#if manifest.auth && manifest.auth.type !== 'none'}
@@ -226,6 +234,14 @@
 		overflow-wrap: anywhere;
 		color: var(--st-muted);
 		font-size: 13px;
+		line-height: 19px;
+	}
+
+	.card__update {
+		margin-top: 4px;
+		color: var(--text-link, var(--st-accent));
+		font-size: 13px;
+		font-weight: 500;
 		line-height: 19px;
 	}
 
