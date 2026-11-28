@@ -46,17 +46,22 @@
 		item.action?.();
 	}
 
+	/** Ставит меню у точки вызова, не выпуская за края окна, и проигрывает появление из этого угла */
+	function placeMenu(menuEl: HTMLElement, state: ContextMenuState, margin?: number) {
+		// offset*, а не getBoundingClientRect: размер без учёта масштаба идущей анимации
+		const { left, top, flipX, flipY } = clampMenuPosition(state.x, state.y, menuEl.offsetWidth, menuEl.offsetHeight, window.innerWidth, window.innerHeight, margin);
+		menuEl.style.left = `${left}px`;
+		menuEl.style.top = `${top}px`;
+		menuEl.style.transformOrigin = `${flipY ? 'bottom' : 'top'} ${flipX ? 'right' : 'left'}`;
+		appear('popoverIn')(menuEl);
+	}
+
 	function mountPopover(state: ContextMenuState) {
 		return (menuEl: HTMLElement) => {
 			const getMenuItems = () => [...menuEl.querySelectorAll<HTMLElement>('button:enabled, a[href]')];
 			// В Firefox contextmenu может прийти до pointerup: auto-popover закрылся бы на отпускании ПКМ.
 			if (hasPopover) menuEl.showPopover();
-			const rect = menuEl.getBoundingClientRect();
-			const { left, top, flipX, flipY } = clampMenuPosition(state.x, state.y, rect.width, rect.height, window.innerWidth, window.innerHeight);
-			menuEl.style.left = `${left}px`;
-			menuEl.style.top = `${top}px`;
-			menuEl.style.transformOrigin = `${flipY ? 'bottom' : 'top'} ${flipX ? 'right' : 'left'}`;
-			appear('popoverIn')(menuEl);
+			placeMenu(menuEl, state);
 			if (state.fromKeyboard) getMenuItems()[0]?.focus({ preventScroll: true });
 
 			const close = () => contextMenuState.close(state.id);
@@ -129,11 +134,17 @@
 		};
 	}
 
-	function mountSheet(state: ContextMenuState) {
+	// Долгое нажатие: модальный диалог, чтобы тап мимо только закрывал меню, а не нажимал то, что под пальцем
+	function mountDialog(state: ContextMenuState) {
 		return (dialogEl: HTMLDialogElement) => {
 			dialogEl.showModal();
-			backdropShow(dialogEl);
-			modalShow(dialogEl);
+			const touch = state.mode === 'touch';
+			if (touch) {
+				placeMenu(dialogEl.firstElementChild as HTMLElement, state, 16);
+			} else {
+				backdropShow(dialogEl);
+				modalShow(dialogEl);
+			}
 
 			const onKeyDown = (e: KeyboardEvent) => {
 				if (contextMenuState.current?.id !== state.id) return;
@@ -143,15 +154,18 @@
 					contextMenuState.close(state.id);
 				}
 			};
-			const onPopState = () => {
+			const closeOwn = () => {
 				if (contextMenuState.current?.id === state.id) contextMenuState.close(state.id);
 			};
 
 			window.addEventListener('keydown', onKeyDown, true);
-			window.addEventListener('popstate', onPopState);
+			window.addEventListener('popstate', closeOwn);
+			// После поворота экрана точка касания теряет смысл
+			if (touch) window.addEventListener('resize', closeOwn);
 			return () => {
 				window.removeEventListener('keydown', onKeyDown, true);
-				window.removeEventListener('popstate', onPopState);
+				window.removeEventListener('popstate', closeOwn);
+				window.removeEventListener('resize', closeOwn);
 				if (dialogEl.open) dialogEl.close();
 				if (!contextMenuState.current && document.activeElement === document.body) {
 					restoreElementFocus(state.returnFocusTo, false);
@@ -160,13 +174,15 @@
 		};
 	}
 
-	function sheetHide(dialogEl: HTMLDialogElement, state: ContextMenuState) {
+	function dialogHide(dialogEl: HTMLDialogElement, state: ContextMenuState) {
 		// Закрываем top-layer сразу при старте ухода, чтобы снять inert со страницы и вернуть фокус
 		if (dialogEl.open) dialogEl.close();
 		if (!contextMenuState.current && document.activeElement === document.body) {
 			restoreElementFocus(state.returnFocusTo, false);
 		}
-		return modalHide(dialogEl);
+		if (state.mode !== 'touch') return modalHide(dialogEl);
+		dialogEl.style.pointerEvents = 'none';
+		return disappear(dialogEl.firstElementChild as HTMLElement, 'popoverOut');
 	}
 </script>
 
@@ -232,40 +248,51 @@
 			</div>
 		{:else}
 			<dialog
-				class="context-menu-overlay"
-				data-sheet=""
+				class={['context-menu-overlay', { 'context-menu-overlay--touch': state.mode === 'touch' }]}
+				data-sheet={state.mode === 'sheet' ? '' : undefined}
 				aria-label={state.label}
-				{@attach mountSheet(state)}
+				{@attach mountDialog(state)}
 				oncancel={(e) => { e.preventDefault(); contextMenuState.close(state.id); }}
 				onclick={(e) => e.target === e.currentTarget && contextMenuState.close(state.id)}
 				oncontextmenu={(e) => e.preventDefault()}
-				out:sheetHide|global={state}
+				out:dialogHide|global={state}
 			>
-				<div
-					class={['context-menu-sheet', { 'context-menu-sheet--handle': activeTheme.gestures }]}
-					{@attach sheetSwipe({
-						enabled: () => Boolean(activeTheme.gestures),
-						handleSelector: '.context-menu-sheet__handle, .context-menu-sheet__header',
-						onclose: () => contextMenuState.close(state.id)
-					})}
-				>
-					{#if activeTheme.gestures}
-						<div class="context-menu-sheet__handle" data-sheet-handle aria-hidden="true"></div>
-					{/if}
-					{#if state.title}
-						<div class="context-menu-sheet__header">
-							<span class="context-menu-sheet__title">{state.title}</span>
+				{#if state.mode === 'touch'}
+					<!-- Фокус на само меню: иначе showModal выделит первый пункт -->
+					<!-- svelte-ignore a11y_autofocus -->
+					<div class="context-menu context-menu--touch" tabindex="-1" autofocus>
+						{#if state.title}
+							<div class="context-menu__title">{state.title}</div>
+						{/if}
+						{@render menuItems(state.items, 'context-menu__item', state, hasIcons, false)}
+					</div>
+				{:else}
+					<div
+						class={['context-menu-sheet', { 'context-menu-sheet--handle': activeTheme.gestures }]}
+						{@attach sheetSwipe({
+							enabled: () => Boolean(activeTheme.gestures),
+							handleSelector: '.context-menu-sheet__handle, .context-menu-sheet__header',
+							onclose: () => contextMenuState.close(state.id)
+						})}
+					>
+						{#if activeTheme.gestures}
+							<div class="context-menu-sheet__handle" data-sheet-handle aria-hidden="true"></div>
+						{/if}
+						{#if state.title}
+							<div class="context-menu-sheet__header">
+								<span class="context-menu-sheet__title">{state.title}</span>
+							</div>
+						{/if}
+						<div class="context-menu-sheet__actions">
+							{@render menuItems(state.items, 'context-menu-sheet__action', state, hasIcons, false)}
 						</div>
-					{/if}
-					<div class="context-menu-sheet__actions">
-						{@render menuItems(state.items, 'context-menu-sheet__action', state, hasIcons, false)}
+						<div class="context-menu-sheet__footer">
+							<button type="button" class="context-menu-sheet__cancel" onclick={() => contextMenuState.close(state.id)}>
+								Отмена
+							</button>
+						</div>
 					</div>
-					<div class="context-menu-sheet__footer">
-						<button type="button" class="context-menu-sheet__cancel" onclick={() => contextMenuState.close(state.id)}>
-							Отмена
-						</button>
-					</div>
-				</div>
+				{/if}
 			</dialog>
 		{/if}
 	{/key}
@@ -536,5 +563,48 @@
 	.context-menu__item--danger:not(:disabled):hover,
 	.context-menu__item--danger:not(:disabled):focus-visible {
 		background-color: var(--color-danger-bg, rgba(205, 25, 46, 0.1));
+	}
+
+	/* Меню у пальца на большом тач-экране: то же меню, но с целями под палец */
+	.context-menu-overlay--touch {
+		display: block;
+		background: transparent;
+		touch-action: none;
+	}
+
+	.context-menu--touch {
+		min-width: 240px;
+		max-width: min(320px, calc(100vw - 32px));
+		max-height: calc(100dvh - 32px);
+		padding: 8px;
+		border-radius: 14px;
+		font-size: 16px;
+		outline: 0;
+	}
+
+	.context-menu--touch .context-menu__item {
+		gap: 14px;
+		min-height: 48px;
+		padding: 10px 14px;
+		border-radius: 8px;
+	}
+
+	.context-menu--touch .context-menu__item:not(:disabled):active {
+		background-color: var(--bg-card-active, rgba(0, 0, 0, 0.08));
+	}
+
+	.context-menu--touch .context-menu__label {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	.context-menu__title {
+		padding: 6px 14px 8px;
+		overflow: hidden;
+		color: var(--text-muted, #595959);
+		font-size: 13px;
+		font-weight: 500;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 </style>

@@ -24,7 +24,8 @@ export interface ContextMenuPayload {
 	label?: string;
 }
 
-export type ContextMenuMode = 'popover' | 'sheet';
+/** popover — мышь и клавиатура; долгое нажатие: touch — меню у пальца на большом экране, sheet — шторка на телефоне */
+export type ContextMenuMode = 'popover' | 'touch' | 'sheet';
 
 export interface ContextMenuState {
 	id: number;
@@ -40,7 +41,7 @@ export interface ContextMenuState {
 
 export interface ContextMenuOptions {
 	build: (event?: Event) => ContextMenuPayload | null | undefined;
-	/** Открывать ли нижнюю шторку долгим нажатием на тач-экране (по умолчанию true) */
+	/** Открывать ли меню долгим нажатием на тач-экране (по умолчанию true) */
 	longPress?: boolean;
 	/** Перехватывать ли меню при наличии выделенного текста внутри элемента */
 	allowOnSelection?: boolean;
@@ -50,6 +51,9 @@ export type ContextMenuInput = ((event?: Event) => ContextMenuPayload | null | u
 
 const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE_PX = 10;
+// Планшеты и раскрытые складные. Обе стороны: телефон в альбомной ориентации широкий, но низкий.
+// Это размер экрана, а не раскладка: жест обновления выбирает вид по мобильной раскладке (MOBILE_BREAKPOINT), и пороги не совпадают намеренно
+const LARGE_SCREEN_QUERY = '(min-width: 600px) and (min-height: 600px)';
 
 // Координация вложенных `{@attach contextMenu}` при касании без stopPropagation
 const claimedTouch = new WeakSet<Event>();
@@ -146,7 +150,7 @@ function hasSelectionInside(el: HTMLElement): boolean {
 /**
  * Svelte 5 attachment `{@attach contextMenu(...)}`:
  * на десктопе и с клавиатуры открывает меню у курсора/элемента,
- * на тач-экранах открывает нижнюю шторку по долгому нажатию (450 мс).
+ * на тач-экранах по долгому нажатию (450 мс) — меню у пальца на большом экране и нижнюю шторку на телефоне.
  * `Shift + ПКМ` и выделенный текст отдаются нативному меню браузера.
  */
 export function contextMenu(input: ContextMenuInput): Attachment<HTMLElement> {
@@ -167,13 +171,14 @@ export function contextMenu(input: ContextMenuInput): Attachment<HTMLElement> {
 			touchStart = undefined;
 		}
 
-		function openSheet(e: MouseEvent) {
+		function openByHold(e: MouseEvent) {
 			cancelTouch();
 			if (!allowOnSelection && hasSelectionInside(node)) return false;
 			const payload = opts.build(e);
 			if (!payload?.items.length) return false;
 			held = true;
-			contextMenuState.open({ x: e.clientX, y: e.clientY, mode: 'sheet', payload, returnFocusTo: node });
+			const large = typeof window !== 'undefined' && window.matchMedia?.(LARGE_SCREEN_QUERY).matches;
+			contextMenuState.open({ x: e.clientX, y: e.clientY, mode: large ? 'touch' : 'sheet', payload, returnFocusTo: node });
 			haptics.click();
 			return true;
 		}
@@ -191,7 +196,7 @@ export function contextMenu(input: ContextMenuInput): Attachment<HTMLElement> {
 			if (e.isPrimary === false || isEditableTarget(e.target)) return;
 			claimedTouch.add(e);
 			touchStart = { x: e.clientX, y: e.clientY };
-			touchTimer = setTimeout(() => openSheet(e), LONG_PRESS_MS);
+			touchTimer = setTimeout(() => openByHold(e), LONG_PRESS_MS);
 		}
 
 		function onPointerMove(e: PointerEvent) {
@@ -216,7 +221,7 @@ export function contextMenu(input: ContextMenuInput): Attachment<HTMLElement> {
 				return;
 			}
 			if (isTouch) {
-				if (longPress && openSheet(e)) e.preventDefault();
+				if (longPress && openByHold(e)) e.preventDefault();
 				return;
 			}
 			if (!allowOnSelection && hasSelectionInside(node)) return;

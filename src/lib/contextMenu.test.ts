@@ -342,6 +342,18 @@ describe('contextMenu attachment', () => {
 		cleanup();
 	});
 
+	it.each([
+		[true, 'touch'],
+		[false, 'sheet']
+	])('долгое нажатие выбирает вид меню по размеру экрана (большой: %s → %s)', (large, mode) => {
+		vi.stubGlobal('window', { matchMedia: () => ({ matches: large }) });
+		const cleanup = contextMenu(() => ({ items: [{ id: 'save', label: 'Сохранить' }] }))(node);
+		node.dispatchEvent(makeEvent({ type: 'pointerdown', pointerType: 'touch', clientX: 10, clientY: 20 }));
+		vi.advanceTimersByTime(450);
+		expect(contextMenuState.current).toMatchObject({ mode, x: 10, y: 20 });
+		cleanup?.();
+	});
+
 	it('нативный contextmenu опережает таймер удержания и открывает шторку один раз', () => {
 		const cleanup = contextMenu(() => ({ items: [{ id: 'save', label: 'Сохранить' }] }))(node);
 		node.dispatchEvent(makeEvent({ type: 'pointerdown', pointerType: 'touch', clientX: 10, clientY: 20 }));
