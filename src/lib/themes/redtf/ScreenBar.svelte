@@ -13,7 +13,7 @@
 	import { topToggle, watchBarScroll } from './barScroll';
 	import { themeSettings } from './themeSettings.svelte';
 
-	let { screen, title, post, profile, tag }: ThemeComponents['ScreenBar'] = $props();
+	let { screen, title, post, profile, tag, titleShown = false }: ThemeComponents['ScreenBar'] = $props();
 
 	/** Экраны без панели: от неё остаётся полоска безопасной зоны, чтобы содержимое не уходило под системную строку */
 	let bare = $derived(screen === 'notifications' || screen === 'account' || screen === 'messages');
@@ -24,7 +24,7 @@
 
 	// Заголовок поста появляется, когда его собственный заголовок ушёл за верх экрана
 	let postTitleShown = $state(false);
-	let shownTitle = $derived(screen === 'post' ? (postTitleShown ? post?.title : undefined) : (profile?.name ?? (tag ? `#${tagTitle(tag)}` : title)));
+	let shownTitle = $derived(screen === 'post' ? (postTitleShown || (titleShown && themeSettings.postTitleInBar) ? post?.title : undefined) :(profile?.name ?? (tag ? `#${tagTitle(tag)}` : title)));
 
 	/** Нажатие на пустое место панели — в начало экрана, повторное на том же экране — обратно; кнопки и меню остаются при своём */
 	let pageKey = $derived(

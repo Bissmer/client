@@ -125,7 +125,11 @@
 	);
 
 	let hovered = $state<string[]>([]);
+	// Карточка, с которой работают: образец разыгрывает сценарий её настройки (прокрутка, жест). На телефоне — карточка в центре листа,
+	// на холсте — последняя, на которую навели или перешли фокусом: уход мыши к образцу сценарий не обрывает
+	let picked = $state<string>();
 	let active = $state(0);
+	let scene = $derived(narrow ? cards[active]?.key : picked);
 	let menuOpen = $state(false);
 	let pickerOpen = $state(false);
 	let comparing = $state(false);
@@ -384,6 +388,7 @@
 		endHover();
 		menuOpen = false;
 		hovered = [];
+		picked = undefined;
 		flash = pulse = undefined;
 		anchors = [];
 		cardBoxes = {};
@@ -780,6 +785,10 @@
 
 	const change = (entry: DeclarativeFieldEntry, value: SettingValue) => apply([{ entry, value }], `Изменено: ${entry.field.title}`);
 
+	/** Два-три коротких варианта помещаются в одну строку карточки сегментами: карточка ниже, листу и образцу больше места */
+	const segmented = (type: string, options: { title: string }[]) =>
+		type === 'radio' && options.length <= 3 && options.every((option) => shortTitle(option.title).length <= (options.length === 2 ? 16 : 11));
+
 	/** Выбор варианта в карточке: тик, как у переключения вкладок (переключатель щёлкает сам) */
 	function pick(entry: DeclarativeFieldEntry, value: SettingValue) {
 		if (entry.getValue() !== value) haptics.tick();
@@ -900,10 +909,14 @@
 		data-key={item.key}
 		data-lit={lit(item.key) || undefined}
 		style:--lane={lane}
-		onpointerenter={() => (hovered = [item.key])}
+		onpointerenter={() => {
+			hovered = [item.key];
+			picked = item.key;
+		}}
 		onpointerleave={() => (hovered = [])}
 		onfocusin={(e) => {
 			hovered = [item.key];
+			picked = item.key;
 			revealFocused(e, item.key);
 		}}
 		onfocusout={() => (hovered = [])}
@@ -914,7 +927,7 @@
 		<header class="bp-card__head">
 			<span class="bp-card__index">{num(indexOf.get(item.key))}</span>
 			<h3 class="bp-card__title">{field.title}</h3>
-			{#if value !== field.default}
+			{#if value !== field.default && field.type !== 'toggle'}
 				<button class="bp-card__icon" type="button" aria-label="Сбросить" title="Сбросить" onclick={() => resetOne(item.entry)} transition:fade={{ duration: 120 }}>
 					<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 						<path d="M3 3.5v3h3" />
@@ -925,23 +938,28 @@
 			<button class="bp-card__icon" type="button" aria-label="Показать на образце" title="Показать на образце" onclick={() => showAnchor(item.key)}>
 				<SettingsIcon name="locate" />
 			</button>
+			<!-- Переключатель стоит в заголовке: карточка вкл/выкл — одна строка и пояснение -->
+			{#if field.type === 'toggle'}
+				<span class="bp-card__switch">
+					<SettingsSwitch label={field.title} checked={value === true} onchange={(next) => change(item.entry, next)} />
+				</span>
+			{/if}
 		</header>
 
 		{#if field.type === 'toggle'}
-			<div class="bp-list">
-				<label class="bp-row">
-					<span class="bp-row__title">{field.description ?? 'Включено'}</span>
-					<SettingsSwitch checked={value === true} onchange={(next) => change(item.entry, next)} />
-				</label>
-			</div>
+			{#if field.description}
+				<p class="bp-card__hint">{field.description}</p>
+			{/if}
 		{:else}
 			<!-- Ползунок здесь — список своих значений: так у них есть предпросмотр наведением, как у вариантов -->
 			{@const options = field.type === 'slider' ? field.steps.map((step) => ({ value: step, title: `${step}${field.unit ?? ''}`, description: field.description })) : field.options}
 			{@const selected = options.find((option) => option.value === value)}
-			<!-- Наведение мышью показывает вариант на образце; уход со списка возвращает сохранённый. Фокус — у самих вариантов -->
+			{@const compact = segmented(field.type, options)}
+			<!-- Наведение мышью показывает вариант на образце; уход со списка возвращает сохранённый. Фокус — у самих вариантов.
+			     Два-три коротких варианта стоят сегментами в одну строку, остальные — списком -->
 			<!-- svelte-ignore a11y_interactive_supports_focus -->
 			<div
-				class="bp-list"
+				class={compact ? 'bp-segments' : 'bp-list'}
 				role="radiogroup"
 				aria-label={field.title}
 				onpointerleave={() => hoverOption(item.entry, undefined)}
@@ -949,21 +967,27 @@
 			>
 				{#each options as option (option.value)}
 					<button
-						class="bp-row"
+						class={compact ? 'bp-segment' : 'bp-row'}
 						type="button"
 						role="radio"
 						aria-checked={option.value === value}
-						data-previewing={hoverBase?.key === item.key && option.value !== value ? true : undefined}
+						title={compact && option.value === field.default ? 'По умолчанию' : undefined}
+						data-default={(compact && option.value === field.default) || undefined}
+						data-previewing={!compact && hoverBase?.key === item.key && option.value !== value ? true : undefined}
 						onpointerenter={(e) => e.pointerType === 'mouse' && hoverOption(item.entry, option.value)}
 						onclick={() => pick(item.entry, option.value)}
 					>
-						<span class="bp-row__title">
+						{#if compact}
 							{shortTitle(option.title)}
-							{#if option.value === field.default}<span class="bp-row__default">· по умолчанию</span>{/if}
-						</span>
-						<svg class="bp-row__check" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-							<path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-						</svg>
+						{:else}
+							<span class="bp-row__title">
+								{shortTitle(option.title)}
+								{#if option.value === field.default}<span class="bp-row__default">· по умолчанию</span>{/if}
+							</span>
+							<svg class="bp-row__check" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+								<path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+							</svg>
+						{/if}
 					</button>
 				{/each}
 			</div>
@@ -977,7 +1001,7 @@
 {#snippet sampleView()}
 	<!-- Каждый образец берёт из данных своё: ветку комментариев или пост -->
 	<div class="bp-subject" bind:this={subject} inert>
-		<ThemeLoader componentName={config.component} {comments} {post} />
+		<ThemeLoader componentName={config.component} {comments} {post} focus={scene} />
 	</div>
 {/snippet}
 
@@ -1089,6 +1113,24 @@
 						{@render card(item, i)}
 					{/each}
 				</div>
+				<!-- Указатель листа: сколько настроек у элемента и какая в центре; нажатие ведёт к карточке -->
+				{#if cards.length > 1}
+					<div class="bp-dots" role="tablist" aria-label="Настройки элемента">
+						{#each cards as item, i (item.key)}
+							<button
+								class="bp-dots__dot"
+								type="button"
+								role="tab"
+								aria-selected={i === active}
+								aria-label={item.entry.field.title}
+								onclick={() => {
+									if (i !== active) haptics.tick();
+									scrollSheet(item.key);
+								}}
+							></button>
+						{/each}
+					</div>
+				{/if}
 			</div>
 		{/key}
 		<svg class="bp-wires bp-wires--narrow" aria-hidden="true">
@@ -1766,7 +1808,7 @@
 		flex: none;
 		align-items: flex-end;
 		gap: 12px;
-		padding: 12px 24px calc(64px + env(safe-area-inset-bottom, 0px));
+		padding: 12px 24px 6px;
 		overflow-x: auto;
 		overscroll-behavior-x: contain;
 		scroll-snap-type: x mandatory;
@@ -1775,6 +1817,52 @@
 
 	.bp-sheet::-webkit-scrollbar {
 		display: none;
+	}
+
+	/* Точки под листом, выбранная — вытянутой пилюлей. Кнопка шире точки: в неё попадает палец. Ниже — место плашки */
+	.bp-dots {
+		display: flex;
+		flex: none;
+		justify-content: center;
+		margin-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+	}
+
+	.bp-dots__dot {
+		display: grid;
+		place-items: center;
+		width: 18px;
+		height: 20px;
+		cursor: pointer;
+		transition: width 200ms cubic-bezier(0.2, 0, 0, 1);
+	}
+
+	.bp-dots__dot::before {
+		content: '';
+		width: 6px;
+		height: 6px;
+		border-radius: 3px;
+		background: var(--bp-muted);
+		opacity: 0.5;
+		transition:
+			width 200ms cubic-bezier(0.2, 0, 0, 1),
+			background-color 200ms,
+			opacity 200ms;
+	}
+
+	.bp-dots__dot[aria-selected='true'] {
+		width: 30px;
+	}
+
+	.bp-dots__dot[aria-selected='true']::before {
+		width: 18px;
+		background: var(--bp-accent);
+		opacity: 1;
+	}
+
+	.bp-dots__dot:focus-visible {
+		outline: 2px solid color-mix(in srgb, var(--bp-accent) 60%, transparent);
+		outline-offset: -2px;
+		border-radius: 6px;
 	}
 
 	.bp-sheet .bp-card {
@@ -1893,6 +1981,66 @@
 		flex-direction: column;
 		gap: 1px;
 		padding: 0 6px 6px;
+	}
+
+	.bp-card__switch {
+		display: flex;
+		margin-left: 4px;
+	}
+
+	/* Сегменты в духе Adwaita: варианты в одной плашке, выбранный — акцентом; точка под вариантом по умолчанию */
+	.bp-segments {
+		display: flex;
+		gap: 2px;
+		margin: 2px 10px 10px;
+		padding: 2px;
+		border-radius: 10px;
+		background: var(--bp-hover);
+	}
+
+	.bp-segment {
+		position: relative;
+		flex: 1 1 0;
+		min-width: 0;
+		height: 34px;
+		padding: 0 6px;
+		overflow: hidden;
+		border-radius: 8px;
+		color: var(--bp-text);
+		font-size: 13px;
+		font-weight: 500;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background-color 140ms, color 140ms;
+	}
+
+	.bp-segment:hover {
+		background: var(--bp-hover);
+	}
+
+	.bp-segment[aria-checked='true'] {
+		background: var(--bp-accent);
+		color: var(--bp-on-accent);
+		font-weight: 600;
+	}
+
+	.bp-segment[data-default]::after {
+		content: '';
+		position: absolute;
+		bottom: 4px;
+		left: 50%;
+		width: 3px;
+		height: 3px;
+		border-radius: 50%;
+		background: currentColor;
+		opacity: 0.5;
+		transform: translateX(-50%);
+	}
+
+	.bp-segment:focus-visible {
+		outline: 2px solid color-mix(in srgb, var(--bp-accent) 60%, transparent);
+		outline-offset: -2px;
 	}
 
 	.bp-row {

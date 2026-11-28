@@ -19,8 +19,9 @@
 	import PostSummary from './PostSummary.svelte';
 
 	// `authorCard` выключает карточку автора внизу: она грузит профиль, а образцу в редакторе настроек сеть не нужна.
-	// Плавающая панель образцу тоже не нужна (`dock`): под ним нет страницы, которую читают
-	let { post: source, evictMedia = false, authorCard = true, dock = true }: { post: Post; evictMedia?: boolean; authorCard?: boolean; dock?: boolean } = $props();
+	// Плавающая панель образцу обычно не нужна (`dock`): под ним нет страницы, которую читают. `'shown'` — панель видна
+	// всё время, пока включена настройка: образец показывает её на прокрутке внутри себя
+	let { post: source, evictMedia = false, authorCard = true, dock = true }: { post: Post; evictMedia?: boolean; authorCard?: boolean; dock?: boolean | 'shown' } = $props();
 
 	let post = $derived(withActions(source));
 	let score = $derived(votesOf(post));
@@ -49,7 +50,7 @@
 	}
 
 	// Плавающая панель нужна, пока читают середину поста: начало уже ушло под шапку, а до подвала ещё не долистали
-	let docked = $derived(dock && !draft && themeSettings.floatingActions);
+	let docked = $derived(!!dock && !draft && themeSettings.floatingActions);
 	let startPassed = $state(false);
 	let endReached = $state(true);
 
@@ -165,8 +166,8 @@
 
 			{#if docked}
 				<!-- Нулевой высоты и без обёртки-флекса: отступы соседей схлопываются сквозь неё, как без панели -->
-				<div class="post-dock" {@attach watchReading}>
-					{#if startPassed && !endReached}
+				<div class="post-dock" {@attach dock === 'shown' ? undefined : watchReading}>
+					{#if dock === 'shown' || (startPassed && !endReached)}
 						<div class="post-dock__bar" transition:fly={{ y: 8, duration: reducedMotion() ? 0 : 150 }}>
 							{@render footer()}
 						</div>
