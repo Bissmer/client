@@ -523,7 +523,7 @@ const THEME_GROUP_KEYS = {
 	content: new Set(['centeredLayout', 'floatingContent','floatingActions', 'contentWidth', 'postMediaWidth', 'repostsView']),
 	votes: new Set(['votes', 'arrowsSide', 'arrowsOrder']),
 	editor: new Set(['editorFullscreen']),
-	comment: new Set(['swipeColumn']),
+	comment: new Set(['pinnedBackground', 'swipeColumn']),
 	app: new Set(['transparencyEffects']),
 	motion: new Set(['mobileTransition', 'transitionSpeed'])
 } as const;

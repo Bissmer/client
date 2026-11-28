@@ -16,6 +16,7 @@ vi.hoisted(() => {
 import { getThemeSettings, activeThemeSettings } from './settings.svelte';
 import { activeTheme } from './index.svelte';
 import { themeSettings as redtfThemeSettings } from './redtf/themeSettings.svelte';
+import { themeSettings as dtf2022ThemeSettings } from './dtf2022/themeSettings.svelte';
 
 describe('настройки темы', () => {
 	beforeEach(() => localStorage.clear());
@@ -89,5 +90,19 @@ describe('настройки темы', () => {
 		expect(redtfThemeSettings.createButtonPos).toBe('sidebar');
 		expect(redtfThemeSettings.searchBarMode).toBe('button');
 		expect(redtfThemeSettings.postMediaWidth).toBe('content');
+	});
+
+	it('подложка закрепа: в dtf2022 по эпохе оценок, у темы со своей настройкой — по ней', () => {
+		activeTheme.set('dtf2022');
+		getThemeSettings('dtf2022').patch({ votes: 'rating' });
+		expect(dtf2022ThemeSettings.pinnedBackground).toBe(true);
+		getThemeSettings('dtf2022').patch({ votes: 'likes' });
+		expect(dtf2022ThemeSettings.pinnedBackground).toBe(false);
+
+		activeTheme.set('redtf');
+		getThemeSettings('redtf').patch({ votes: 'rating', pinnedBackground: false });
+		expect(dtf2022ThemeSettings.pinnedBackground).toBe(false);
+		getThemeSettings('redtf').patch({ pinnedBackground: true });
+		expect(dtf2022ThemeSettings.pinnedBackground).toBe(true);
 	});
 });

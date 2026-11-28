@@ -1,3 +1,5 @@
+import { activeTheme } from '../index.svelte';
+import { themeSettingsSchema } from '../registry';
 import { activeThemeSettings } from '../settings.svelte';
 
 /**
@@ -18,6 +20,12 @@ export const themeSettings = {
 	/** Порядок стрелок оценки: 'down-up' (вниз / вверх) или 'up-down' (вверх / вниз) */
 	get arrowsOrder(): 'down-up' | 'up-down' {
 		return (activeThemeSettings().value.arrowsOrder as 'down-up' | 'up-down') ?? 'down-up';
+	},
+	/** Голубая подложка у закреплённого комментария, как осенью 2022: у темы со своей настройкой — по ней, иначе по эпохе оценок */
+	get pinnedBackground(): boolean {
+		const value = activeThemeSettings().value;
+		const ownSetting = themeSettingsSchema(activeTheme.id).some((field) => field.key === 'pinnedBackground');
+		return ownSetting ? value.pinnedBackground === true : value.votes === 'rating';
 	},
 	/** Клик на аватар в шапке открывает меню вместо перехода в профиль */
 	get avatarOpensMenu(): boolean {

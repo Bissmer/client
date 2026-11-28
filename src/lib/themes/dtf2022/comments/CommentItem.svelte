@@ -261,6 +261,7 @@
 		'comment-item',
 		{
 			'comment-item--reply': row.level > 1,
+			'comment-item--pinned': comment.isPinned && themeSettings.pinnedBackground,
 			'comment-item--elevated': replying || menuOpen || pickerOpen
 		}
 	]}
@@ -409,6 +410,13 @@
 			{/if}
 			{#if restoredAuthor && comment.author.isFrozen}
 				<span class="comment-item__frozen" title="Аккаунт автора заморожен">заморожен</span>
+			{/if}
+			{#if comment.isPinned}
+				<span class="comment-item__pin" title="Закреплено">
+					<svg class="icon" width="10" height="10" role="img" aria-label="Закреплено">
+						<use href="#ui_pin"></use>
+					</svg>
+				</span>
 			{/if}
 			{#if showAuthorBadge && clientBadge}
 				<button
@@ -671,6 +679,32 @@
 		--content-offset-bottom: 6px;
 	}
 
+	/* Подложка закрепа из CSS DTF сентября 2022. Цвет полупрозрачный: сквозь него видна вспышка перехода на самой строке */
+	.comment-item--pinned {
+		--content-offset-top: 18px;
+		--content-offset-bottom: 14px;
+		--pin-gap: 28px;
+		--pin-bleed: 16px;
+		position: relative;
+		isolation: isolate;
+		/* отступ сверху — padding, а не margin: виртуализация меряет высоту строки без внешних отступов */
+		padding-top: var(--pin-gap);
+	}
+
+	.comment-item--pinned.comment-item--reply {
+		--pin-gap: 0px;
+	}
+
+	.comment-item--pinned::before {
+		content: '';
+		position: absolute;
+		inset: var(--pin-gap) calc(var(--pin-bleed) * -1) 0;
+		z-index: -1;
+		border-radius: 8px;
+		background: var(--bg-pinned);
+		pointer-events: none;
+	}
+
 	/* Кнопки-пустышки наследуют шрифт и цвет; :where — чтобы не перебивать классы ниже */
 	:where(.comment-item button) {
 		color: inherit;
@@ -863,6 +897,18 @@
 		margin-right: var(--gap-details);
 	}
 
+	/* Значок закрепа как comment__icon оригинала: в строке автора, после Плюса */
+	.comment-item__pin {
+		display: flex;
+		align-self: center;
+		margin-right: 6px;
+		color: var(--text-muted);
+	}
+
+	.comment-item__pin .icon {
+		display: block;
+	}
+
 	.comment-item__icon-action {
 		position: relative;
 		margin-right: 6px;
@@ -931,10 +977,15 @@
 			--gap-branch: 21px;
 		}
 
+		.comment-item--pinned {
+			--pin-bleed: 20px;
+		}
+
 		.comment-item__author,
 		.comment-item__avatar,
 		.comment-item__badge,
 		.comment-item__plus,
+		.comment-item__pin,
 		.comment-item__content :global(.remark),
 		.comment-item__icon-action {
 			order: -2;

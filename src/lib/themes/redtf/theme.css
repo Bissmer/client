@@ -567,6 +567,7 @@
 	--bg-hidden-block: #1a2636;
 	--bg-highlight: rgba(70, 131, 217, 0.25);
 	--color-blue-tint: rgba(70, 131, 217, 0.25);
+	--bg-pinned: rgba(70, 131, 217, 0.12);
 	--bg-unread: #1a2636;
 	--bg-unread-hover: #223145;
 	--bg-read-hover: #27272b;

@@ -39,6 +39,8 @@
     --bg-hidden-block: #f5fcff;
     --bg-highlight: rgba(70, 131, 217, 0.12);
     --color-blue-tint: #e8f3ff;
+    /* на белой карточке даёт #f4f8fd оригинала */
+    --bg-pinned: rgba(70, 131, 217, 0.06);
     --bg-unread: #f5fcff;
     --bg-unread-hover: #eef4f7;
     --bg-read-hover: #f3f3f3;

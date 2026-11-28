@@ -353,6 +353,13 @@ export default defineTheme({
 			]
 		},
 		{
+			key: 'pinnedBackground',
+			type: 'toggle',
+			title: 'Подложка закреплённого комментария',
+			description: 'Голубой фон вокруг закреплённого комментария, как у DTF осенью 2022.',
+			default: false
+		},
+		{
 			key: 'swipeColumn',
 			type: 'radio',
 			title: 'Действия свайпа по комментарию',
