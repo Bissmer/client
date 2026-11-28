@@ -12,12 +12,12 @@
 	 * Касание: нажатие раскрывает и сворачивает заметку, долгое нажатие открывает окно заметки.
 	 * Долгое нажатие на самой метке не доходит до меню пользователя: оно открывается от имени и аватара.
 	 */
-	let { user }: { user: { id: number; name: string } } = $props();
+	let { user }: { user: { id: number; name: string; isCommunity?: boolean } } = $props();
 
 	const LONG_PRESS_MS = 450;
 	const MOVE_TOLERANCE_PX = 10;
 
-	let remark = $derived(getRemark(user.id));
+	let remark = $derived(user.isCommunity ? undefined : getRemark(user.id));
 	let view = $derived(settings.value.remarkView);
 
 	let chip = $state<HTMLButtonElement>();

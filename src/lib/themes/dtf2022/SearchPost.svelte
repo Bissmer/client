@@ -7,7 +7,7 @@
 	import { getPostPath, getProfilePath, openPost, openProfile } from '$lib/navigation';
 	import { votesOf } from '$lib/reactions';
 	import { sanitizeHtml } from '$lib/sanitize';
-	import { authorZoneMenu, profileContextMenu, reactToPost, votePost, withActions } from './actions.svelte';
+	import { authorZoneMenu, postProfileTarget, profileContextMenu, reactToPost, votePost, withActions } from './actions.svelte';
 	import { formatFullDate, formatTime } from './format';
 	import PostButton from './post/PostButton.svelte';
 	import Rating from './post/Rating.svelte';
@@ -24,7 +24,7 @@
 	let iconSize = $derived(arrows ? 22 : 20);
 
 	let post = $derived(withActions(rawPost));
-	let owner = $derived(post.subsite ?? post.author);
+	let owner = $derived(postProfileTarget(post));
 	let score = $derived(votesOf(post));
 	let postPath = $derived(resolve(getPostPath(post) as any));
 	let commentsPath = $derived(resolve(getPostPath(post, 'comments') as any));

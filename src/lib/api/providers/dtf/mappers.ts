@@ -1,5 +1,5 @@
 import type { Badge, Comment, CommentEditorState, CommentMedia, CurrentUser, DonationAccount, IgnoredSubsite, Likes, LiveComment, LiveMedia, LiveMediaType, MentionUser, Notification, NotificationPart, Post, Profile, ProfileListItem, QuizResult, Reactions, SearchSubsite, User, TopBlog } from '../../types';
-import { getLeonardoUrl, isAnimatedMedia } from '../../utils';
+import { communityOf, getLeonardoUrl, isAnimatedMedia } from '../../utils';
 import { embedToPost } from '../../embed';
 import { extractWatermark } from '$lib/watermark';
 
@@ -23,6 +23,7 @@ export function mapUser(author: any): User {
 		id: author?.id || 0,
 		name: author?.name || 'Аноним',
 		avatarUrl: mapAvatarUrl(author),
+		isCommunity: communityOf(author),
 		description: author?.description || undefined,
 		isPlus: !!author?.isPlus,
 		badgeId: author?.badgeId || undefined,
@@ -50,7 +51,13 @@ export function mapBadges(raw: any): Badge[] {
 }
 
 export function mapProfileListItem(subsite: any): ProfileListItem {
-	return { id: subsite.id, name: subsite.name || 'Аноним', avatarUrl: mapAvatarUrl(subsite, '108x108'), isSubscribed: !!subsite.isSubscribed };
+	return {
+		id: subsite.id,
+		name: subsite.name || 'Аноним',
+		avatarUrl: mapAvatarUrl(subsite, '108x108'),
+		isSubscribed: !!subsite.isSubscribed,
+		isCommunity: communityOf(subsite)
+	};
 }
 
 export function mapIgnoredSubsite(subsite: any): IgnoredSubsite {
@@ -152,7 +159,8 @@ export function mapEntryToPost(entry: any): Post {
 			id: entry.subsite.id,
 			name: entry.subsite.name,
 			avatarUrl: mapAvatarUrl(entry.subsite),
-			isSubscribed: !!entry.subsite.isSubscribed
+			isSubscribed: !!entry.subsite.isSubscribed,
+			isCommunity: communityOf(entry.subsite)
 		} : undefined,
 		url: entry.url,
 		likes: mapLikes(entry.likes),

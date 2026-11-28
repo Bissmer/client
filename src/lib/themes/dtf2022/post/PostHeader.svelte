@@ -8,7 +8,7 @@
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { authStorage } from '$lib/storage/auth.svelte';
 	import { api } from '$lib/api/index.svelte';
-	import { type AuthorAction, authorMenuItems, authorZoneMenu, ensureLogin, hidePost, isAnotherDtfUser, markPostDeleted, profileContextMenu, runAuthorAction, subscriptions } from '../actions.svelte';
+	import { type AuthorAction, authorMenuItems, authorZoneMenu, ensureLogin, hidePost, isAnotherDtfUser, markPostDeleted, postProfileTarget, profileContextMenu, runAuthorAction, subscriptions } from '../actions.svelte';
 	import ComplaintDialog from '../ComplaintDialog.svelte';
 	import ConfirmPopup from '../ui/ConfirmPopup.svelte';
 	import Popover from '../ui/Popover.svelte';
@@ -39,6 +39,7 @@
 
 	// В личном блоге подсайт — это сам автор, второй раз имя не показываем
 	let isPersonalBlog = $derived(!!post.subsite && post.subsite.id === post.author.id);
+	let owner = $derived(postProfileTarget(post));
 	let showSubscribe = $derived(
 		subscribe && !!post.subsite && post.subsite.id !== currentUser.value?.id && !subscriptions.isSubscribed(post.subsite.id, post.subsite.isSubscribed)
 	);
@@ -154,11 +155,11 @@
 {/if}
 
 <div class={['post-header', { 'post-header--card': variant === 'card' }]}>
-	<div class="post-header__info" {@attach authorZoneMenu(() => post.subsite ?? post.author)}>
+	<div class="post-header__info" {@attach authorZoneMenu(() => owner)}>
 		{#if post.subsite}
 			{@const subsite = post.subsite}
 			<div class="post-header__item post-header-subsite">
-				<a href={resolve(getProfilePath(subsite.id) as any)} onclick={(e) => openProfile(e, subsite.id)} {@attach profileContextMenu(subsite)}>
+				<a href={resolve(getProfilePath(subsite.id) as any)} onclick={(e) => openProfile(e, subsite.id)} {@attach profileContextMenu(owner)}>
 					<div class="post-header-subsite__avatar" {@attach animatedAvatar(subsite.avatarUrl)}>
 						{#if subsite.avatarUrl}
 							<img src={subsite.avatarUrl} alt="" />

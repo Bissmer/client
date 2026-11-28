@@ -112,6 +112,7 @@ export interface User {
 	id: number;
 	name: string;
 	avatarUrl?: string;
+	isCommunity?: boolean;
 	description?: string;
 	isPlus?: boolean;
 	/** Бейдж, выбранный подписчиком Плюса; картинку по id отдаёт `getBadges` */
@@ -140,6 +141,7 @@ export interface Subsite {
 	name: string;
 	avatarUrl?: string;
 	isSubscribed?: boolean;
+	isCommunity?: boolean;
 }
 
 export interface Likes {
@@ -243,6 +245,7 @@ export interface ProfileListItem {
 	id: number;
 	name: string;
 	avatarUrl?: string;
+	isCommunity?: boolean;
 	/** DTF присылает true для всех элементов списка (отношение к запрашиваемому подсайту, не к зрителю) */
 	isSubscribed?: boolean;
 }

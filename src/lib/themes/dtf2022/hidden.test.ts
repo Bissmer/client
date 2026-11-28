@@ -10,7 +10,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('$lib/api/index.svelte', () => ({
 	api: { setPostIgnored: mocks.setPostIgnored, setSubsiteIgnored: mocks.setSubsiteIgnored }
 }));
-vi.mock('$lib/navigation', () => ({ openOverlay: mocks.openOverlay }));
+vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
+vi.mock('$lib/navigation', () => ({ openOverlay: mocks.openOverlay, getProfilePath: (id: number) => `/u/${id}` }));
 vi.mock('$lib/storage/auth.svelte', () => ({ authStorage: mocks.auth }));
 vi.mock('$lib/api/currentUser.svelte', () => ({ currentUser: { value: undefined as { id: number } | undefined } }));
 vi.mock('./ui/notify.svelte', () => ({ notify: { success: vi.fn(), error: vi.fn() } }));
@@ -19,7 +20,7 @@ import { currentUser } from '$lib/api/currentUser.svelte';
 import { hiddenPostsLog } from '$lib/storage/hiddenPosts.svelte';
 import { notify } from './ui/notify.svelte';
 import { removeRemark, setRemark } from '$lib/storage/remarks.svelte';
-import { authorMenuItems, hidePost, remarkEditor, isPostHidden, isSubsiteMuted, runAuthorAction, setSubsiteMuted } from './actions.svelte';
+import { authorMenuItems, hidePost, remarkEditor, isPostHidden, isSubsiteMuted, postProfileTarget, profileMenu, runAuthorAction, setSubsiteMuted } from './actions.svelte';
 
 const post = (id: number, authorId = 1) => ({ id, sourceId: 'dtf', author: { id: authorId, name: 'Автор' } }) as any;
 const flush = () => new Promise((resolve) => setTimeout(resolve));
@@ -123,6 +124,27 @@ describe('скрытие через меню «⋯»', () => {
 		setRemark(author, 'тролль');
 		expect(authorMenuItems(author)[0].label).toBe('Изменить заметку');
 		removeRemark(author.id);
+	});
+
+	it('подсайт записи получает своё название и иконку, а блокировка темы не предлагает заметку', async () => {
+		const author = { id: 72, name: 'Автор' };
+		const subsite = { id: 73, name: 'Тема' };
+		const topic = postProfileTarget({ author, subsite });
+		const blog = postProfileTarget({ author, subsite: author });
+		const topicItems = profileMenu(topic).items;
+
+		expect(topicItems[0]).toMatchObject({ label: 'Открыть подсайт', icon: 'v_grid' });
+		expect(topicItems.map((item) => item.id)).not.toContain('remark');
+		expect(authorMenuItems(topic).map((item) => item.value)).not.toContain('remark_author');
+		expect(profileMenu(blog).items[0]).toMatchObject({ label: 'Открыть профиль', icon: 'v_person' });
+		expect(profileMenu(blog).items.map((item) => item.id)).toContain('remark');
+
+		runAuthorAction('remark_author', topic);
+		expect(remarkEditor.target).toBeNull();
+		mocks.setSubsiteIgnored.mockResolvedValueOnce(undefined);
+		runAuthorAction('block_author', topic);
+		await flush();
+		expect(notify.success).toHaveBeenCalledWith('Подсайт «Тема» заблокирован', undefined);
 	});
 
 	it('без входа открывает окно входа и ничего не скрывает', () => {

@@ -19,6 +19,10 @@ export function buildEditorEntry(blocks: DtfEditorBlock[], original?: Partial<Dt
 	};
 }
 
+/** Подсайт ли это (`type` 2 у DTF) или пользователь; без `type` — не известно */
+export const communityOf = (raw: { type?: number | null } | null | undefined): boolean | undefined =>
+	raw?.type == null ? undefined : raw.type === 2;
+
 /** Уникальный ключ записи для списков и дедупликации */
 export const postKey = (post: { sourceId: string; id: number }) => `${post.sourceId}_${post.id}`;
 

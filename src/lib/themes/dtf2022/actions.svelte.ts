@@ -1,6 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { resolve } from '$app/paths';
-import type { Post } from '$lib/api/types';
+import type { Post, Profile } from '$lib/api/types';
 import { api } from '$lib/api/index.svelte';
 import { getPostPath, getPostShareUrl, getProfilePath, openOverlay } from '$lib/navigation';
 import { isNative } from '$lib/capacitor';
@@ -10,7 +10,7 @@ import { authStorage } from '$lib/storage/auth.svelte';
 import { addIgnoredTag, filterSettings, hideUser, isUserHidden, normalizeTag, removeIgnoredTag, unhideUser } from '$lib/storage/filter.svelte';
 import { logHiddenPost, unlogHiddenPost } from '$lib/storage/hiddenPosts.svelte';
 import { getRemark } from '$lib/storage/remarks.svelte';
-import { pinSubsite, unpinSubsite, type PinnedSubsite } from '$lib/storage/pinnedSubsites.svelte';
+import { pinSubsite, rememberPinnedType, STANDARD_SUBSITES, unpinSubsite, type PinnedSubsite } from '$lib/storage/pinnedSubsites.svelte';
 import { ruleOf } from '$lib/storage/reactions.svelte';
 import { applyReaction, nextReactionId, nextVoteReactionId } from '$lib/reactions';
 import { notify } from './ui/notify.svelte';
@@ -132,13 +132,16 @@ function restorePost(post: Pick<Post, 'id' | 'sourceId' | 'author'>) {
 }
 
 /** Чёрный список DTF: скрыть пользователя или тему и вернуть обратно. Состояние меняется сразу, при ошибке откатывается */
-export function setSubsiteMuted(subsite: { id: number; name: string }, muted: boolean) {
+export function setSubsiteMuted(subsite: ProfileTarget, muted: boolean) {
 	if (!ensureLogin()) return;
 
 	const was = mutedSubsites.get(subsite.id);
 	mutedSubsites.set(subsite.id, muted);
 	api.setSubsiteIgnored(subsite.id, muted)
-		.then(() => notify.success(muted ? `${subsite.name} заблокирован` : `${subsite.name} разблокирован`, muted ? remarkOffer(subsite) : undefined))
+		.then(() => {
+			const name = subsite.isCommunity ? `Подсайт «${subsite.name}»` : subsite.name;
+			notify.success(`${name} ${muted ? 'заблокирован' : 'разблокирован'}`, muted ? remarkOffer(subsite) : undefined);
+		})
 		.catch((e) => {
 			if (was === undefined) mutedSubsites.delete(subsite.id);
 			else mutedSubsites.set(subsite.id, was);
@@ -153,35 +156,39 @@ export function setSubsiteMuted(subsite: { id: number; name: string }, muted: bo
  */
 export type AuthorAction = 'hide_author' | 'unhide_author' | 'block_author' | 'unblock_author' | 'remark_author';
 
+type ProfileTarget = Pick<Profile, 'id' | 'name' | 'isCommunity'>;
+
 /** Окно заметки о пользователе: открывается отовсюду (меню, чип, тост), рисует его один раз `RemarkEditor` в макете темы */
 let remarkTarget = $state.raw<{ id: number; name: string } | null>(null);
 export const remarkEditor = {
 	get target() {
 		return remarkTarget;
 	},
-	open: (user: { id: number; name: string }) => (remarkTarget = { id: user.id, name: user.name }),
+	open(user: ProfileTarget) {
+		if (!user.isCommunity) remarkTarget = { id: user.id, name: user.name };
+	},
 	close: () => (remarkTarget = null)
 };
 
 /** Тост «скрыт / заблокирован» предлагает записать, почему: пока причина свежа. Если заметка уже есть, предлагать нечего */
-const remarkOffer = (user: { id: number; name: string }) =>
-	getRemark(user.id) ? undefined : { label: 'Добавить заметку', onclick: () => remarkEditor.open(user) };
+const remarkOffer = (user: ProfileTarget) =>
+	user.isCommunity || getRemark(user.id) ? undefined : { label: 'Добавить заметку', onclick: () => remarkEditor.open(user) };
 
 /**
  * Пункты меню «⋯» для автора записи, комментария или профиля. `noun` — как назвать человека в подписи пункта
  * («автора» в записи, пусто в профиле). Блокировка нужна вошедшему: без входа есть только локальное скрытие
  */
-export function authorMenuItems(author: { id: number }, { noun = ' автора', blocked = false } = {}) {
+export function authorMenuItems(author: Pick<ProfileTarget, 'id' | 'isCommunity'>, { noun = ' автора', blocked = false } = {}) {
 	const hidden = isUserHidden(author.id);
 	const muted = isSubsiteMuted(author.id, blocked);
 	const loggedIn = !!currentUser.value;
 	return [
-		{
+		...(author.isCommunity ? [] : [{
 			value: 'remark_author' as const,
 			label: getRemark(author.id) ? 'Изменить заметку' : 'Добавить заметку',
 			icon: 'v_pen',
 			hint: 'Личная пометка рядом с именем: видите только вы'
-		},
+		}]),
 		hidden
 			? { value: 'unhide_author' as const, label: `Показывать${noun}`, icon: 'v_eye', hint: 'Снова показывать его записи, комментарии и уведомления' }
 			: { value: 'hide_author' as const, label: `Скрыть${noun}`, icon: 'v_eye', hint: 'Только у вас: его записи, комментарии и уведомления не будут показываться. Он об этом не узнает' },
@@ -195,7 +202,7 @@ export function authorMenuItems(author: { id: number }, { noun = ' автора'
 	];
 }
 
-export function runAuthorAction(action: AuthorAction, author: { id: number; name: string }) {
+export function runAuthorAction(action: AuthorAction, author: ProfileTarget) {
 	if (action === 'remark_author') remarkEditor.open(author);
 	else if (action === 'hide_author' && hideUser(author.id, author.name)) notify.success(`${author.name} скрыт`, remarkOffer(author));
 	else if (action === 'unhide_author') {
@@ -334,16 +341,21 @@ export const subscriptions = {
 /**
  * Контекстное меню (ПКМ, удержание) пользователя или подсайта: везде, где показано его имя или аватар.
  * Базовые пункты общие, `extra` дописывает пункты места (например, «Открепить» в боковой панели).
+ * `isCommunity: null` — тип не известен: меню без заметки и с нейтральным «Открыть»; без поля — пользователь.
  */
-export function profileMenu(subsite: { id: number; name: string }, extra: ContextMenuItem[] = []): ContextMenuPayload {
+export function profileMenu(
+	subsite: Omit<ProfileTarget, 'isCommunity'> & { isCommunity?: boolean | null },
+	extra: ContextMenuItem[] = []
+): ContextMenuPayload {
+	const isCommunity = subsite.isCommunity === undefined ? false : subsite.isCommunity;
 	const href = resolve(getProfilePath(subsite.id) as any);
 	const fullUrl = typeof location !== 'undefined' ? new URL(href, location.href).href : href;
 
 	const items: ContextMenuItem[] = [
 		{
 			id: 'open',
-			label: 'Открыть профиль',
-			icon: 'v_person',
+			label: isCommunity === null ? 'Открыть' : isCommunity ? 'Открыть подсайт' : 'Открыть профиль',
+			icon: isCommunity === null ? 'v_arrow_right' : isCommunity ? 'v_grid' : 'v_person',
 			action: () => openOverlay({ type: 'profile', data: { profileId: subsite.id } })
 		}
 	];
@@ -371,14 +383,14 @@ export function profileMenu(subsite: { id: number; name: string }, extra: Contex
 		}
 	});
 
-	if (subsite.id !== currentUser.value?.id) {
+	if (isCommunity === false && subsite.id !== currentUser.value?.id) {
 		items.push({
 			id: 'remark',
 			label: getRemark(subsite.id) ? 'Изменить заметку' : 'Добавить заметку',
 			icon: 'v_pen',
 			separatorBefore: true,
 			action() {
-				remarkEditor.open(subsite);
+				remarkEditor.open({ ...subsite, isCommunity });
 			}
 		});
 	}
@@ -391,7 +403,13 @@ export function profileMenu(subsite: { id: number; name: string }, extra: Contex
 }
 
 /** `{@attach profileContextMenu(user)}` на ссылке или блоке с пользователем */
-export const profileContextMenu = (subsite: { id: number; name: string }) => contextMenu(() => profileMenu(subsite));
+export const profileContextMenu = (subsite: ProfileTarget) => contextMenu(() => profileMenu(subsite));
+
+/** Тема записи или автор в личном блоге. В старых карточках тип подсайта определяется по id автора. */
+export function postProfileTarget({ subsite, author }: Pick<Post, 'subsite' | 'author'>) {
+	if (!subsite || subsite.isCommunity !== undefined) return subsite ?? author;
+	return { ...subsite, isCommunity: subsite.id !== author.id || author.isCommunity === true };
+}
 
 /**
  * Меню пользователя на всей «шапке автора»: аватар, имя, бейджи, время и пустые промежутки между ними.
@@ -399,7 +417,7 @@ export const profileContextMenu = (subsite: { id: number; name: string }) => con
  * всё ниже его нижней границы (текст, медиа, кнопки) остаётся с обычным меню браузера.
  * `user` вернёт пусто, когда автора нет (удалённый комментарий): меню не откроется.
  */
-export function authorZoneMenu(user: () => { id: number; name: string } | undefined, lastRow?: string) {
+export function authorZoneMenu(user: () => ProfileTarget | undefined, lastRow?: string) {
 	return (node: HTMLElement) =>
 		contextMenu((e) => {
 			const author = user();
@@ -414,23 +432,29 @@ export function authorZoneMenu(user: () => { id: number; name: string } | undefi
 }
 
 /** Контекстное меню закреплённого подсайта в боковой панели */
-export const pinnedSubsiteMenu = (subsite: PinnedSubsite) =>
-	profileMenu(subsite, [
-		{
-			id: 'unpin',
-			label: 'Открепить',
-			icon: 'ui_pin',
-			danger: true,
-			separatorBefore: true,
-			action() {
-				const index = unpinSubsite(subsite.id);
-				if (index < 0) return;
-				notify.success('Откреплено от бокового меню', {
-					label: 'Отменить',
-					onclick: () => {
-						if (!pinSubsite(subsite, index)) notify.error('Не удалось вернуть подсайт в боковое меню');
-					}
-				});
+export const pinnedSubsiteContextMenu = (subsite: PinnedSubsite) =>
+	contextMenu(() => {
+		const isCommunity = subsite.isCommunity ?? STANDARD_SUBSITES.find((item) => item.id === subsite.id)?.isCommunity ?? null;
+		// Старые закрепления не хранят тип, а в боковой панели есть и темы, и личные блоги: пока тип не известен,
+		// меню без заметки, а узнанный тип запоминается к следующему открытию
+		if (isCommunity === null) api.getProfile(subsite.id).then((profile) => rememberPinnedType(subsite.id, profile.isCommunity ?? false), () => {});
+		return profileMenu({ ...subsite, isCommunity }, [
+			{
+				id: 'unpin',
+				label: 'Открепить',
+				icon: 'ui_pin',
+				danger: true,
+				separatorBefore: true,
+				action() {
+					const index = unpinSubsite(subsite.id);
+					if (index < 0) return;
+					notify.success('Откреплено от бокового меню', {
+						label: 'Отменить',
+						onclick: () => {
+							if (!pinSubsite(subsite, index)) notify.error('Не удалось вернуть подсайт в боковое меню');
+						}
+					});
+				}
 			}
-		}
-	]);
+		]);
+	});
