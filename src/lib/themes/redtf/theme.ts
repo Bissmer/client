@@ -527,14 +527,14 @@ export default defineTheme({
 			key: 'headerBlur',
 			type: 'toggle',
 			title: 'Блюр верхней панели',
-			description: 'Размытие фона под шапкой при прокрутке',
+			description: 'Страница под панелью просвечивает размытой, как сквозь матовое стекло',
 			default: false
 		},
 		{
 			key: 'mobileBarBlur',
 			type: 'toggle',
 			title: 'Блюр мобильного бара',
-			description: 'Размытие фона под нижней навигационной панелью',
+			description: 'Страница под нижней панелью просвечивает размытой, как сквозь матовое стекло',
 			default: false,
 			device: 'mobile'
 		},
