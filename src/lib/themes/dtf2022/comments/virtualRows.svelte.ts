@@ -287,6 +287,26 @@ export class VirtualRows {
 	}
 
 	/**
+	 * Строка мгновенно встаёт к верху экрана, без ожидания кадров, в отличие от `focus`: для анимации, которой нужен
+	 * итоговый вид до отрисовки. Позицию даёт оценка высот, поэтому она точна, когда строки выше уже измерены (их прокрутили)
+	 */
+	async reveal(key: string): Promise<HTMLElement | null> {
+		const list = this.list;
+		const index = this.rows().findIndex((row) => row.key === key);
+		if (!list || index < 0) return null;
+		scrollBy({ top: list.getBoundingClientRect().top + this.offsets[index], behavior: 'instant' });
+		this.sync();
+		await tick();
+		const node = document.getElementById(PREFIX + key);
+		if (!node) return null;
+		// Отступ под шапку берёт scroll-margin строки
+		node.scrollIntoView({ block: 'start', behavior: 'instant' });
+		this.sync();
+		await tick();
+		return node;
+	}
+
+	/**
 	 * Переход к строке: окно ставится на неё, затем прокрутка и доводка позиции, пока строки вокруг измеряются.
 	 * Дальний переход мгновенный: плавный пролёт смонтировал бы все строки по пути. На время его доводки список не рисуется:
 	 * иначе видны рывки, пока оценка высот над целью подтягивается к замерам.

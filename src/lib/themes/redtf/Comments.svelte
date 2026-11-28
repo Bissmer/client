@@ -233,17 +233,18 @@
 
 	function collapseBranch(owner: string) {
 		highlight = null;
-		// Родитель ветки целиком выше экрана или уже вне окна строк: сразу к нему, анимировать там нечего
+		// Родитель ветки целиком выше экрана или уже вне окна строк: после сворачивания он встаёт к верху экрана
 		const node = listEl?.children.namedItem(`comment-${owner}`) as HTMLElement | null;
-		if (!node || node.getBoundingClientRect().bottom <= 0) {
-			collapsed.add(owner);
-			virtual.focus(owner, { highlight: false, behavior: 'instant' });
-			return;
-		}
+		const above = !node || node.getBoundingClientRect().bottom <= 0;
 		const hidden = new Set(virtual.items.filter((row) => row.owners.includes(owner)).map((row) => `comment-${row.key}`));
-		reflow(listEl, () => {
-			collapsed.add(owner);
-		}, (row) => hidden.has(row.id));
+		reflow(
+			listEl,
+			() => {
+				collapsed.add(owner);
+			},
+			(row) => hidden.has(row.id),
+			above ? () => virtual.reveal(owner) : undefined
+		);
 	}
 
 	/* Свайп влево по комментарию: ответ, а под ним по порядку — оценка или любимые реакции */

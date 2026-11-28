@@ -180,6 +180,32 @@ describe('branchMotion reflow', () => {
 		}
 	});
 
+	it('если начало ветки было выше экрана, оно въезжает сверху, а строки под ним — снизу', async () => {
+		vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+		vi.stubGlobal('innerHeight', 800);
+
+		// В окне только ветка b, c; родителя p в DOM нет, строка d под веткой тоже не смонтирована
+		const b = fakeNode('comment-b', 100);
+		const c = fakeNode('comment-c', 180);
+		const p = fakeNode('comment-p', 60);
+		const d = fakeNode('comment-d', 140);
+		const list = fakeList([b, c], 5000, 4000);
+
+		const promise = reflow(
+			list as unknown as HTMLElement,
+			() => list.setRows([p, d]),
+			(row) => row.id === 'comment-b' || row.id === 'comment-c',
+			async () => p as unknown as HTMLElement
+		);
+		b.finishAnimations();
+		c.finishAnimations();
+		await promise;
+
+		// Родитель стартует прямо над прежней первой строкой (100 - 80 - 60), строка под ним — от низа прежней последней
+		expect(p.anims[0].keyframes).toEqual([{ transform: 'translateY(-40px)' }, { transform: 'none' }]);
+		expect(d.anims[0].keyframes).toEqual([{ transform: 'translateY(120px)' }, { transform: 'none' }]);
+	});
+
 	it('при разворачивании играет IN для новых строк и MOVE для сдвинутых вниз соседей', async () => {
 		vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
 		vi.stubGlobal('innerHeight', 800);

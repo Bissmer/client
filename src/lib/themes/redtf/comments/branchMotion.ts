@@ -14,9 +14,25 @@ const IN: Keyframe[] = [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity
 
 const rowsOf = (list: HTMLElement) => ([...list.children] as HTMLElement[]).filter((node) => !!node.id);
 
-/** Меняет список (`change`) с анимацией: `leaving` — строки, которые исчезнут */
-export async function reflow(list: HTMLElement | undefined, change: () => void, leaving: (node: HTMLElement) => boolean = () => false) {
-	if (!list || reducedMotion()) return change();
+/**
+ * Меняет список (`change`) с анимацией: `leaving` — строки, которые исчезнут.
+ * `pin` — прокрутка к строке после изменения (начало ветки было выше экрана): эта строка и всё над ней, чего не было в DOM,
+ * въезжают сверху, а строки под ней — снизу, как будто ветка схлопнулась между ними
+ */
+export async function reflow(
+	list: HTMLElement | undefined,
+	change: () => void,
+	leaving: (node: HTMLElement) => boolean = () => false,
+	pin?: () => Promise<HTMLElement | null>
+) {
+	if (!list || reducedMotion()) {
+		change();
+		if (pin) {
+			await tick();
+			await pin();
+		}
+		return;
+	}
 	const out = rowsOf(list).filter(leaving);
 	if (out.length) {
 		const fades = out.map((node) => node.animate(OUT, { duration: 150, easing: ease.out, fill: 'forwards' }));
@@ -27,7 +43,8 @@ export async function reflow(list: HTMLElement | undefined, change: () => void, 
 	for (const node of rowsOf(list)) {
 		if (!gone.has(node)) before.set(node.id, node.getBoundingClientRect().top);
 	}
-	// Низ последней строки в DOM: из-за него приедут строки, которых в окне списка ещё не было
+	// Верх первой и низ последней строки в DOM: из-за них приедут строки, которых в окне списка ещё не было
+	const head = rowsOf(list)[0]?.getBoundingClientRect().top ?? 0;
 	const tail = rowsOf(list).at(-1)?.getBoundingClientRect().bottom ?? 0;
 	const h0 = list.offsetHeight;
 	// Браузер не должен якорить прокрутку на строках ниже ветки и зажимать скролл у низа страницы до замера FLIP
@@ -35,18 +52,35 @@ export async function reflow(list: HTMLElement | undefined, change: () => void, 
 	list.style.minHeight = `${h0}px`;
 	change();
 	await tick();
+	const pinned = pin ? await pin() : null;
 	const rows = rowsOf(list);
 	for (const node of rows) node.getAnimations?.().forEach((anim) => anim.cancel());
+	// Дальше экрана не везём: строка всё равно въедет из-за края, а пролёт через несколько экранов мелькает
+	const reach = typeof innerHeight === 'number' ? innerHeight : 800;
+	const clamp = (dy: number) => Math.max(-reach, Math.min(reach, dy));
+	const pinIndex = pinned ? rows.indexOf(pinned) : -1;
+	const pinOld = pinned ? before.get(pinned.id) : undefined;
+	// Закреплённой строки в DOM не было: она стояла выше первой, начинаем прямо над той
+	const pinRect = pinned?.getBoundingClientRect();
+	const upDy = pinRect ? (pinOld ?? head - (pinRect.bottom - pinRect.top)) - pinRect.top : 0;
 	let lastDy = 0;
 	const moves: [HTMLElement, number][] = [];
 	const enters: HTMLElement[] = [];
-	for (const node of rows) {
+	for (const [i, node] of rows.entries()) {
 		const old = before.get(node.id);
+		if (i <= pinIndex) {
+			// Над закреплённой строкой всё едет сверху одним блоком с ней
+			const dy = old === undefined ? upDy : old - node.getBoundingClientRect().top;
+			if (Math.abs(dy) > 0.5) moves.push([node, clamp(dy)]);
+			// Под ней начинается то, что было ниже ветки: его сдвиг считаем заново
+			lastDy = 0;
+			continue;
+		}
 		if (old === undefined) {
 			if (out.length) {
 				// Ветка уходила за низ окна списка: соседей снизу в DOM не было, сдвиг считаем от его края
 				if (Math.abs(lastDy) <= 0.5) lastDy = tail - node.getBoundingClientRect().top;
-				if (Math.abs(lastDy) > 0.5) moves.push([node, lastDy]);
+				if (Math.abs(lastDy) > 0.5) moves.push([node, clamp(lastDy)]);
 			} else {
 				enters.push(node);
 			}
@@ -54,7 +88,7 @@ export async function reflow(list: HTMLElement | undefined, change: () => void, 
 		}
 		const dy = old - node.getBoundingClientRect().top;
 		lastDy = dy;
-		if (Math.abs(dy) > 0.5) moves.push([node, dy]);
+		if (Math.abs(dy) > 0.5) moves.push([node, clamp(dy)]);
 	}
 	list.style.removeProperty('min-height');
 	list.style.removeProperty('overflow-anchor');
