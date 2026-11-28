@@ -56,6 +56,10 @@ export function createSourceProvider(source: SourceState): ApiProvider {
 				}
 			: undefined,
 
+		getRestoredEdits: hasEndpoint('getRestoredEdits')
+			? async (postId: number) => (await fetchPage<CommentPatch>('getRestoredEdits', { postId }, {})).items
+			: undefined,
+
 		getCommentHistory: hasEndpoint('getCommentHistory')
 			? async (commentId: number) => (await fetchPage<CommentVersionRecord>('getCommentHistory', { commentId }, {})).items
 			: undefined,

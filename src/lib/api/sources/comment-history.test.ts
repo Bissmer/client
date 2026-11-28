@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Comment } from '../types';
 import { diffWords } from '$lib/textDiff';
-import { buildCommentVersions, isCommentModified } from './comment-history';
+import { applyLatestVersions, buildCommentVersions, isCommentModified } from './comment-history';
+import { applyResponseMapping } from './response-mapping';
+import { isValidEndpointMapping, type EndpointMapping } from './types';
 
 const comment = (patch: Partial<Comment> = {}): Comment => ({
 	id: 7,
@@ -54,6 +56,49 @@ describe('buildCommentVersions', () => {
 		expect(isCommentModified(comment())).toBe(true);
 		expect(isCommentModified(comment({ lastModificationDate: Date.parse(at(0)) / 1000 }))).toBe(false);
 		expect(isCommentModified(comment({ lastModificationDate: undefined }))).toBe(false);
+	});
+});
+
+describe('последние версии для восстановления', () => {
+	const mapping: EndpointMapping = {
+		items: 'data',
+		keyedBy: 'commentId',
+		last: 'edits',
+		fields: { id: { from: 'commentId', as: 'number' }, content: { from: 'data.text' } }
+	};
+
+	it('берёт последнюю правку каждого комментария из объекта по id', () => {
+		const response = {
+			data: {
+				'7': { edits: [{ data: { text: 'два' } }, { data: { text: 'три' } }] },
+				'8': { edits: [] },
+				чужой: { edits: [{ data: { text: 'без id' } }] }
+			}
+		};
+		expect(applyResponseMapping(response, mapping)).toEqual({ items: [{ id: 7, content: 'три' }] });
+		expect(applyResponseMapping({ data: {} }, mapping)).toEqual({ items: [] });
+	});
+
+	it('не пускает опасные имена полей', () => {
+		expect(isValidEndpointMapping(mapping)).toBe(true);
+		expect(isValidEndpointMapping({ ...mapping, keyedBy: '__proto__' })).toBe(false);
+		expect(isValidEndpointMapping({ ...mapping, keyedBy: 'data.id' })).toBe(false);
+		expect(isValidEndpointMapping({ ...mapping, last: 'edits.constructor' })).toBe(false);
+	});
+
+	it('меняет текст и вложения, оставляя автора; пустую и лишнюю правку пропускает', () => {
+		const patches = [
+			{ id: 7, sourceId: 'a', authorId: 1, content: 'раз', media: [] },
+			{ id: 8, sourceId: 'a', content: 'было' }
+		];
+		const result = applyLatestVersions(patches, [
+			{ id: 7, sourceId: 'a', content: 'три' },
+			{ id: 8, sourceId: 'a', content: '' },
+			{ id: 9, sourceId: 'a', content: 'лишняя' }
+		]);
+		expect(result).toHaveLength(2);
+		expect(result[0]).toMatchObject({ authorId: 1, content: 'три' });
+		expect(result[1].content).toBe('было');
 	});
 });
 

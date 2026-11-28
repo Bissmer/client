@@ -594,6 +594,8 @@ export interface ApiProvider {
 	getReplacedComments?(postId: number, cursor?: CursorData, sorting?: string): Promise<PaginatedResult<Comment>>;
 	/** Восстановленные комментарии из архива (разрешение mutate:comments:restore) */
 	getRestoredComments?(postId: number, cursor?: CursorData, sorting?: string): Promise<PaginatedResult<CommentPatch>>;
+	/** Последние сохранённые версии изменённых комментариев поста, ими обновляется восстановленное (эндпоинт getRestoredEdits) */
+	getRestoredEdits?(postId: number): Promise<CommentPatch[]>;
 	/** Правки комментария, сохранённые источником (эндпоинт getCommentHistory) */
 	getCommentHistory?(commentId: number): Promise<CommentVersionRecord[]>;
 	/** Первая сохранённая копия, если источник отдаёт её отдельно от правок (эндпоинт getCommentOriginal) */

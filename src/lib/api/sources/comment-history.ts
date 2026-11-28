@@ -1,4 +1,4 @@
-import type { Comment, CommentMedia, CommentVersion, CommentVersionRecord } from '../types';
+import type { Comment, CommentMedia, CommentPatch, CommentVersion, CommentVersionRecord } from '../types';
 import { isStubComment } from '../utils';
 import { sanitizeMediaItem, sanitizeString } from './response-mapping';
 
@@ -40,6 +40,18 @@ export function buildCommentVersions(
 		add({ date, content: comment.content, media: comment.media }, { current: true });
 	}
 	return versions;
+}
+
+/**
+ * Восстановление берёт из архива первую копию комментария. Если были правки, показываем последнюю из них:
+ * меняются только текст и вложения, автор остаётся из копии. Пустая запись ничего не заменяет.
+ */
+export function applyLatestVersions(patches: CommentPatch[], latest: CommentPatch[]): CommentPatch[] {
+	const byId = new Map(latest.map((patch) => [Number(patch.id), patch]));
+	return patches.map((patch) => {
+		const edit = byId.get(Number(patch.id));
+		return edit && (edit.content || edit.media?.length) ? { ...patch, content: edit.content ?? '', media: edit.media } : patch;
+	});
 }
 
 /** Меняли ли комментарий после публикации: DTF двигает дату изменения и при быстрых правках, которые не помечает сам */

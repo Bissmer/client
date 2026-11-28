@@ -22,7 +22,7 @@ import { mergePosts, mergeComments, type CommentAddition } from './sources/merge
 import { hasPermission } from './sources/permissions';
 import { isStubComment } from './utils';
 import { getOrFetchPostSourceData } from './sources/post-cache';
-import { buildCommentVersions, isCommentModified } from './sources/comment-history';
+import { applyLatestVersions, buildCommentVersions, isCommentModified } from './sources/comment-history';
 import type { SourceState } from './sources/types';
 import { authStorage } from '$lib/storage/auth.svelte';
 import { reactionSettings, voteReaction } from '$lib/storage/reactions.svelte';
@@ -193,6 +193,8 @@ export const api = {
 			: Promise.resolve({ items: [] });
 
 		const onlyModerator = settings.value.restoreScope === 'moderator';
+		/** Заглушка, которую стоит восстановить из архива */
+		const restorable = (c: Comment) => isStubComment(c) && (!onlyModerator || !!c.removedByModerator);
 
 		// Остальные источники дополняют, подменяют или восстанавливают комментарии, если у них есть такое разрешение для этого источника
 		const extras = sourceRegistry.activeSources.flatMap((s) => {
@@ -212,17 +214,28 @@ export const api = {
 				// В архив ходим, только если на странице есть заглушки, которые стоит восстановить
 				if (mode === 'restore') {
 					const { items } = await primaryPromise;
-					if (!items.some((c) => isStubComment(c) && (!onlyModerator || c.removedByModerator))) return { items: [] };
+					if (!items.some(restorable)) return { items: [] };
 				}
 				const provider = createSourceProvider(source);
 				const load =
 					(mode === 'replace' && provider.getReplacedComments) ||
 					(mode === 'restore' && provider.getRestoredComments) ||
 					provider.getComments;
-				if (unpaged) {
-					return getOrFetchPostSourceData<PaginatedResult<Comment | CommentPatch>>(source.manifest.id, postId, epKey, () => load(postId, undefined, sorting));
-				}
-				return load(postId, safeCursors[source.manifest.id], sorting);
+				const request = unpaged
+					? getOrFetchPostSourceData<PaginatedResult<Comment | CommentPatch>>(source.manifest.id, postId, epKey, () => load(postId, undefined, sorting))
+					: load(postId, safeCursors[source.manifest.id], sorting);
+				const getEdits = mode === 'restore' ? provider.getRestoredEdits : undefined;
+				// Правки нужны, только когда среди восстанавливаемых заглушек есть изменённый комментарий
+				if (!getEdits || !(await primaryPromise).items.some((c) => restorable(c) && isCommentModified(c))) return request;
+				const [result, latest] = await Promise.all([
+					request,
+					getOrFetchPostSourceData(source.manifest.id, postId, 'getRestoredEdits', () => getEdits(postId)).catch((e): CommentPatch[] => {
+						// Без правок остаётся первая копия
+						console.warn(`[reDTF] Источник '${source.manifest.id}' не отдал правки:`, e);
+						return [];
+					})
+				]);
+				return { ...result, items: applyLatestVersions(result.items as CommentPatch[], latest) };
 			})
 		);
 

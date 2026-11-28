@@ -182,6 +182,23 @@ export function mapElement(
 	return res;
 }
 
+/** Приводит массив или объект «ключ → запись» к списку элементов по правилам `keyedBy` и `last`; не то и не другое — undefined */
+function listElements(source: unknown, { keyedBy, last }: EndpointMapping): unknown[] | undefined {
+	let entries: [string | undefined, unknown][];
+	if (Array.isArray(source)) entries = source.map((value) => [undefined, value]);
+	else if (keyedBy && isRecord(source)) entries = Object.entries(source);
+	else return undefined;
+
+	return entries.slice(0, MAX_ITEMS_COUNT).map(([key, value]) => {
+		let element = value;
+		if (last) {
+			const array = getValueByPath(value, last);
+			element = Array.isArray(array) ? array.at(-1) : undefined;
+		}
+		return keyedBy && key !== undefined && isRecord(element) ? { ...element, [keyedBy]: key } : element;
+	});
+}
+
 /**
  * Применяет EndpointMapping к ответу сервера.
  */
@@ -201,13 +218,13 @@ export function applyResponseMapping<T>(
 		return (single ?? {}) as T;
 	}
 
-	const list = itemsPath ? getValueByPath(rawResponse, itemsPath) : rawResponse;
-	if (!Array.isArray(list)) return { items: [] } as T;
+	const list = listElements(itemsPath ? getValueByPath(rawResponse, itemsPath) : rawResponse, mapping);
+	if (!list) return { items: [] } as T;
 
 	// Без схемы полей список — плоский массив чисел (например, id)
 	const hasFields = fields && Object.keys(fields).length > 0;
 	const items: unknown[] = [];
-	for (const rawItem of list.slice(0, MAX_ITEMS_COUNT)) {
+	for (const rawItem of list) {
 		const mapped = hasFields ? mapElement(rawItem, fields, expectedPostId) : transformNumber(rawItem);
 		if (mapped !== null && mapped !== undefined) items.push(mapped);
 	}

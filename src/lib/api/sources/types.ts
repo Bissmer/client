@@ -45,6 +45,8 @@ export interface FieldMapping {
  */
 export interface EndpointMapping {
 	items?: string; // путь к списку сущностей (например, 'data'); если опущен, корень ответа
+	keyedBy?: string; // по пути `items` не список, а объект: его ключ кладётся в это поле элемента
+	last?: string; // путь внутри записи к массиву; элементом становится его последняя запись
 	emptyStatuses?: number[]; // HTTP-коды, означающие отсутствие данных (например, [404])
 	fields?: Record<string, FieldMapping>; // сопоставление полей
 }
@@ -223,6 +225,15 @@ export function isValidEndpointMapping(obj: unknown): boolean {
 		if (typeof mapping.items !== 'string' || (mapping.items.length > 0 && !isSafePath(mapping.items))) {
 			return false;
 		}
+	}
+	for (const path of [mapping.keyedBy, mapping.last]) {
+		if (path !== undefined && (typeof path !== 'string' || !isSafePath(path))) {
+			return false;
+		}
+	}
+	// Ключ становится свойством элемента, поэтому это имя, а не путь
+	if (mapping.keyedBy?.includes('.')) {
+		return false;
 	}
 	if (mapping.emptyStatuses !== undefined) {
 		if (!Array.isArray(mapping.emptyStatuses)) {
