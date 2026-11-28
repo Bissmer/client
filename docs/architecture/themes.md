@@ -30,6 +30,7 @@ export default defineTheme({
 	gestures: undefined,           // true — жесты пальцем (свайп лент, «назад», по комментарию), см. navigation.md; не наследуется
 	profileSearch: undefined,      // true — поиск по записям и комментариям в профиле; не наследуется
 	commentPanorama: undefined,    // true — комментарии темы умеют авто-панораму, в настройках есть режим вложенности; не наследуется
+	commentHistory: undefined,     // true — комментарии темы показывают историю версий из подключённого источника; не наследуется
 	settings: [/* поля настроек, см. settings.md */]
 });
 ```

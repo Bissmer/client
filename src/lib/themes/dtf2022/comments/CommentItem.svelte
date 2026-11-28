@@ -17,6 +17,8 @@
 	import { authStorage } from '$lib/storage/auth.svelte';
 	import { type AuthorAction, authorMenuItems, ensureLogin, authorZoneMenu, isAnotherDtfUser, isSubsiteMuted, profileContextMenu, runAuthorAction } from '../actions.svelte';
 	import ComplaintDialog from '../ComplaintDialog.svelte';
+	import CommentHistory from './CommentHistory.svelte';
+	import { activeTheme } from '$lib/themes/index.svelte';
 	import { votesOf } from '$lib/reactions';
 	import { themeSettings } from '../themeSettings.svelte';
 	import { formatFullDate, formatTime, plural } from '../format';
@@ -95,6 +97,9 @@
 
 	let comment = $derived(row.comment);
 	let isPostAuthor = $derived(postAuthorId !== undefined && comment.author.id === postAuthorId);
+	/** Правленый комментарий, прошлые версии которого есть у кого спросить */
+	let hasHistory = $derived(activeTheme.commentHistory && api.hasCommentHistory(comment));
+	let showingHistory = $state(false);
 	let hasRepliesBelow = $derived(comment.children.length > 0 && !hiddenReplies);
 	let votes = $derived(themeSettings.votes);
 	let arrowsLeft = $derived(themeSettings.arrowsSide === 'left');
@@ -149,6 +154,7 @@
 			icon: comment.isFavorited ? 'v_bookmark_solid' : 'v_bookmark',
 			group: 'content'
 		},
+		...(hasHistory ? [{ value: 'history' as const, label: 'История версий', icon: 'v_history', group: 'content' }] : []),
 		...(canEdit ? [{ value: 'edit' as const, label: 'Редактировать', icon: 'v_pen', group: 'content' }] : []),
 		...(isAnotherDtfUser(comment.sourceId, comment.author.id) ? authorMenuItems(comment.author, { blocked: !!comment.isIgnored }) : []),
 		...(comment.author.id !== currentUser.value?.id ? [{ value: 'complain' as const, label: 'Пожаловаться', icon: 'v_flag', group: 'moderation' }] : [])
@@ -162,8 +168,9 @@
 		api.getCommentControls(comment.id).then((controls) => (canEdit = controls.edit)).catch(() => (canEdit = false));
 	}
 
-	function selectMenuItem(item: 'edit' | 'open_dtf' | 'copy' | 'favorite' | 'complain' | AuthorAction) {
+	function selectMenuItem(item: 'history' | 'edit' | 'open_dtf' | 'copy' | 'favorite' | 'complain' | AuthorAction) {
 		if (item.endsWith('_author')) runAuthorAction(item as AuthorAction, comment.author);
+		else if (item === 'history') showingHistory = true;
 		else if (item === 'edit') onedit();
 		else if (item === 'open_dtf') openExternalUrl(`https://dtf.ru/${comment.postId}?comment=${comment.id}`);
 		else if (item === 'copy') copyLink();
@@ -223,6 +230,12 @@
 	{/if}
 {/snippet}
 
+{#snippet historyMark()}
+	{#if hasHistory}
+		<button type="button" class="comment-item__history-mark" title="История версий" onclick={() => (showingHistory = true)}>изменён</button>
+	{/if}
+{/snippet}
+
 {#snippet repliesAction()}
 	{#if hiddenReplies > 0}
 		<button class="comment-item__inline-action" onclick={onexpand}>
@@ -233,6 +246,10 @@
 
 {#if complaining}
 	<ComplaintDialog onsubmit={(reasonId) => api.complain('comment', comment.id, reasonId)} onclose={() => (complaining = false)} />
+{/if}
+
+{#if showingHistory}
+	<CommentHistory {comment} onclose={() => (showingHistory = false)} />
 {/if}
 
 {#if showBadgeModal && clientBadge}
@@ -435,6 +452,7 @@
 				<time datetime={comment.createdAt} title={formatFullDate(comment.createdAt)}>{formatTime(comment.createdAt)}</time>
 			</a>
 			{@render authorMark()}
+			{@render historyMark()}
 			{#if isRestoredShown && comment.restored}
 				<span class="comment-item__author-mark comment-item__author-mark--restored" title="Восстановлено из архива ({comment.restored.sourceId})">из архива</span>
 				{#if !settings.value.restoreExpanded}
@@ -952,6 +970,31 @@
 		font-size: 12px;
 		line-height: 16px;
 		white-space: nowrap;
+	}
+
+	.comment-item__history-mark {
+		position: relative;
+		margin-right: var(--gap-details);
+		padding: 0;
+		color: var(--text-muted);
+		font-size: 12px;
+		line-height: 16px;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.comment-item__history-mark::after {
+		content: '';
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		min-width: max(100%, 24px);
+		min-height: 24px;
+	}
+
+	.comment-item__history-mark:hover {
+		text-decoration: underline;
 	}
 
 	.comment-item__author-mark--restored {

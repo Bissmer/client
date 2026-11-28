@@ -11,6 +11,24 @@ export function plural(n: number, [one, few, many]: [string, string, string]): s
 	return rule === 'one' ? one : rule === 'few' ? few : many;
 }
 
+const UNITS = {
+	second: ['секунду', 'секунды', 'секунд'],
+	minute: ['минуту', 'минуты', 'минут'],
+	hour: ['час', 'часа', 'часов'],
+	day: ['день', 'дня', 'дней']
+} satisfies Record<string, [string, string, string]>;
+
+/** count(5, 'minute') → «5 минут» */
+const count = (n: number, unit: keyof typeof UNITS) => `${n} ${plural(n, UNITS[unit])}`;
+
+/** Промежуток в самых крупных целых единицах: «40 секунд», «5 минут», «2 часа», «3 дня» */
+export function formatDuration(seconds: number): string {
+	if (seconds < 60) return count(seconds, 'second');
+	if (seconds < 3600) return count(Math.floor(seconds / 60), 'minute');
+	if (seconds < 86400) return count(Math.floor(seconds / 3600), 'hour');
+	return count(Math.floor(seconds / 86400), 'day');
+}
+
 /** 41437 → «41 437» (с неразрывным пробелом) */
 export function formatNumber(n: number): string {
 	return numberFormat.format(n);
@@ -40,9 +58,9 @@ export function formatTime(iso: string, withTime = false, now = Date.now()): str
 
 	if (!withTime) {
 		if (minutes < 1) return 'только что';
-		if (minutes < 60) return `${minutes} ${plural(minutes, ['минуту', 'минуты', 'минут'])}`;
+		if (minutes < 60) return count(minutes, 'minute');
 		const hours = Math.floor(minutes / 60);
-		if (hours < 24) return `${hours} ${plural(hours, ['час', 'часа', 'часов'])}`;
+		if (hours < 24) return count(hours, 'hour');
 	}
 
 	const day =
@@ -80,8 +98,8 @@ export function formatNotificationTime(iso: string, now = Date.now()): string {
 	const minutes = Math.max(0, Math.floor((now - date.getTime()) / 60000));
 	const hours = Math.floor(minutes / 60);
 
-	if (minutes < 60) return `${Math.max(1, minutes)} ${plural(Math.max(1, minutes), ['минуту', 'минуты', 'минут'])} назад`;
-	if (hours < 4) return `${hours} ${plural(hours, ['час', 'часа', 'часов'])} назад`;
+	if (minutes < 60) return `${count(Math.max(1, minutes), 'minute')} назад`;
+	if (hours < 4) return `${count(hours, 'hour')} назад`;
 
 	const today = new Date(now);
 	const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

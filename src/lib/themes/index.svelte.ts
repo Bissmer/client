@@ -21,6 +21,10 @@ export const activeTheme = {
 	get commentPanorama(): boolean {
 		return getTheme(activeTheme.id)?.commentPanorama === true;
 	},
+	/** Показывают ли комментарии выбранной темы историю версий */
+	get commentHistory(): boolean {
+		return getTheme(activeTheme.id)?.commentHistory === true;
+	},
 	/** Включён ли у выбранной темы поиск в профиле */
 	get profileSearch(): boolean {
 		return getTheme(activeTheme.id)?.profileSearch === true;

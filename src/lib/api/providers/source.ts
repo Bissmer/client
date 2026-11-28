@@ -1,4 +1,4 @@
-import type { ApiProvider, Comment, CommentPatch, CursorData, GetPostsOptions, PaginatedResult, Post } from '../types';
+import type { ApiProvider, Comment, CommentPatch, CommentVersionRecord, CursorData, GetPostsOptions, PaginatedResult, Post } from '../types';
 import type { SourceState } from '../sources/types';
 import { fetchFromSource } from '../sources/source-fetcher';
 
@@ -54,6 +54,14 @@ export function createSourceProvider(source: SourceState): ApiProvider {
 					const ep = hasEndpoint('getRestoredComments') ? 'getRestoredComments' : 'getComments';
 					return fetchPage<CommentPatch>(ep, { postId }, commentsQuery(cursor, sorting));
 				}
+			: undefined,
+
+		getCommentHistory: hasEndpoint('getCommentHistory')
+			? async (commentId: number) => (await fetchPage<CommentVersionRecord>('getCommentHistory', { commentId }, {})).items
+			: undefined,
+
+		getCommentOriginal: hasEndpoint('getCommentOriginal')
+			? (commentId: number) => fetchFromSource<CommentVersionRecord>(source, 'getCommentOriginal', { commentId })
 			: undefined,
 
 		reactToComment: hasEndpoint('reactToComment')

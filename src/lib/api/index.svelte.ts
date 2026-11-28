@@ -1,6 +1,7 @@
 import type {
 	ApiProvider,
 	Comment,
+	CommentVersion,
 	CommentPatch,
 	CursorData,
 	GetPostsOptions,
@@ -21,6 +22,7 @@ import { mergePosts, mergeComments, type CommentAddition } from './sources/merge
 import { hasPermission } from './sources/permissions';
 import { isStubComment } from './utils';
 import { getOrFetchPostSourceData } from './sources/post-cache';
+import { buildCommentVersions, isCommentModified } from './sources/comment-history';
 import type { SourceState } from './sources/types';
 import { authStorage } from '$lib/storage/auth.svelte';
 import { reactionSettings, voteReaction } from '$lib/storage/reactions.svelte';
@@ -87,6 +89,10 @@ function commentModeOf(s: SourceState, sourceId: string): 'replace' | 'restore' 
 	if (hasPermission(s, 'mutate:comments:restore', sourceId)) return 'restore';
 	if (hasPermission(s, 'mutate:comments:append', sourceId)) return 'append';
 	return undefined;
+}
+
+function historySources(): SourceState[] {
+	return sourceRegistry.activeSources.filter((s) => 'getCommentHistory' in s.manifest.endpoints);
 }
 
 export const api = {
@@ -253,6 +259,31 @@ export const api = {
 			lastSortingValue: primary.lastSortingValue,
 			cursors: resultCursors
 		};
+	},
+
+	/** Есть ли у правленого комментария DTF прошлые версии, которые можно спросить у включённого источника с историей */
+	hasCommentHistory(comment: Comment): boolean {
+		return comment.sourceId === DTF && isCommentModified(comment) && historySources().length > 0;
+	},
+
+	/** Версии комментария от старой к новой и название источника. Спрашиваем все источники с историей и берём самый полный ответ */
+	async getCommentVersions(comment: Comment): Promise<{ versions: CommentVersion[]; sourceName: string }> {
+		const sources = historySources();
+		const results = await Promise.allSettled(
+			sources.map(async (source) => {
+				const provider = createSourceProvider(source);
+				// Без первой копии история всё равно есть: сбой необязательного эндпоинта её не отменяет
+				const [edits, original] = await Promise.all([
+					provider.getCommentHistory!(comment.id),
+					provider.getCommentOriginal?.(comment.id).catch(() => undefined)
+				]);
+				return buildCommentVersions(comment, original, edits);
+			})
+		);
+		const loaded = settled(results, sources.map((s) => s.manifest.id));
+		if (sources.length && !loaded.length) throw new Error('Не удалось загрузить историю из архива');
+		const best = loaded.reduce<(typeof loaded)[number] | undefined>((a, b) => (a && a.value.length >= b.value.length ? a : b), undefined);
+		return { versions: best?.value ?? [], sourceName: best ? sources[best.index].manifest.name : '' };
 	},
 
 	/** `author` нужен только статистике: кому поставлена реакция */

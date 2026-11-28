@@ -561,6 +561,27 @@ export interface UploadOptions {
 	signal?: AbortSignal;
 }
 
+/** Сохранённая источником версия комментария: сами правки и первая копия */
+export interface CommentVersionRecord {
+	/** id комментария, если источник его называет: чужие записи отбрасываются */
+	id?: number;
+	/** Когда появилась эта версия (ISO) */
+	date?: string;
+	content?: string;
+	media?: CommentMedia[];
+}
+
+/** Версия комментария в окне «История версий» */
+export interface CommentVersion {
+	date?: string;
+	content: string;
+	media: CommentMedia[];
+	/** Первая копия из архива */
+	original?: boolean;
+	/** Совпадает с тем, что сейчас на DTF */
+	current?: boolean;
+}
+
 export interface ApiProvider {
 	/** Название для сообщений об ошибках */
 	name: string;
@@ -573,6 +594,10 @@ export interface ApiProvider {
 	getReplacedComments?(postId: number, cursor?: CursorData, sorting?: string): Promise<PaginatedResult<Comment>>;
 	/** Восстановленные комментарии из архива (разрешение mutate:comments:restore) */
 	getRestoredComments?(postId: number, cursor?: CursorData, sorting?: string): Promise<PaginatedResult<CommentPatch>>;
+	/** Правки комментария, сохранённые источником (эндпоинт getCommentHistory) */
+	getCommentHistory?(commentId: number): Promise<CommentVersionRecord[]>;
+	/** Первая сохранённая копия, если источник отдаёт её отдельно от правок (эндпоинт getCommentOriginal) */
+	getCommentOriginal?(commentId: number): Promise<CommentVersionRecord | undefined>;
 	getEditorialNews?(lastId?: number): Promise<PaginatedResult<Post>>;
 	getTopBlogs?(): Promise<TopBlog[]>;
 	getPopularComments?(): Promise<Comment[]>;

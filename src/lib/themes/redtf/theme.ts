@@ -312,6 +312,7 @@ export default defineTheme({
 	gestures: true,
 	profileSearch: true,
 	commentPanorama: true,
+	commentHistory: true,
 	description: 'Основная тема. Вдохновлена DTF 2022-23 года, но с адаптацией под современность.',
 	palettes,
 	settings: [
