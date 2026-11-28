@@ -20,7 +20,9 @@
 		// Кнопка, переехавшая в левый сайдбар, была бы под меню и логотипом
 		['createButtonPos', ['.header-create', '.header-left']],
 		['avatarOpensMenu', ['.header-profile', '.header-user']],
-		['headerBlur', [BAR, '.header']]
+		['headerBlur', [BAR, '.header']],
+		['postTitleInBar', [`${BAR} .title--shown`, BAR]],
+		['hideTopBarOnScroll', [BAR]]
 	]);
 </script>
 

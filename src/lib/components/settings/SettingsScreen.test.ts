@@ -432,8 +432,9 @@ describe('SettingsScreen', () => {
 			}
 		});
 
+		// Голос за себя стоит на образце комментариев: на странице он в свёрнутой группе редактора, без пояснения
 		expect(desktopBody).toContain('Голос за себя при публикации');
-		expect(desktopBody).toContain('как на Reddit');
+		expect(desktopBody).not.toContain('как на Reddit');
 		expect(desktopBody).toContain('Вложенные комментарии');
 		expect(desktopBody).toContain('Виртуализация комментариев');
 		expect(desktopBody).toContain('Подпись reDTF');

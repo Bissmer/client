@@ -11,9 +11,11 @@
 	import { fade, fly, slide } from 'svelte/transition';
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { badges } from '$lib/badges.svelte';
+	import { createTension, haptics } from '$lib/haptics';
 	import { reducedMotion } from '$lib/motion';
 	import { endPreview, preview } from '$lib/storage/persisted.svelte';
 	import { remarks } from '$lib/storage/remarks.svelte';
+	import { DISTANCE, gesturesAllowed, glide as springTo, rubber, settle, swipe, translate, type Glide } from '$lib/swipe';
 	import ThemeLoader from '$lib/themes/ThemeLoader.svelte';
 	import { hasTouchInput, type SettingValue } from '$lib/themes/types';
 	import SettingsIcon from '../SettingsIcon.svelte';
@@ -21,7 +23,7 @@
 	import SettingsSwitch from '../SettingsSwitch.svelte';
 	import type { DeclarativeFieldEntry } from '../settingsConfig';
 	import { clampToBox, fitBox, MAX_ZOOM, MIN_ZOOM, zoomAt, type Camera } from './camera';
-	import { BLUEPRINTS, hasCallout, shortTitle, type BlueprintId, type CalloutSide } from './config';
+	import { BLUEPRINTS, blueprintGroups, hasCallout, shortTitle, variantOf, type BlueprintId, type CalloutSide } from './config';
 	import { SAMPLE_REMARK, SAMPLE_REMARK_USER, sampleComments, samplePost } from './sample';
 
 	/*
@@ -29,8 +31,10 @@
 	 * настроек, от каждой линия к части образца, которую она меняет. На широком экране это холст, который двигается мышью,
 	 * колесом, тачпадом и пальцами; на узком — образец сверху и лист карточек снизу, который листается вбок.
 	 * Наведение на вариант показывает его на образце без сохранения, «Как было» на время нажатия возвращает значения
-	 * до редактора; изменения можно отменить. Элементы (`ids`: шапка, пост, комментарии…) переключаются вкладками в панели,
-	 * значения «как было» и история правок общие для всех
+	 * до редактора; изменения можно отменить. Элементы (`ids`: шапка, пост, комментарии…) переключаются вкладками в панели
+	 * (на телефоне — рядом вкладок под ней и смахиванием образца), варианты элемента («В ленте», «В посте») — переключателем
+	 * под вкладками. Значения «как было» и история правок общие для всех. Тактильный отклик — как в остальном приложении:
+	 * тик на выборе и смене элемента, натяжение и щелчок у свайпа, мягкий отклик у отмены
 	 */
 	let {
 		ids,
@@ -46,7 +50,6 @@
 
 	const SIDES: Side[] = ['left', 'right', 'top', 'bottom'];
 	const vertical = (side: Side) => side === 'top' || side === 'bottom';
-	const BAR = 56;
 	const SLOP = 4;
 	const GRID = 24;
 	// Каналы предпросмотра: наведение на вариант, сравнение с тем, что было до редактора, палитра образца, данные образца
@@ -64,6 +67,12 @@
 	let current = $state(start);
 	lastId = start;
 	let config = $derived(BLUEPRINTS[current]);
+	// Вкладки: варианты одного элемента идут одной вкладкой, она помнит, какой вариант открывали последним
+	let groups = $derived(blueprintGroups(ids));
+	let group = $derived(groups.find((each) => each.ids.includes(current)) ?? groups[0]);
+	const lastVariant = new Map<string, BlueprintId>([[BLUEPRINTS[start].title, start]]);
+	// Высота панели над холстом: варианты элемента висят под ней и тоже закрывают холст
+	let bar = $derived(group.ids.length > 1 ? 96 : 56);
 	let byKey = $derived(new Map(entries.map((entry) => [entry.field.key, entry])));
 	let liveCards = $derived(
 		config.callouts.flatMap((callout) => {
@@ -187,13 +196,16 @@
 		const mutations = new MutationObserver(schedule);
 		const target = node.querySelector('.bp-subject');
 		if (target) mutations.observe(target, { childList: true, subtree: true, characterData: true, attributeFilter: ['class', 'data-blueprint', 'style'] });
+		// Въезд нового элемента и проявление сдвигают образец: перемеряем и по их концу
 		const offEnd = on(node, 'transitionend', schedule);
+		const offAnimation = on(node, 'animationend', schedule);
 		const offScroll = on(node, 'scroll', schedule, { capture: true });
 		schedule();
 		return () => {
 			resize.disconnect();
 			mutations.disconnect();
 			offEnd();
+			offAnimation();
 			offScroll();
 			cancelAnimationFrame(frame);
 			frame = 0;
@@ -220,9 +232,9 @@
 	/** Камера, при которой прямоугольник сцены целиком виден под панелью */
 	function framing(box: Rect, pad: number, maxZoom = 1): Camera {
 		const w = viewport?.clientWidth ?? 0;
-		const h = (viewport?.clientHeight ?? 0) - BAR;
+		const h = (viewport?.clientHeight ?? 0) - bar;
 		const next = fitBox(box, w, h, pad, maxZoom);
-		return { ...next, y: next.y + BAR };
+		return { ...next, y: next.y + bar };
 	}
 
 	const fitted = () => framing(contentBox(), 40);
@@ -297,7 +309,7 @@
 	function zoomBy(factor: number) {
 		if (!viewport) return;
 		moved = true;
-		flyTo(zoomAt(cam, cam.k * factor, viewport.clientWidth / 2, (viewport.clientHeight + BAR) / 2), 260);
+		flyTo(zoomAt(cam, cam.k * factor, viewport.clientWidth / 2, (viewport.clientHeight + bar) / 2), 260);
 	}
 
 	function fitAll() {
@@ -311,8 +323,8 @@
 		moved = true;
 		const k = Math.max(cam.k, minZoom);
 		const w = viewport.clientWidth;
-		const h = viewport.clientHeight - BAR;
-		flyTo({ k, x: w / 2 - (box.x + box.w / 2) * k, y: BAR + h / 2 - (box.y + box.h / 2) * k });
+		const h = viewport.clientHeight - bar;
+		flyTo({ k, x: w / 2 - (box.x + box.w / 2) * k, y: bar + h / 2 - (box.y + box.h / 2) * k });
 	}
 
 	const bump = (state: { key: string; n: number } | undefined, key: string) => ({ key, n: (state?.n ?? 0) + 1 });
@@ -321,6 +333,7 @@
 	function showCard(keys: string[]) {
 		const key = keys.find((k) => indexOf.has(k));
 		if (!key) return;
+		haptics.tick();
 		pulse = bump(pulse, key);
 		if (narrow) return scrollSheet(key);
 		if (cardBoxes[key]) centerOn(cardBoxes[key]);
@@ -330,6 +343,7 @@
 		const card = cards.find((c) => c.key === key);
 		const target = card && targetOf(key, card.side);
 		if (target && !narrow) centerOn(target, 1);
+		haptics.tick();
 		flash = bump(flash, key);
 	}
 
@@ -351,7 +365,7 @@
 		if (narrow || !viewport || !(e.target as Element).matches(':focus-visible')) return;
 		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
 		const v = viewport.getBoundingClientRect();
-		if (r.left >= v.left && r.right <= v.right && r.top >= v.top + BAR && r.bottom <= v.bottom) return;
+		if (r.left >= v.left && r.right <= v.right && r.top >= v.top + bar && r.bottom <= v.bottom) return;
 		centerOn(cardBoxes[key], cam.k);
 	}
 
@@ -361,9 +375,12 @@
 	 * Другой элемент: образец и карточки сменяются целиком (холст и лист пересоздаются), камера вписывает новый образец.
 	 * Старые замеры сбрасываются сразу, иначе первый кадр провёл бы новые выноски к старым частям
 	 */
-	function switchTo(next: BlueprintId) {
+	function switchTo(next: BlueprintId, { silent = false, from = 0 } = {}) {
 		pickerOpen = false;
 		if (next === current) return;
+		if (!silent) haptics.tick();
+		enter = from;
+		lastVariant.set(BLUEPRINTS[next].title, next);
 		endHover();
 		menuOpen = false;
 		hovered = [];
@@ -378,14 +395,84 @@
 
 	function cycle(step: number) {
 		const i = ids.indexOf(current);
-		switchTo(ids[(i + step + ids.length) % ids.length]);
+		switchTo(ids[(i + step + ids.length) % ids.length], { from: Math.sign(step) });
 	}
 
+	function openGroup(each: { title: string; ids: BlueprintId[] }) {
+		const next = lastVariant.get(each.title) ?? each.ids[0];
+		switchTo(next, { from: Math.sign(ids.indexOf(next) - ids.indexOf(current)) });
+	}
+
+	// Выбранная вкладка в ряду на телефоне всегда видна: ряд прокручивается к ней
+	// Высота ряда вкладок и вариантов под панелью на телефоне: на неё ниже опускается образец
+	let navHeight = $derived(narrow ? (groups.length > 1 ? 44 : 0) + (group.ids.length > 1 ? 44 : 0) : 0);
+
+	const intoView: Attachment<HTMLElement> = (node) => {
+		node.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reducedMotion() ? 'instant' : 'smooth' });
+	};
+
+	// --- Смахивание образца на телефоне: соседний элемент, как у свайпа лент ---
+
+	let gestures = $derived(gesturesAllowed());
+	// Сдвиг образца пальцем и сторона, откуда въезжает новый элемент (-1 слева, 1 справа, 0 — просто проявляется)
+	let swipeX = $state(0);
+	let enter = $state(0);
+	let swipeWidth = $state(1);
+	let swipeOffset = 0;
+	let flight: Glide | undefined;
+	const tension = createTension('click');
+	const neighbor = (dir: number) => ids[ids.indexOf(current) + dir];
+
+	const sampleSwipe = swipe({
+		// Жест начинается только на образце: лист карточек листается сам
+		start(e) {
+			if (!narrow || ids.length < 2 || !root) return false;
+			const r = root.getBoundingClientRect();
+			const x = e.clientX - r.left;
+			const y = e.clientY - r.top;
+			return x >= sampleArea.x && x <= sampleArea.x + sampleArea.w && y >= sampleArea.y && y <= sampleArea.y + sampleArea.h;
+		},
+		begin() {
+			flight?.stop();
+			swipeWidth = Math.max(1, root?.clientWidth ?? 1);
+			tension.reset();
+			menuOpen = pickerOpen = false;
+			return true;
+		},
+		move(x) {
+			swipeOffset = x;
+			// За первым и последним элементом соседа нет: образец тянется с сопротивлением и возвращается
+			const has = !!neighbor(x > 0 ? -1 : 1);
+			swipeX = has ? x : rubber(x, swipeWidth);
+			tension.move(Math.abs(swipeX), swipeWidth * DISTANCE, has);
+		},
+		end(_x, v) {
+			const dir = v === null ? 0 : settle(swipeOffset, v, swipeWidth);
+			const target = dir ? neighbor(dir) : undefined;
+			if (target && !tension.armed) haptics.tick();
+			flight?.stop();
+			flight = springTo(swipeX, target ? -dir * swipeWidth : 0, v ?? 0, (x) => (swipeX = x), () => {
+				swipeX = 0;
+				if (target) switchTo(target, { silent: true, from: dir });
+			});
+			return flight.finish;
+		},
+		destroy() {
+			flight?.stop();
+			swipeX = 0;
+		}
+	});
+
 	// --- Лист карточек на узком экране ---
+
+	// Лист прокручивается сам (к карточке нажатой части): карточки, мимо которых он едет, не щёлкают
+	let autoScroll = 0;
 
 	function scrollSheet(key: string) {
 		const el = sheet?.querySelector<HTMLElement>(`.bp-card[data-key="${key}"]`);
 		if (!sheet || !el) return;
+		clearTimeout(autoScroll);
+		autoScroll = window.setTimeout(() => (autoScroll = 0), reducedMotion() ? 0 : 700);
 		sheet.scrollTo({ left: el.offsetLeft - (sheet.clientWidth - el.offsetWidth) / 2, behavior: reducedMotion() ? 'instant' : 'smooth' });
 	}
 
@@ -397,6 +484,8 @@
 		const next = distances.indexOf(Math.min(...distances));
 		if (next === active) return;
 		active = next;
+		// Карточка встала в центр листа: щелчок, как деление барабана
+		if (!autoScroll) haptics.selectionChanged();
 		// Длинный образец подкручивается к части новой карточки, чтобы линия вела к видимому
 		const key = cards[next]?.key;
 		const part = key && subject?.querySelector(`[data-blueprint~="${key}"]`);
@@ -471,7 +560,10 @@
 			const dist = (a: typeof p) => Math.hypot(a.x - other.x, a.y - other.y);
 			const from = mid(prev);
 			const to = mid(p);
-			cam = bounded(zoomAt({ ...cam, x: cam.x + to.x - from.x, y: cam.y + to.y - from.y }, (cam.k * dist(p)) / Math.max(1, dist(prev)), to.x, to.y));
+			const next = bounded(zoomAt({ ...cam, x: cam.x + to.x - from.x, y: cam.y + to.y - from.y }, (cam.k * dist(p)) / Math.max(1, dist(prev)), to.x, to.y));
+			// Щипок упёрся в предел масштаба: щелчок упора
+			if (next.k !== cam.k && (next.k === MIN_ZOOM || next.k === MAX_ZOOM)) haptics.tick();
+			cam = next;
 			velocity = { x: 0, y: 0 };
 		}
 		pointers.set(e.pointerId, p);
@@ -635,6 +727,8 @@
 	function setComparing(on: boolean) {
 		if (on === comparing || (on && !changedSinceOpen)) return;
 		comparing = on;
+		if (on) haptics.click();
+		else haptics.soft();
 		if (!on) return endPreview(COMPARE);
 		endHover();
 		preview(COMPARE, () => {
@@ -686,8 +780,20 @@
 
 	const change = (entry: DeclarativeFieldEntry, value: SettingValue) => apply([{ entry, value }], `Изменено: ${entry.field.title}`);
 
+	/** Выбор варианта в карточке: тик, как у переключения вкладок (переключатель щёлкает сам) */
+	function pick(entry: DeclarativeFieldEntry, value: SettingValue) {
+		if (entry.getValue() !== value) haptics.tick();
+		void change(entry, value);
+	}
+
+	function resetOne(entry: DeclarativeFieldEntry) {
+		haptics.soft();
+		void change(entry, entry.field.default);
+	}
+
 	function resetAll() {
 		menuOpen = false;
+		haptics.double();
 		void apply(resettable.map((card) => ({ entry: card.entry, value: card.entry.field.default })), 'Настройки сброшены');
 	}
 
@@ -697,8 +803,9 @@
 		history = history.slice(0, -1);
 		clearTimeout(toastTimer);
 		toast = undefined;
+		haptics.soft();
 		// Правка была на другом элементе: возвращаемся к нему, чтобы отмену было видно
-		switchTo(step.id);
+		switchTo(step.id, { silent: true });
 		void apply([...step.items].reverse().map(({ entry, prev }) => ({ entry, value: prev })), undefined);
 	}
 
@@ -709,7 +816,9 @@
 		preview(SAMPLE, () => remarks.patch({ [SAMPLE_REMARK_USER]: SAMPLE_REMARK }));
 		return () => {
 			stopGlide();
+			flight?.stop();
 			clearTimeout(toastTimer);
+			clearTimeout(autoScroll);
 			for (const channel of [HOVER, COMPARE, PALETTE, SAMPLE]) endPreview(channel);
 		};
 	});
@@ -806,7 +915,7 @@
 			<span class="bp-card__index">{num(indexOf.get(item.key))}</span>
 			<h3 class="bp-card__title">{field.title}</h3>
 			{#if value !== field.default}
-				<button class="bp-card__icon" type="button" aria-label="Сбросить" title="Сбросить" onclick={() => change(item.entry, field.default)} transition:fade={{ duration: 120 }}>
+				<button class="bp-card__icon" type="button" aria-label="Сбросить" title="Сбросить" onclick={() => resetOne(item.entry)} transition:fade={{ duration: 120 }}>
 					<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 						<path d="M3 3.5v3h3" />
 						<path d="M3.4 6.5A5 5 0 1 1 3 9.5" />
@@ -846,7 +955,7 @@
 						aria-checked={option.value === value}
 						data-previewing={hoverBase?.key === item.key && option.value !== value ? true : undefined}
 						onpointerenter={(e) => e.pointerType === 'mouse' && hoverOption(item.entry, option.value)}
-						onclick={() => change(item.entry, option.value)}
+						onclick={() => pick(item.entry, option.value)}
 					>
 						<span class="bp-row__title">
 							{shortTitle(option.title)}
@@ -908,20 +1017,71 @@
 	{/if}
 {/snippet}
 
+<!-- Варианты элемента («В ленте», «В посте»): сегменты под вкладками -->
+{#snippet variantSwitch()}
+	{#if group.ids.length > 1}
+		<div class="bp-osd bp-tabs bp-variants" role="tablist" aria-label="Вариант элемента">
+			{#each group.ids as each (each)}
+				<button
+					class="bp-tab"
+					type="button"
+					role="tab"
+					aria-selected={each === current}
+					onclick={() => switchTo(each, { from: Math.sign(ids.indexOf(each) - ids.indexOf(current)) })}
+				>
+					{variantOf(each)}
+				</button>
+			{/each}
+		</div>
+	{/if}
+{/snippet}
+
 <div
 	class="bp"
 	data-narrow={narrow || undefined}
+	data-comparing={comparing || undefined}
+	data-swipe={(narrow && gestures && ids.length > 1) || undefined}
+	data-swiping={swipeX !== 0 || undefined}
+	style:--bp-nav="{navHeight}px"
 	bind:this={root}
+	{@attach narrow && gestures ? sampleSwipe : undefined}
 	in:fade|global={{ duration: 320, delay: 140 }}
 	out:fade|global={{ duration: 180 }}
 >
 	{#if narrow}
-		<!-- Узкий экран: образец сверху без масштаба, карточки листом снизу; линия ведёт от части к карточке в центре листа.
-		     Нажатие мимо меню закрывает его. Другой элемент — новый лист с начала -->
+		<!-- Узкий экран: вкладки элементов рядом под панелью (ряд листается), под ними варианты элемента -->
+		{#if navHeight}
+			<nav class="bp-nav" aria-label="Элемент интерфейса">
+				{#if groups.length > 1}
+					<div class="bp-chips" role="tablist">
+						{#each groups as each (each.title)}
+							<button
+								class="bp-chips__tab"
+								type="button"
+								role="tab"
+								aria-selected={each === group}
+								onclick={() => openGroup(each)}
+								{@attach each === group ? intoView : undefined}
+							>
+								{each.title}
+							</button>
+						{/each}
+					</div>
+				{/if}
+				{@render variantSwitch()}
+			</nav>
+		{/if}
+		<!-- Образец сверху без масштаба, карточки листом снизу; линия ведёт от части к карточке в центре листа.
+		     Образец смахивается вбок к соседнему элементу. Нажатие мимо меню закрывает его. Другой элемент — новый лист с начала -->
 		{#key current}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div class="bp-narrow" onpointerdown={() => (menuOpen = pickerOpen = false)} {@attach observe}>
-				<div class="bp-narrow__sample">
+				<div
+					class="bp-narrow__sample"
+					style:--enter={enter}
+					style:transform={swipeX ? translate(swipeX) : undefined}
+					style:opacity={swipeX ? 1 - Math.min(0.6, Math.abs(swipeX) / swipeWidth) : undefined}
+				>
 					{@render sampleView()}
 				</div>
 				<div class="bp-sheet" bind:this={sheet} onscroll={onsheetscroll}>
@@ -1036,16 +1196,16 @@
 			<span>Готово</span>
 		</button>
 		<div class="bp-heading">
-			{#if ids.length > 1 && !narrow && !compactQuery.current}
+			{#if groups.length > 1 && !narrow && !compactQuery.current}
 				<!-- Элементы вкладками; [ и ] переключают их с клавиатуры -->
 				<div class="bp-osd bp-tabs" role="tablist" aria-label="Элемент интерфейса">
-					{#each ids as each (each)}
-						<button class="bp-tab" type="button" role="tab" aria-selected={each === current} title="Переключить элемент: [ и ]" onclick={() => switchTo(each)}>
-							{BLUEPRINTS[each].title}
+					{#each groups as each (each.title)}
+						<button class="bp-tab" type="button" role="tab" aria-selected={each === group} title="Переключить элемент: [ и ]" onclick={() => openGroup(each)}>
+							{each.title}
 						</button>
 					{/each}
 				</div>
-			{:else if ids.length > 1}
+			{:else if groups.length > 1 && !narrow}
 				<!-- Вкладки не помещаются: заголовок открывает список элементов -->
 				<div class="bp-menu bp-picker">
 					<button class="bp-btn bp-picker__button" type="button" aria-haspopup="listbox" aria-expanded={pickerOpen} onclick={() => (pickerOpen = !pickerOpen)}>
@@ -1056,9 +1216,9 @@
 					</button>
 					{#if pickerOpen}
 						<div class="bp-popover bp-popover--center" role="listbox" aria-label="Элемент интерфейса" transition:fade={{ duration: 120 }}>
-							{#each ids as each (each)}
-								<button class="bp-row" type="button" role="option" aria-selected={each === current} data-selected={each === current || undefined} onclick={() => switchTo(each)}>
-									<span class="bp-row__title">{BLUEPRINTS[each].title}</span>
+							{#each groups as each (each.title)}
+								<button class="bp-row" type="button" role="option" aria-selected={each === group} data-selected={each === group || undefined} onclick={() => openGroup(each)}>
+									<span class="bp-row__title">{each.title}</span>
 									<svg class="bp-row__check" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
 										<path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
 									</svg>
@@ -1068,8 +1228,12 @@
 					{/if}
 				</div>
 			{:else}
-				<h2 class="bp-heading__title">{config.title}</h2>
+				<!-- На телефоне элементы во вкладках под панелью: в заголовке — сам редактор -->
+				<h2 class="bp-heading__title">{narrow && groups.length > 1 ? 'Визуальный редактор' : config.title}</h2>
 				<span class="bp-heading__subtitle">Визуальный редактор</span>
+			{/if}
+			{#if !narrow}
+				<div class="bp-heading__variants">{@render variantSwitch()}</div>
 			{/if}
 		</div>
 		<div class="bp-osd bp-tools">
@@ -1180,7 +1344,9 @@
 			{/key}
 		{:else if !moved}
 			<p class="bp-chip bp-chip--hint" out:fade={{ duration: 300 }}>
-				{#if narrow}
+				{#if narrow && gestures && ids.length > 1}
+					Листайте карточки, смахните образец — откроется соседний элемент
+				{:else if narrow}
 					Листайте карточки, нажмите на часть образца — откроется её настройка
 				{:else if touch}
 					Двигайте холст пальцем, масштаб — двумя пальцами. Номер на образце ведёт к его настройке
@@ -1332,10 +1498,16 @@
 		transition: stroke 160ms, fill 160ms;
 	}
 
+	/* Подсвеченная часть — только рамкой, без заливки: под частью видно, что меняет настройка (размытие, прозрачность, цвет) */
 	.bp-anchor--lit {
-		fill: color-mix(in srgb, var(--bp-accent) 12%, transparent);
 		stroke: var(--bp-accent);
+		stroke-width: 1.5;
 		stroke-dasharray: none;
+	}
+
+	/* «Как было» показывает образец чистым: без рамок частей */
+	.bp[data-comparing] :is(.bp-anchor, .bp-flash) {
+		opacity: 0;
 	}
 
 	.bp-anchor-hit {
@@ -1380,9 +1552,9 @@
 		fill: var(--bp-accent);
 	}
 
-	/* Вспышка изменённой части: заливка гаснет, рамка расходится */
+	/* Вспышка изменённой части: рамка расходится и гаснет. Без заливки, чтобы не закрывать саму перемену */
 	.bp-flash {
-		fill: color-mix(in srgb, var(--bp-accent) 35%, transparent);
+		fill: none;
 		stroke: var(--bp-accent);
 		stroke-width: 2;
 		transform-box: fill-box;
@@ -1392,7 +1564,6 @@
 
 	@keyframes flash {
 		to {
-			fill: transparent;
 			stroke: transparent;
 			transform: scale(1.08);
 		}
@@ -1486,9 +1657,10 @@
 		inset: 0;
 		display: flex;
 		flex-direction: column;
-		padding-top: calc(56px + env(safe-area-inset-top, 0px));
+		padding-top: calc(56px + env(safe-area-inset-top, 0px) + var(--bp-nav, 0px));
 	}
 
+	/* Новый элемент въезжает с той стороны, куда смахнули (--enter: -1, 1), или просто проявляется (0) */
 	.bp-narrow__sample {
 		display: grid;
 		flex: 1;
@@ -1496,6 +1668,93 @@
 		min-height: 0;
 		padding: 12px 16px;
 		overflow: auto;
+		animation: sampleIn 300ms cubic-bezier(0.2, 0, 0, 1) backwards;
+	}
+
+	@keyframes sampleIn {
+		from {
+			opacity: 0;
+			transform: translateX(calc(var(--enter, 0) * 48px));
+		}
+	}
+
+	/* Образец смахивается пальцем: вертикаль остаётся прокрутке, горизонталь — жесту. Пока он едет, рамки и линия спрятаны */
+	.bp[data-swipe] :is(.bp-narrow__sample, .bp-wires--narrow, .bp-anchor-hit) {
+		touch-action: pan-y;
+	}
+
+	.bp-wires--narrow {
+		transition: opacity 120ms;
+	}
+
+	.bp[data-swiping] .bp-wires--narrow {
+		opacity: 0;
+	}
+
+	/* Вкладки элементов под панелью: ряд листается вбок, выбранная — акцентом; под ним варианты элемента */
+	.bp-nav {
+		position: absolute;
+		top: calc(56px + env(safe-area-inset-top, 0px));
+		right: 0;
+		left: 0;
+		z-index: 4;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.bp-chips {
+		display: flex;
+		gap: 6px;
+		box-sizing: border-box;
+		width: 100%;
+		height: 44px;
+		padding: 2px 12px 8px;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scrollbar-width: none;
+	}
+
+	.bp-chips::-webkit-scrollbar {
+		display: none;
+	}
+
+	.bp-chips__tab {
+		flex: none;
+		height: 34px;
+		padding: 0 14px;
+		border-radius: 17px;
+		background: var(--bp-card);
+		box-shadow: 0 0 0 1px var(--bp-border);
+		color: var(--bp-muted);
+		font-size: 14px;
+		font-weight: 600;
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background-color 140ms, color 140ms;
+	}
+
+	.bp-chips__tab:first-child {
+		margin-left: auto;
+	}
+
+	.bp-chips__tab:last-child {
+		margin-right: auto;
+	}
+
+	.bp-chips__tab[aria-selected='true'] {
+		background: var(--bp-accent);
+		color: var(--bp-on-accent);
+		box-shadow: none;
+	}
+
+	.bp-chips__tab:focus-visible {
+		outline: 2px solid color-mix(in srgb, var(--bp-accent) 60%, transparent);
+		outline-offset: 2px;
+	}
+
+	.bp-nav .bp-variants {
+		margin-bottom: 6px;
 	}
 
 	.bp-narrow .bp-subject {
@@ -1787,11 +2046,26 @@
 	}
 
 	.bp-heading {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		min-width: 0;
 		text-align: center;
+	}
+
+	/* Варианты элемента висят под вкладками, не меняя высоту панели */
+	.bp-heading__variants {
+		position: absolute;
+		top: calc(100% + 8px);
+		left: 50%;
+		transform: translateX(-50%);
+	}
+
+	.bp-variants .bp-tab {
+		height: 30px;
+		padding: 0 12px;
+		font-size: 13px;
 	}
 
 	.bp-heading__title {
@@ -2013,7 +2287,8 @@
 	@media (prefers-reduced-motion: reduce) {
 		.bp-grid,
 		.bp-card,
-		.bp-chip--hint {
+		.bp-chip--hint,
+		.bp-narrow__sample {
 			animation: none;
 		}
 	}

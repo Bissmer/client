@@ -666,7 +666,7 @@ export function buildDeclarativePages(
 		{
 			pageId: 'interface-content',
 			folderId: 'interface',
-			blueprint: 'post',
+			blueprint: 'feedPost',
 			icon: 'content',
 			searchPath: 'Интерфейс › Лента и контент',
 			cardsLayout: true,

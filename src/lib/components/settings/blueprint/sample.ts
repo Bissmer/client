@@ -63,7 +63,7 @@ export function sampleComments(me: CurrentUser | null | undefined, plusBadgeId: 
 }
 
 /**
- * Образец поста для шапки, поста и нижней панели: короткая запись с лидом, широкой картинкой и оценками.
+ * Образец поста для шапки, ленты, поста и нижней панели: короткая запись с лидом, широкой картинкой и оценками.
  * Под шапкой и над нижней панелью он лежит фоном, на нём видно прозрачность панелей
  */
 export function samplePost({ longNames }: Pick<SampleOptions, 'longNames'>): Post {
@@ -80,7 +80,8 @@ export function samplePost({ longNames }: Pick<SampleOptions, 'longNames'>): Pos
 			},
 			{ type: 'text', data: { text: '<p>В ролике показали новые локации и одного из противников. Обзоры выйдут за день до релиза.</p>' } }
 		],
-		author: { id: -3, name: longNames ? 'Обозреватель с очень длинным ником' : 'Обозреватель' },
+		// Автор с заметкой: в карточке ленты видно настройку заметок
+		author: { id: SAMPLE_REMARK_USER, name: longNames ? 'Обозреватель с очень длинным ником' : 'Обозреватель' },
 		subsite: { id: -4, name: 'Игры', avatarUrl: getLeonardoUrl('e5348320-b11a-9419-fb85-f7b63e2de194', { scale_crop: '64x64' }) },
 		createdAt: new Date(Date.now() - 130 * 60_000).toISOString(),
 		commentsCount: 24,

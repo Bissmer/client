@@ -71,6 +71,9 @@ export function settle(offset: number, velocity: number, width: number): -1 | 0 
 
 export const translate = (x: number) => `translate3d(${x}px, 0, 0)`;
 
+/** Сопротивление там, где соседа нет: сдвиг растёт всё медленнее и не доходит до половины ширины */
+export const rubber = (x: number, width: number) => Math.sign(x) * (1 - 1 / ((Math.abs(x) * 0.55) / width + 1)) * width;
+
 /** Жёсткость пружины доезда, 1/мс: доезд почти весь укладывается в 300 мс */
 const OMEGA = 0.025;
 

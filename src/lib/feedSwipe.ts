@@ -1,7 +1,7 @@
 import type { Attachment } from 'svelte/attachments';
 import { neighborFeed, type FeedName } from './feed.svelte';
 import { createTension, haptics } from './haptics';
-import { DISTANCE, gesturesAllowed, glide, settle, swipe, translate, type Glide } from './swipe';
+import { DISTANCE, gesturesAllowed, glide, rubber, settle, swipe, translate, type Glide } from './swipe';
 import { drawerInput } from './drawerSwipe';
 
 /*
@@ -30,9 +30,6 @@ const SWIPE_ONLY_MOBILE = true;
 
 /** Свайп возможен в этой теме и при нынешней ширине экрана. Им же решается, готовить ли соседние ленты заранее */
 export const swipeAllowed = () => gesturesAllowed(SWIPE_ONLY_MOBILE);
-
-/** Сопротивление там, где соседа нет: сдвиг растёт всё медленнее и не доходит до половины ширины */
-const rubber = (x: number, width: number) => Math.sign(x) * (1 - 1 / ((Math.abs(x) * 0.55) / width + 1)) * width;
 
 export function feedSwipe(options: FeedSwipeOptions): Attachment<HTMLElement> {
 	return (track) => {

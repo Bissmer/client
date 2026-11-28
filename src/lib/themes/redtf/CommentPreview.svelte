@@ -21,6 +21,10 @@
 		['votes', [VOTES]],
 		['arrowsSide', [`${ROOT} .comment-item__vote .vote`]],
 		['arrowsOrder', [`${ROOT} .comment-item__vote .vote`]],
+		// Плюс своему комментарию ставится в тех же оценках
+		['autoUpvoteComments', [VOTES]],
+		// Свайп сдвигает строку комментария целиком
+		['swipeColumn', [`${ROOT} .comment-item__content`, ROOT]],
 		['clientBadges', [`${ROOT} .comment-item__badge`, `${ROOT} .comment-item__author`]],
 		['mobileBadgesPosition', [`${REPLY} :is(.comment-item__time-badge, .comment-item__badge--android)`, `${REPLY} .comment-item__time`]],
 		['plusBadges', [`${REPLY} .comment-item__plus`]],

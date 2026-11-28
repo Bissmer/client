@@ -11,11 +11,14 @@
 	const parts = blueprintParts([
 		// Ширина меняет всю страницу: обводка вокруг неё, мелкие части лежат поверх
 		['contentWidth', ['.post-page']],
+		['floatingContent', ['.post-page']],
 		['postMediaWidth', ['.media-figure']],
 		['repostsView', ['.post-footer .post-button--repost']],
 		['votes', [VOTES]],
 		['arrowsSide', ['.post-footer__rating']],
-		['arrowsOrder', ['.post-footer__rating']]
+		['arrowsOrder', ['.post-footer__rating']],
+		// Плавающая панель — те же кнопки под постом, только прилипшие к низу экрана
+		['floatingActions', ['.post-page .post-footer']]
 	]);
 </script>
 
