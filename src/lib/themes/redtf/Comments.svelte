@@ -19,11 +19,11 @@
 	import { bindCommentsView } from '../dtf2022/comments/commentsView.svelte';
 	import { VirtualRows } from '../dtf2022/comments/virtualRows.svelte';
 	import { toggleCommentReaction, voteComment } from '../dtf2022/comments/votes.svelte';
-	import { REACTIONS } from '$lib/config/reactions';
-	import { quickReactions, reactionSettings } from '$lib/storage/reactions.svelte';
+	import { reactionSettings } from '$lib/storage/reactions.svelte';
 	import { activeTheme } from '$lib/themes/index.svelte';
 	import { themeSettings } from './themeSettings.svelte';
 	import { commentSwipe, type SwipeView } from './comments/commentSwipe';
+	import SwipeColumn, { swipeColumnActions } from './comments/SwipeColumn.svelte';
 	import { reflow } from './comments/branchMotion';
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -247,24 +247,18 @@
 		);
 	}
 
-	/* Свайп влево по комментарию: ответ, а под ним по порядку — оценка или любимые реакции */
-	type SwipeAction = { label: string; icon?: string; image?: string; run: (key: string) => void };
 	// Комментарий из реактивного дерева, как у строки списка: в карте лежат копии, правка по ним не видна
 	const withComment = (key: string, act: (comment: Comment, onpatch: (update: CommentUpdate) => void) => void) => {
 		const comment = rows.find((row) => row.key === key)?.comment;
 		if (comment) act(comment, (update) => patchRow(key, update));
 	};
-	let swipeActions = $derived.by((): SwipeAction[] => {
-		const extra: SwipeAction[] =
-			themeSettings.votes === 'reactions'
-				? quickReactions().map((id) => ({ label: REACTIONS[id]?.name ?? '', image: REACTIONS[id]?.url, run: (key) => withComment(key, (c, p) => toggleCommentReaction(c, id, p)) }))
-				: ([1, -1] as const).map((sign) => ({
-						label: sign > 0 ? 'Плюс' : 'Минус',
-						icon: themeSettings.votes === 'likes' ? (sign > 0 ? 'v_like' : 'v_dislike') : sign > 0 ? 'v_arrow_up' : 'v_arrow_down',
-						run: (key) => withComment(key, (c, p) => voteComment(c, sign, p))
-					}));
-		return [{ label: 'Ответить', icon: 'v_reply', run: reply }, ...extra];
-	});
+	let swipeActions = $derived(swipeColumnActions());
+	function runSwipeAction(key: string, slot: number) {
+		const { sign, reaction } = swipeActions[slot] ?? {};
+		if (reaction) withComment(key, (c, p) => toggleCommentReaction(c, reaction, p));
+		else if (sign) withComment(key, (c, p) => voteComment(c, sign, p));
+		else if (slot === 0) reply(key);
+	}
 	let swipeView = $state<SwipeView | null>(null);
 	let swipeLayer = $state<HTMLElement>();
 	const swipeComment = commentSwipe({
@@ -275,7 +269,7 @@
 		count: () => swipeActions.length,
 		column: () => swipeLayer,
 		show: (view) => (swipeView = view),
-		run: (key, slot) => swipeActions[slot]?.run(key)
+		run: runSwipeAction
 	});
 
 	// Сброс горизонтального смещения и ширины при переключении режима
@@ -396,42 +390,7 @@
 			{#if activeTheme.gestures}
 				<div class="comment-swipe" bind:this={swipeLayer} aria-hidden="true">
 					{#if swipeView}
-						{@const view = swipeView}
-						{@const drum = themeSettings.swipeColumn === 'drum'}
-						{#snippet layer(icons: boolean)}
-							{#each swipeActions as action, slot}
-								{@const d = slot - view.slot}
-								<span
-									class={[
-										'comment-swipe__action',
-										icons ? 'comment-swipe__action--icon' : 'comment-swipe__action--bg',
-										{
-											'comment-swipe__action--extra': slot > 0,
-											'comment-swipe__action--current': drum && d === 0,
-											'comment-swipe__action--far': Math.abs(d) > 1,
-											'comment-swipe__action--selected': view.armed && d === 0
-										}
-									]}
-									style:--slot={slot}
-									style:--d={d}
-									title={icons ? action.label : undefined}
-								>
-									{#if icons && action.image}
-										<img src={action.image} width="24" height="24" alt="" />
-									{:else if icons}
-										<svg class="icon" width="20" height="20"><use href="#{action.icon}"></use></svg>
-									{/if}
-								</span>
-							{/each}
-						{/snippet}
-						<div
-							class={['comment-swipe__column', drum ? 'comment-swipe__column--drum' : 'comment-swipe__column--list', { 'comment-swipe__column--armed': view.armed }]}
-							style:--sel={view.slot}
-						>
-							{@render layer(false)}
-							<span class="comment-swipe__selection"></span>
-							{@render layer(true)}
-						</div>
+						<SwipeColumn actions={swipeActions} armed={swipeView.armed} slot={swipeView.slot} />
 					{/if}
 				</div>
 			{/if}
@@ -493,7 +452,7 @@
 		touch-action: pan-y pinch-zoom;
 	}
 
-	/* Колонка действий свайпа: выезжает справа вслед за пальцем (--swipe от 0 до 1), ответ — на высоте пальца, остальные под ним */
+	/* Слой колонки действий свайпа (SwipeColumn): жест ставит ему --swipe (от 0 до 1) и --swipe-y — высоту пальца */
 	.comment-swipe {
 		position: absolute;
 		inset: 0;
@@ -501,116 +460,10 @@
 		pointer-events: none;
 	}
 
-	.comment-swipe__column {
-		/* Кривая Material 3 (emphasized decelerate): резкий старт, короткая посадка — перескок жёсткий, без «плавания» */
-		--emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
-		position: absolute;
-		top: var(--swipe-y, 0);
-		right: 8px;
-		width: 36px;
-		opacity: var(--swipe, 0);
-		transform: translateX(calc((1 - var(--swipe, 0)) * 24px)) scale(calc(0.6 + 0.4 * var(--swipe, 0)));
-	}
-
-	/*
-	 * Кнопка из двух слоёв: под выделением — круг, над ним — значок. Выделение — отдельный круг между слоями:
-	 * оно чуть тянется за пальцем (`--nudge`), а на соседнее действие перескакивает с кривой Material
-	 */
-	.comment-swipe__action {
-		position: absolute;
-		top: calc(var(--slot) * 44px - 18px);
-		left: 0;
-		display: grid;
-		place-items: center;
-		width: 36px;
-		height: 36px;
-		border-radius: 50%;
-		color: var(--text-secondary);
-		transition:
-			opacity 0.18s,
-			transform 0.22s var(--emphasized),
-			color 0.2s;
-	}
-
-	.comment-swipe__action--bg {
-		background: var(--bg-secondary);
-		box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
-	}
-
-	.comment-swipe__action--icon.comment-swipe__action--selected {
-		color: var(--text-on-accent, #fff);
-	}
-
-	.comment-swipe__selection {
-		position: absolute;
-		top: -18px;
-		left: 0;
-		width: 36px;
-		height: 36px;
-		border-radius: 50%;
-		background: var(--color-blue);
-		opacity: 0;
-		transform: translateY(calc(var(--sel) * 44px)) scale(0.6);
-		translate: 0 var(--nudge, 0px);
-		transition:
-			opacity 0.15s,
-			transform 0.22s var(--emphasized);
-	}
-
-	/* Подтяжка идёт за пальцем без задержки, а когда палец перешёл на другое действие, снимается той же кривой, что и перескок */
-	.comment-swipe:global([data-snap]) :is(.comment-swipe__selection, .comment-swipe__action) {
-		transition-property: opacity, transform, translate, color;
-		transition-duration: 0.15s, 0.22s, 0.22s, 0.2s;
-		transition-timing-function: ease, var(--emphasized), var(--emphasized), ease;
-	}
-
-	.comment-swipe__column--armed .comment-swipe__selection {
-		opacity: 1;
-		transform: translateY(calc(var(--sel) * 44px)) scale(1.15);
-	}
-
-	/* Остальные действия показываются, когда ответ готов: палец может уйти к ним вниз */
-	.comment-swipe__column--list:not(.comment-swipe__column--armed) .comment-swipe__action--extra {
-		opacity: 0;
-		transform: scale(0.6);
-	}
-
-	/* Барабан, как в Telegram X: выбранное действие крупно на высоте порога, соседи уменьшены сверху и снизу.
-	   Выделение стоит в центре, а за пальцем чуть тянется сам барабан */
-	.comment-swipe__column--drum .comment-swipe__action {
-		top: -18px;
-		transform: translateY(calc(var(--d) * 42px)) scale(0.8);
-		translate: 0 calc(-1 * var(--nudge, 0px));
-	}
-
-	.comment-swipe__column--drum .comment-swipe__action--current {
-		transform: scale(1.3);
-	}
-
-	.comment-swipe__column--drum .comment-swipe__selection,
-	.comment-swipe__column--drum.comment-swipe__column--armed .comment-swipe__selection {
-		translate: none;
-		transform: scale(1.3);
-	}
-
-	.comment-swipe__column--drum .comment-swipe__action--far,
-	.comment-swipe__column--drum:not(.comment-swipe__column--armed) .comment-swipe__action:not(.comment-swipe__action--current) {
-		opacity: 0;
-		transform: translateY(calc(var(--d) * 32px)) scale(0.5);
-	}
-
-	.comment-swipe__column--drum:not(.comment-swipe__column--armed) .comment-swipe__selection {
-		transform: scale(0.8);
-	}
-
 	/* Обёртка ответа под комментарием: строка целиком, растёт по высоте при открытии */
 	.comment-reply {
 		flex: 1 0 100%;
 		min-width: 0;
-	}
-
-	.comment-swipe__action img {
-		object-fit: contain;
 	}
 
 	.comments-section.autopan .comments-viewport {
