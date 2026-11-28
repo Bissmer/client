@@ -1,21 +1,25 @@
 import type { Attachment } from 'svelte/attachments';
 import { createTension } from './haptics';
+import { reducedMotion } from './motion';
 import { gesturesAllowed } from './swipe';
+import { getCurrentDevice } from './themes/types';
 
 /*
- * Обновление жестом: от самого верха страницы палец тянет её вниз, и отпускание за порогом обновляет содержимое.
- * Что обновлять, говорит страница (`pullRefresh`), как это выглядит — тема (`providePuller`): модуль ведёт только сдвиг.
+ * Обновление жестом: от самого верха страницы палец тянет вниз, и отпускание за порогом обновляет содержимое. Работает на
+ * любом сенсорном экране. Что обновлять, говорит страница (`pullRefresh`), как это выглядит — тема (`providePuller`):
+ * модуль ведёт только сдвиг. Тема сама решает, двигать ли страницу или, например, вытаскивать таблетку (`PullPill.svelte`).
  * Вертикальный жест браузер забирает себе в прокрутку, поэтому здесь не pointer-события, как в `swipe.ts`, а touch:
  * их движение можно отменить, пока прокрутка не началась. Горизонтальные свайпы при этом идут своим путём.
  */
 
 export interface Puller {
 	/**
-	 * Взять страницу пальцем: сдвиг, с которого жест продолжится (0 в покое, текущий — посреди доезда),
-	 * или `undefined`, если тема занята (открыта боковая панель, идёт загрузка)
+	 * Взять жест пальцем: сдвиг, с которого он продолжится (0 в покое, текущий — посреди доезда),
+	 * или `undefined`, если тема занята (открыта боковая панель, идёт загрузка).
+	 * `surface` — узел обновляемого экрана; без него обновление начато не пальцем (`refreshWithIndicator`)
 	 */
-	grab: () => number | undefined;
-	/** Палец ведёт: страница сдвинута на `y` px (сопротивление уже учтено), `armed` — отпускание обновит */
+	grab: (surface?: HTMLElement) => number | undefined;
+	/** Палец ведёт: сдвиг `y` px (сопротивление уже учтено), `armed` — отпускание обновит */
 	drag: (y: number, armed: boolean) => void;
 	/** Отпустили за порогом: встать на место загрузки и ждать */
 	hold: () => void;
@@ -47,6 +51,75 @@ export const resist = (d: number) => MAX * (1 - 1 / (1 + (0.7 * Math.max(0, d)) 
 /** Ход пальца, которому соответствует сдвиг `y`: жест подхватывает страницу посреди доезда без рывка */
 export const unresist = (y: number) => (MAX / 0.7) * (1 / (1 - Math.min(y, MAX - 1) / MAX) - 1);
 
+/** Длительность доезда сдвига после отпускания, мс */
+const DURATION = 380;
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+/**
+ * Сдвиг для темы: под пальцем ставится сразу (`set`), после отпускания доезжает плавно (`to`).
+ * `render` получает новое положение и прежнее
+ */
+export function pullTween(render: (y: number, previous: number) => void) {
+	let y = 0;
+	let frame = 0;
+	function apply(next: number) {
+		const previous = y;
+		y = next;
+		render(y, previous);
+	}
+	function stop() {
+		cancelAnimationFrame(frame);
+		frame = 0;
+	}
+	return {
+		get y() {
+			return y;
+		},
+		set(next: number) {
+			stop();
+			apply(next);
+		},
+		to(target: number) {
+			stop();
+			const from = y;
+			if (reducedMotion() || from === target) return apply(target);
+			const start = performance.now();
+			const step = (now: number) => {
+				const t = Math.min(1, Math.max(0, (now - start) / DURATION));
+				apply(from + (target - from) * easeOut(t));
+				frame = t < 1 ? requestAnimationFrame(step) : 0;
+			};
+			frame = requestAnimationFrame(step);
+		},
+		/** Бросить доезд и забыть положение, ничего не рисуя: тему убирают */
+		reset() {
+			stop();
+			y = 0;
+		}
+	};
+}
+
+/**
+ * Принадлежит ли касание прокрутке внутри страницы (список, панель, меню): она не у своего верха, и палец вниз должен
+ * вернуть её, или она держит жест у себя (`overscroll-behavior`). Иначе жест достаётся странице, как у браузера
+ */
+export function scrollKeepsGesture(el: Element | null | undefined): boolean {
+	for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+		if (n.scrollHeight <= n.clientHeight + 1) continue;
+		const style = getComputedStyle(n);
+		if (!/auto|scroll/.test(style.overflowY)) continue;
+		if (n.scrollTop > 0 || style.overscrollBehaviorY !== 'auto') return true;
+	}
+	return false;
+}
+
+/**
+ * На широком экране рядом со страницей стоят шапка, боковые колонки и выпадающие панели: касание по ним не обновляет.
+ * Своими считаются сам экран и то, внутри чего он лежит (пустое место вокруг и под ним). На смартфоне колонок нет,
+ * а тянуть можно и за панели экрана
+ */
+const onPage = (surface: Element, el: Element) => getCurrentDevice() === 'mobile' || surface.contains(el) || el.contains(surface);
+
 /** Тема показывает загрузку, пока идёт обновление */
 function holdWhile(p: Puller, refresh: () => Promise<unknown>) {
 	p.hold();
@@ -60,7 +133,7 @@ function holdWhile(p: Puller, refresh: () => Promise<unknown>) {
  */
 export function refreshWithIndicator(refresh: () => Promise<unknown>): Promise<unknown> {
 	const p = puller;
-	if (!p || !gesturesAllowed(true) || p.grab() === undefined) return refresh();
+	if (!p || !gesturesAllowed() || p.grab() === undefined) return refresh();
 	return holdWhile(p, refresh);
 }
 
@@ -124,11 +197,14 @@ export function pullRefresh(options: PullRefreshOptions): Attachment<HTMLElement
 				e.touches.length > 1 ||
 				busy ||
 				scrollY > 1 ||
+				// Увеличенную щипком страницу палец двигает внутри окна
+				(window.visualViewport?.scale ?? 1) > 1.01 ||
 				!p ||
-				!gesturesAllowed(true) ||
+				!gesturesAllowed() ||
 				!options.enabled() ||
-				el?.closest('.mobile-bar, [role="dialog"], dialog') ||
-				p.grab() === undefined
+				el?.closest('.mobile-bar, [role="dialog"], dialog, input, textarea, select, [contenteditable]') ||
+				(el && (!onPage(node, el) || scrollKeepsGesture(el))) ||
+				p.grab(node) === undefined
 			)
 				return;
 			start = { x: t.clientX, y: t.clientY, id: t.identifier };
@@ -151,7 +227,7 @@ export function pullRefresh(options: PullRefreshOptions): Attachment<HTMLElement
 					return;
 				}
 				// Вверх — прокрутка, вбок — свайп лент: жест не наш
-				const from = dy > Math.abs(dx) && scrollY <= 1 ? p!.grab() : undefined;
+				const from = dy > Math.abs(dx) && scrollY <= 1 ? p!.grab(node) : undefined;
 				if (from === undefined) return finish(false);
 				pulling = true;
 				// Страница трогается с места захвата, а не прыгает на величину порога; посреди доезда — с того места, где она сейчас

@@ -3,6 +3,8 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import SidebarLeft from './SidebarLeft.svelte';
 	import PullRefresh from './PullRefresh.svelte';
+	import PullPill from '$lib/components/PullPill.svelte';
+	import { MOBILE_BREAKPOINT } from '$lib/themes/types';
 	import MobileBar from '../dtf2022/MobileBar.svelte';
 	import { sidebar } from '../dtf2022/sidebar.svelte';
 	import Toasts from '../dtf2022/ui/Toasts.svelte';
@@ -12,6 +14,9 @@
 	import { themeSettings } from './themeSettings.svelte';
 
 	let { children }: { children?: Snippet } = $props();
+
+	// Жест обновления на смартфоне двигает страницу, на большом сенсорном экране вытягивает таблетку
+	const phone = new MediaQuery(`max-width: ${MOBILE_BREAKPOINT}px`);
 
 	// Правой колонке есть место только от 1400px; на узком окне её код, запросы и сокет не нужны
 	const wide = new MediaQuery('min-width: 1400px');
@@ -39,7 +44,11 @@
 	{/if}
 </div>
 
-<PullRefresh />
+{#if phone.current}
+	<PullRefresh />
+{:else}
+	<PullPill />
+{/if}
 
 <MobileBar />
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { providePuller, pullRefresh, THRESHOLD, resist, unresist } from './pullRefresh';
+import { providePuller, pullRefresh, scrollKeepsGesture, THRESHOLD, resist, unresist } from './pullRefresh';
 import { activeTheme } from './themes/index.svelte';
 
 describe('resist', () => {
@@ -96,6 +96,75 @@ it('держит неотменяемый touchstart, только пока ст
 		expect(starts()).toBe(0);
 	} finally {
 		if (typeof detach === 'function') detach();
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	}
+});
+
+it('на широком экране жест берётся только со своей страницы и не отнимает прокрутку у вложенных списков', () => {
+	// Узел страницы: ровно то, что жест спрашивает у элемента под пальцем
+	class Box extends EventTarget {
+		scrollTop = 0;
+		scrollHeight = 100;
+		clientHeight = 100;
+		style = { overflowY: 'visible', overscrollBehaviorY: 'auto' };
+		constructor(public parentElement: Box | null = null) {
+			super();
+		}
+		contains(other: Box | null): boolean {
+			return !!other && (other === this || this.contains(other.parentElement));
+		}
+		closest() {
+			return null;
+		}
+	}
+	const layout = new Box();
+	const screen = new Box(layout);
+	const post = new Box(screen);
+	const sidebar = new Box(layout);
+	const list = Object.assign(new Box(screen), { scrollHeight: 300 });
+	list.style.overflowY = 'auto';
+
+	const surface = Object.assign(new EventTarget(), { innerWidth: 1280 });
+	vi.stubGlobal('window', surface);
+	vi.stubGlobal('document', {});
+	vi.stubGlobal('Element', Box);
+	vi.stubGlobal('getComputedStyle', (el: Box) => el.style);
+	vi.stubGlobal('scrollY', 0);
+	vi.stubGlobal('cancelAnimationFrame', vi.fn());
+	vi.spyOn(activeTheme, 'gestures', 'get').mockReturnValue(true);
+	const grab = vi.fn(() => 0);
+	const stop = providePuller({ grab, drag: vi.fn(), close: vi.fn(), hold: vi.fn() });
+	const detach = pullRefresh({ enabled: () => true, refresh: async () => {} })(screen as unknown as HTMLElement);
+	// Взялся ли жест за касание на узле `target`, видно по обращению к теме
+	function taken(target: Box) {
+		grab.mockClear();
+		const finger = { identifier: 1, clientX: 600, clientY: 100 };
+		const start = Object.assign(new Event('touchstart'), { touches: [finger], changedTouches: [finger] });
+		Object.defineProperty(start, 'target', { value: target });
+		surface.dispatchEvent(start);
+		target.dispatchEvent(Object.assign(new Event('touchend'), { touches: [], changedTouches: [finger] }));
+		return grab.mock.calls.length > 0;
+	}
+	try {
+		expect(taken(post)).toBe(true);
+		// Пустое место под экраном принадлежит тому, внутри чего он лежит, а боковая колонка — нет
+		expect(taken(layout)).toBe(true);
+		expect(taken(sidebar)).toBe(false);
+
+		expect(taken(list)).toBe(true);
+		list.scrollTop = 40;
+		expect(taken(list)).toBe(false);
+		list.scrollTop = 0;
+		list.style.overscrollBehaviorY = 'contain';
+		expect(scrollKeepsGesture(list as unknown as Element)).toBe(true);
+
+		// На смартфоне боковых колонок нет: тянуть можно и за панели вне узла экрана
+		surface.innerWidth = 390;
+		expect(taken(sidebar)).toBe(true);
+	} finally {
+		if (typeof detach === 'function') detach();
+		stop();
 		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
 	}

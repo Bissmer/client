@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { providePuller, THRESHOLD } from '$lib/pullRefresh';
-	import { reducedMotion } from '$lib/motion';
+	import { providePuller, pullTween, THRESHOLD } from '$lib/pullRefresh';
 	import { isOnTop } from '$lib/navigation';
 	import Preloader from '../dtf2022/ui/Preloader.svelte';
 	import { sidebar } from '../dtf2022/sidebar.svelte';
@@ -15,24 +14,20 @@
 	const DEPTH = 0.9;
 	/** Щель, в которой идёт загрузка */
 	const LOADING = 56;
-	const DURATION = 380;
-	const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
 	let area = $state<HTMLElement>();
 	let inner = $state<HTMLElement>();
 	let loading = $state(false);
 	let notificationsPull = $state(false);
-	let y = 0;
-	let frame = 0;
 	// Страница, которая уезжает. Берётся на старте: страницы пересоздаются
 	let content: HTMLElement | null = null;
 	// Панель видимого экрана лежит внутри страницы, но при жесте стоит на месте: её сдвиг гасится, а щель открывается под ней
 	let bar: HTMLElement | null = null;
 	let headerResize: ResizeObserver | undefined;
 
-	function render(next: number) {
+	function render(y: number, previous: number) {
 		if (!area || !inner) return;
-		if (!y && next) {
+		if (!previous && y) {
 			const body = isOnTop('notifications')
 				? document.querySelector<HTMLElement>('[data-layer]:not([data-hidden]) .notifications-screen:not([data-leaving]) [data-notifications-body]')
 				: null;
@@ -59,7 +54,6 @@
 			// Страница ложится поверх щели своим фоном, без тени: граница — только разница фонов
 			if (content && !body) Object.assign(content.style, { position: 'relative', zIndex: '2', background: 'var(--bg-main)', willChange: 'transform' });
 		}
-		y = next;
 		if (!y) return clear();
 		if (content) content.style.transform = `translate3d(0, ${y}px, 0)`;
 		if (bar) bar.style.transform = `translate3d(0, ${-y}px, 0)`;
@@ -83,39 +77,21 @@
 		notificationsPull = false;
 	}
 
-	function animate(to: number) {
-		cancelAnimationFrame(frame);
-		frame = 0;
-		const from = y;
-		if (reducedMotion() || from === to) return render(to);
-		const start = performance.now();
-		const step = (now: number) => {
-			const t = Math.min(1, (now - start) / DURATION);
-			render(from + (to - from) * easeOut(t));
-			frame = t < 1 ? requestAnimationFrame(step) : 0;
-		};
-		frame = requestAnimationFrame(step);
-	}
-
 	$effect(() => {
+		const tween = pullTween(render);
 		const stop = providePuller({
 			// В покое страницу может двигать боковая панель: тогда её сдвиг не наш. Посреди закрытия палец подхватывает страницу
-			grab: () => (loading || sidebar.open || (!y && document.getElementById('content')?.style.transform) ? undefined : y),
-			drag(next) {
-				cancelAnimationFrame(frame);
-				frame = 0;
-				render(next);
-			},
+			grab: () => (loading || sidebar.open || (!tween.y && document.getElementById('content')?.style.transform) ? undefined : tween.y),
+			drag: (y) => tween.set(y),
 			hold() {
 				loading = true;
-				animate(LOADING);
+				tween.to(LOADING);
 			},
-			close: () => animate(0)
+			close: () => tween.to(0)
 		});
 		return () => {
 			stop();
-			cancelAnimationFrame(frame);
-			frame = y = 0;
+			tween.reset();
 			clear();
 		};
 	});
@@ -131,32 +107,25 @@
 </div>
 
 <style>
-	/* Глубина под страницей: тот же плоский фон, что у боковой панели на смартфоне. Шире смартфона жеста нет */
+	/* Глубина под страницей: тот же плоский фон, что у боковой панели на смартфоне */
 	.pull {
-		display: none;
+		position: fixed;
+		top: var(--header-height);
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 1;
+		visibility: hidden;
+		background: var(--bg-sidebar-deep);
+		pointer-events: none;
 	}
 
-	@media (max-width: 719px) {
-		.pull {
-			display: block;
-			position: fixed;
-			top: var(--header-height);
-			left: 0;
-			right: 0;
-			bottom: 0;
-			z-index: 1;
-			visibility: hidden;
-			background: var(--bg-sidebar-deep);
-			pointer-events: none;
-		}
+	.pull--notifications {
+		position: absolute;
+	}
 
-		.pull--notifications {
-			position: absolute;
-		}
-
-		.pull[hidden] {
-			display: none;
-		}
+	.pull[hidden] {
+		display: none;
 	}
 
 	/* Нулевой высоты: всё, что внутри, стоит по центру линии, которую сдвиг ставит посередине щели */
