@@ -5,12 +5,16 @@
 	import { sourceStorage } from '$lib/storage/sources.svelte';
 	import BioVerification from './BioVerification.svelte';
 	import SourcePermissions from './SourcePermissions.svelte';
+	import type { ConfirmRequest } from '$lib/components/settings/ConfirmDialog.svelte';
+	import ConfirmSlot from '$lib/components/settings/ConfirmSlot.svelte';
 	import SettingsButton from '$lib/components/settings/SettingsButton.svelte';
+	import Notice from '$lib/components/settings/Notice.svelte';
 	import SettingsSwitch from '$lib/components/settings/SettingsSwitch.svelte';
 
-	let { source, onUpdateReady }: { 
+	let { source, onUpdateReady }: {
 		source: SourceState;
-		onUpdateReady?: (sourceId: string, result: ManifestUpdateResult) => void;
+		/** `false` — в обновлении ничего нового, показывать нечего */
+		onUpdateReady?: (sourceId: string, result: ManifestUpdateResult) => boolean;
 	} = $props();
 
 	let manifest = $derived(source.manifest);
@@ -20,6 +24,9 @@
 	let isUpdating = $state(false);
 	let showBioAuth = $state(false);
 	let showReview = $state(false);
+	let ask = $state.raw<ConfirmRequest | null>(null);
+	/** Что вышло из последней проверки обновлений или входа: остаётся в карточке до следующего действия */
+	let notice = $state.raw<{ tone: 'info' | 'error'; text: string } | null>(null);
 
 	function toggleEnabled() {
 		if (source.needsReview) showReview = true;
@@ -29,36 +36,46 @@
 	async function handleUpdate() {
 		if (isUpdating || !onUpdateReady) return;
 		isUpdating = true;
+		notice = null;
 		try {
 			const result = await sourceRegistry.refreshManifest(manifest.id);
-			onUpdateReady(manifest.id, result);
+			if (!onUpdateReady(manifest.id, result)) notice = { tone: 'info', text: 'Новых обновлений нет.' };
 		} catch (err: any) {
-			alert('Ошибка при проверке обновлений: ' + err.message);
+			notice = { tone: 'error', text: 'Не получилось проверить обновления: ' + err.message };
 		} finally {
 			isUpdating = false;
 		}
 	}
 
 	function removeSource() {
-		if (confirm(`Вы уверены, что хотите удалить источник "${manifest.name}"?`)) {
-			sourceRegistry.removeSource(manifest.id);
-		}
+		const { id, name } = manifest;
+		ask = {
+			title: 'Удалить источник?',
+			text: `«${name}» пропадёт из списка, а вход в него забудется.`,
+			action: 'Удалить',
+			run: () => sourceRegistry.removeSource(id)
+		};
 	}
 	
 	function handleAuth() {
+		notice = null;
 		if (manifest.auth?.type === 'bio_verification') {
 			showBioAuth = true;
 		} else {
 			sourceRegistry.authenticate(manifest.id).catch(err => {
-				alert('Ошибка авторизации: ' + err.message);
+				notice = { tone: 'error', text: 'Войти не получилось: ' + err.message };
 			});
 		}
 	}
 	
 	function handleRevokeAuth() {
-		if (confirm('Выйти из аккаунта на этом источнике?')) {
-			sourceRegistry.revokeAuth(manifest.id);
-		}
+		const { id, name } = manifest;
+		ask = {
+			title: 'Выйти из источника?',
+			text: `reDTF забудет вход в «${name}». Сам источник останется в списке.`,
+			action: 'Выйти',
+			run: () => sourceRegistry.revokeAuth(id)
+		};
 	}
 </script>
 
@@ -91,7 +108,7 @@
 	<p class="card__description">{manifest.description}</p>
 	<p class="card__meta">Адрес: {manifest.api.baseUrl}</p>
 	{#if !hasToken && tokenElsewhere !== undefined && manifest.auth?.type !== 'none'}
-		<p class="card__meta">Вход выполнен для другого адреса{tokenElsewhere ? ` (${tokenElsewhere})` : ''}. Авторизуйтесь заново</p>
+		<p class="card__meta">Вход выполнен для другого адреса{tokenElsewhere ? ` (${tokenElsewhere})` : ''}. Войдите заново</p>
 	{/if}
 
 	<div class="tags">
@@ -103,12 +120,16 @@
 		{/each}
 		{#if manifest.auth && manifest.auth.type !== 'none'}
 			{#if hasToken}
-				<span class="tag tag--ok">Авторизован</span>
+				<span class="tag tag--ok">Вход выполнен</span>
 			{:else}
 				<span class="tag tag--warn">Требуется вход</span>
 			{/if}
 		{/if}
 	</div>
+
+	{#if notice}
+		<div class="card__notice"><Notice tone={notice.tone}>{notice.text}</Notice></div>
+	{/if}
 
 	<footer class="card__footer">
 		<SettingsButton>Настроить</SettingsButton>
@@ -119,7 +140,7 @@
 			{#if hasToken}
 				<SettingsButton onclick={handleRevokeAuth}>Выйти</SettingsButton>
 			{:else}
-				<SettingsButton variant="suggested" onclick={handleAuth}>Авторизоваться</SettingsButton>
+				<SettingsButton variant="suggested" onclick={handleAuth}>Войти</SettingsButton>
 			{/if}
 		{/if}
 		{#if !source.isBuiltin}
@@ -139,6 +160,8 @@
 		onCancel={() => (showReview = false)}
 	/>
 {/if}
+
+<ConfirmSlot bind:request={ask} />
 
 {#if showBioAuth}
 	<BioVerification 
@@ -273,6 +296,10 @@
 		background: color-mix(in srgb, #e5a50a 20%, transparent);
 		color: #8a5a00;
 		font-weight: 500;
+	}
+
+	.card__notice {
+		margin-bottom: 14px;
 	}
 
 	.card__footer {

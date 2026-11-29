@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { ConfirmRequest } from './ConfirmDialog.svelte';
+	import ConfirmSlot from './ConfirmSlot.svelte';
 	import SettingsButton from './SettingsButton.svelte';
 	import SettingsGroup from './SettingsGroup.svelte';
 	import SettingsSwitch from './SettingsSwitch.svelte';
@@ -91,10 +93,15 @@
 		toggleProxy(proxy.id, checked);
 	}
 
+	let ask = $state.raw<ConfirmRequest | null>(null);
+
 	function handleDelete(proxy: ProxyItem) {
-		if (confirm(`Удалить прокси «${proxy.name}»?`)) {
-			removeCustomProxy(proxy.id);
-		}
+		ask = {
+			title: 'Удалить прокси?',
+			text: `«${proxy.name}» пропадёт из списка. Остальные прокси не изменятся.`,
+			action: 'Удалить',
+			run: () => removeCustomProxy(proxy.id)
+		};
 	}
 
 	function getQueueNumber(proxy: ProxyItem): number | null {
@@ -391,6 +398,8 @@
 	</div>
 	{/if}
 </SettingsGroup>
+
+<ConfirmSlot bind:request={ask} />
 
 <style>
 	.proxy-list {

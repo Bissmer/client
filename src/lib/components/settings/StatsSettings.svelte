@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { ConfirmRequest } from './ConfirmDialog.svelte';
+	import ConfirmSlot from './ConfirmSlot.svelte';
 	import FieldControl from './FieldControl.svelte';
 	import SettingsButton from './SettingsButton.svelte';
 	import SettingsGroup from './SettingsGroup.svelte';
@@ -62,8 +64,15 @@
 	let bestDay = $derived(Object.entries(stats.days).sort((a, b) => b[1] - a[1])[0]);
 	let favoriteTheme = $derived(Object.entries(stats.byTheme).sort((a, b) => b[1] - a[1])[0]);
 
+	let ask = $state.raw<ConfirmRequest | null>(null);
+
 	function reset() {
-		if (confirm('Сбросить всю статистику? Это нельзя отменить.')) statsStore.reset();
+		ask = {
+			title: 'Сбросить статистику?',
+			text: 'Вся накопленная статистика обнулится. Это нельзя отменить.',
+			action: 'Сбросить',
+			run: () => statsStore.reset()
+		};
 	}
 </script>
 
@@ -161,6 +170,8 @@
 {:else}
 	<p class="note">Пока пусто: статистика появится, когда вы немного посидите в приложении.</p>
 {/if}
+
+<ConfirmSlot bind:request={ask} />
 
 <style>
 	.note {

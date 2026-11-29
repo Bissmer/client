@@ -2,12 +2,14 @@
 	import type { Snippet } from 'svelte';
 
 	/* Кнопка настроек: обычная серая, «suggested» (акцент) и «destructive» (красный текст). С href это ссылка в новой вкладке */
-	let { variant = 'flat', disabled = false, href, type = 'button', label, onclick, children }: {
+	let { variant = 'flat', disabled = false, href, type = 'button', label, focusOnMount = false, onclick, children }: {
 		variant?: 'flat' | 'suggested' | 'destructive';
 		disabled?: boolean;
 		href?: string;
 		type?: 'button' | 'submit';
 		label?: string;
+		/** Взять фокус при появлении: безопасная кнопка окна подтверждения */
+		focusOnMount?: boolean;
 		onclick?: (e: MouseEvent) => void;
 		children: Snippet;
 	} = $props();
@@ -18,7 +20,7 @@
 		{@render children()}
 	</a>
 {:else}
-	<button class="btn btn--{variant}" {type} {disabled} aria-label={label} {onclick}>
+	<button class="btn btn--{variant}" {type} {disabled} aria-label={label} {onclick} {@attach (el) => { if (focusOnMount) el.focus({ preventScroll: true }); }}>
 		{@render children()}
 	</button>
 {/if}

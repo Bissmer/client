@@ -70,18 +70,18 @@
 		reviewManifestUrl = '';
 	}
 
-	function handleUpdateReady(sourceId: string, result: ManifestUpdateResult) {
+	function handleUpdateReady(sourceId: string, result: ManifestUpdateResult): boolean {
 		if (result.newVersion === result.oldVersion && 
 			Object.keys(result.addedEndpoints).length === 0 &&
 			result.removedEndpoints.length === 0 &&
 			Object.keys(result.modifiedEndpoints).length === 0 &&
 			result.addedPermissions.length === 0 &&
 			result.removedPermissions.length === 0) {
-			alert('Нет новых обновлений.');
-			return;
+			return false;
 		}
 		updateResult = result;
 		updateSourceId = sourceId;
+		return true;
 	}
 
 	function handleConfirmUpdate(grantedPermissions: string[]) {
