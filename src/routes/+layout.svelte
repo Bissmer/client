@@ -523,8 +523,9 @@
 		const welcomeImport = setupCompleted.value ? undefined : import('$lib/components/Welcome.svelte');
 		(async () => {
 			if (welcomeImport) await introDone();
-			// Под заставкой должна быть готовая лента, а не спиннеры; пока она грузится, заставка играет индикатор загрузки
-			await holdSplash(page.route.id === '/' ? pageReady() : nextPaint());
+			// Под заставкой должна быть готовая лента, а не спиннеры; пока она грузится, заставка играет индикатор загрузки.
+			// Окно смены прокси лежит под заставкой, а лента может ждать выбора в нём: тогда ленту не ждём
+			await holdSplash(page.route.id === '/' && !proxyChangeNotice.items ? pageReady() : nextPaint());
 			if (!welcomeImport) {
 				await hideSplash();
 				return onLaunched();
