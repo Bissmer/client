@@ -122,10 +122,16 @@ describe('redtf dark mode configuration', () => {
 	});
 
 	it('ensures source dialogs and error components use theme CSS variables', () => {
-		const bioPath = path.resolve(__dirname, '../../components/sources/BioVerification.svelte');
-		const bioContent = fs.readFileSync(bioPath, 'utf-8');
-		expect(bioContent).toContain('var(--border-color');
-		expect(bioContent).toContain('var(--text-primary');
+		// Вход через «О себе» — часть окон настроек: цвета берёт из их переменных, своих светлых подложек не задаёт
+		const bioFiles: [string, string[]][] = [
+			['../../components/settings/StatusScene.svelte', ['var(--st-accent', 'var(--st-ok', 'var(--st-warn', 'var(--st-danger', 'var(--st-muted']],
+			['../../components/sources/BioSteps.svelte', ['var(--st-card', 'var(--st-muted', 'var(--st-accent', 'var(--st-ok', 'var(--st-danger', 'var(--st-warn']]
+		];
+		for (const [file, tokens] of bioFiles) {
+			const content = fs.readFileSync(path.resolve(__dirname, file), 'utf-8');
+			for (const token of tokens) expect(content).toContain(token);
+			expect(content).not.toMatch(/background(-color)?:\s*(#fff\b|white\b)/);
+		}
 
 		const permPath = path.resolve(__dirname, '../../components/sources/SourcePermissions.svelte');
 		const permContent = fs.readFileSync(permPath, 'utf-8');
