@@ -23,7 +23,7 @@
 	import { themeSettings } from '../themeSettings.svelte';
 	import { formatFullDate, formatTime, plural } from '../format';
 	import Popover from '../ui/Popover.svelte';
-	import PlusBadge from '../ui/PlusBadge.svelte';
+	import UserBadge from '../ui/UserBadge.svelte';
 	import Remark from '../ui/Remark.svelte';
 	import { notify } from '../ui/notify.svelte';
 	import PostButton from '../post/PostButton.svelte';
@@ -406,7 +406,7 @@
 			<a class="comment-item__author" href={profilePath} onclick={(e) => openProfile(e, shownAuthor.id)} {@attach profileContextMenu(shownAuthor)}>{shownAuthor.name}</a>
 			<!-- У автора из архива статуса Плюса нет -->
 			{#if !restoredAuthor && comment.author.isPlus}
-				<span class="comment-item__plus"><PlusBadge author={comment.author} /></span>
+				<span class="comment-item__plus"><UserBadge author={comment.author} /></span>
 			{/if}
 			{#if restoredAuthor && comment.author.isFrozen}
 				<span class="comment-item__frozen" title="Аккаунт автора заморожен">заморожен</span>

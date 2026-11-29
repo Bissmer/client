@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { render } from 'svelte/server';
-import PlusBadge from './PlusBadge.svelte';
+import UserBadge from './UserBadge.svelte';
 
-describe('PlusBadge', () => {
+describe('UserBadge', () => {
 	it('не рендерит ничего, если у пользователя нет Плюса', () => {
-		const { body } = render(PlusBadge, {
+		const { body } = render(UserBadge, {
 			props: {
 				author: { isPlus: false }
 			}
@@ -15,7 +15,7 @@ describe('PlusBadge', () => {
 	});
 
 	it('рендерит кнопку бейджа с алмазом по умолчанию', () => {
-		const { body } = render(PlusBadge, {
+		const { body } = render(UserBadge, {
 			props: {
 				author: { isPlus: true },
 				size: 20

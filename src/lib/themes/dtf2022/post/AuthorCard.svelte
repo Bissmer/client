@@ -8,7 +8,7 @@
 	import { authorZoneMenu, profileContextMenu, subscriptions } from '../actions.svelte';
 	import { formatRating } from '../format';
 	import Button from '../ui/Button.svelte';
-	import PlusBadge from '../ui/PlusBadge.svelte';
+	import UserBadge from '../ui/UserBadge.svelte';
 	import Remark from '../ui/Remark.svelte';
 	import { animatedAvatar } from '$lib/actions/animatedAvatar.svelte';
 
@@ -64,7 +64,7 @@
 				</a>
 				{#if author.isPlus}
 					<div class="author-card__item author-card__badge">
-						<PlusBadge {author} size={20} />
+						<UserBadge {author} size={20} />
 					</div>
 				{/if}
 				<Remark user={author} />

@@ -7,7 +7,7 @@
 	import { getPostPath, getProfilePath, openPost, openProfile } from '$lib/navigation';
 	import { authorZoneMenu, profileContextMenu } from '../../dtf2022/actions.svelte';
 	import { formatFullDate, formatTime } from '../../dtf2022/format';
-	import PlusBadge from '../../dtf2022/ui/PlusBadge.svelte';
+	import UserBadge from '../../dtf2022/ui/UserBadge.svelte';
 
 	/*
 	 * Компактный комментарий правой колонки (популярные и Live): автор и время, текст до трёх строк,
@@ -50,7 +50,7 @@
 			<span class="rail-comment__avatar" style:background-image={cssUrl(author.avatarUrl)} {@attach animatedAvatar(author.avatarUrl)}></span>
 			<span class="rail-comment__name">{author.name}</span>
 		</a>
-		<PlusBadge {author} size={14} />
+		<UserBadge {author} size={14} />
 		{#if author.isVerified}
 			<svg class="icon rail-comment__verified" width="12" height="12" aria-label="Подтверждённый аккаунт" role="img"><use href="#ui_verified"></use></svg>
 		{/if}

@@ -29,7 +29,7 @@
 	import { themeSettings } from '../themeSettings.svelte';
 	import BookmarkGhost from '../ui/BookmarkGhost.svelte';
 	import { notify } from '../ui/notify.svelte';
-	import PlusBadge from '../ui/PlusBadge.svelte';
+	import UserBadge from '../ui/UserBadge.svelte';
 	import Popover from '../ui/Popover.svelte';
 	import CommentEmbed from './CommentEmbed.svelte';
 
@@ -138,7 +138,7 @@
 				<span class="comment-card__author">{item.author.name}</span>
 			</a>
 			{#if item.author.isPlus}
-				<span class="comment-card__plus"><PlusBadge author={item.author} size={16} /></span>
+				<span class="comment-card__plus"><UserBadge author={item.author} size={16} /></span>
 			{/if}
 			{#if showAuthorBadge && clientBadge}
 				<button

@@ -7,7 +7,7 @@
 	import { getProfilePath, openProfile } from '$lib/navigation';
 	import { profileContextMenu } from '../../dtf2022/actions.svelte';
 	import { formatNumber, plural } from '../../dtf2022/format';
-	import PlusBadge from '../../dtf2022/ui/PlusBadge.svelte';
+	import UserBadge from '../../dtf2022/ui/UserBadge.svelte';
 
 	/** Строка топа: место и сдвиг за неделю, аватар, блог и подписчики; `children` — кнопка справа на странице топа */
 	let { blog, children }: { blog: TopBlog; children?: Snippet } = $props();
@@ -29,7 +29,7 @@
 		<span class="blog__text">
 			<span class="blog__name">
 				<span>{blog.name}</span>
-				<PlusBadge author={blog} size={14} />
+				<UserBadge author={blog} size={14} />
 			</span>
 			<span class="blog__subscribers">{formatNumber(blog.subscribersCount)} {plural(blog.subscribersCount, ['подписчик', 'подписчика', 'подписчиков'])}</span>
 		</span>

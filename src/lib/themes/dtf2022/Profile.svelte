@@ -18,7 +18,7 @@
 	import Button from './ui/Button.svelte';
 	import Popover from './ui/Popover.svelte';
 	import Preloader from './ui/Preloader.svelte';
-	import PlusBadge from './ui/PlusBadge.svelte';
+	import UserBadge from './ui/UserBadge.svelte';
 	import Remark from './ui/Remark.svelte';
 	import { notify } from './ui/notify.svelte';
 	import { fromAction } from 'svelte/attachments';
@@ -403,7 +403,7 @@
 				<span class="profile-title__name">{profile.name}</span>
 				{#if profile.isPlus}
 					<span class="profile-title__badge">
-						<PlusBadge author={profile} size={24} />
+						<UserBadge author={profile} size={24} />
 					</span>
 				{/if}
 			</h1>

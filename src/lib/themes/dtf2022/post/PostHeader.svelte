@@ -12,7 +12,7 @@
 	import ComplaintDialog from '../ComplaintDialog.svelte';
 	import ConfirmPopup from '../ui/ConfirmPopup.svelte';
 	import Popover from '../ui/Popover.svelte';
-	import PlusBadge from '../ui/PlusBadge.svelte';
+	import UserBadge from '../ui/UserBadge.svelte';
 	import Remark from '../ui/Remark.svelte';
 	import { notify } from '../ui/notify.svelte';
 	import { formatFullDate, formatTime } from '../format';
@@ -169,7 +169,7 @@
 				</a>
 				{#if isPersonalBlog && post.author.isPlus}
 					<div class="post-header__badge">
-						<PlusBadge author={post.author} size={20} />
+						<UserBadge author={post.author} size={20} />
 					</div>
 				{/if}
 			</div>
@@ -187,7 +187,7 @@
 				</a>
 				{#if post.author.isPlus}
 					<div class="post-header__badge">
-						<PlusBadge author={post.author} size={20} />
+						<UserBadge author={post.author} size={20} />
 					</div>
 				{/if}
 				<Remark user={post.author} />

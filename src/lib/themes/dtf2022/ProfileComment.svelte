@@ -20,7 +20,7 @@
 	import { formatFullDate, formatTime } from './format';
 	import CommentEmbed from './comments/CommentEmbed.svelte';
 	import Popover from './ui/Popover.svelte';
-	import PlusBadge from './ui/PlusBadge.svelte';
+	import UserBadge from './ui/UserBadge.svelte';
 	import { notify } from './ui/notify.svelte';
 	import { filterSettings, matchCommentFilter } from '$lib/storage/filter.svelte';
 	import { settings } from '$lib/storage/settings.svelte';
@@ -114,7 +114,7 @@
 			<span class="profile-comment__name">{comment.author.name}</span>
 		</a>
 		{#if comment.author.isPlus}
-			<span class="profile-comment__plus"><PlusBadge author={comment.author} size={14} /></span>
+			<span class="profile-comment__plus"><UserBadge author={comment.author} size={14} /></span>
 		{/if}
 		{#if showAuthorBadge && clientBadge}
 			<button
