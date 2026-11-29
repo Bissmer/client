@@ -5,11 +5,18 @@
 	import BackupLoad from '$lib/components/sync/BackupLoad.svelte';
 	import BackupSave from '$lib/components/sync/BackupSave.svelte';
 	import Notice from './Notice.svelte';
+	import SyncSection from '$lib/components/sync/SyncSection.svelte';
 	import { canSaveTextFile } from '$lib/capacitor/fileSave';
 	import { errorMessage } from '$lib/errorMessage';
 	import { MAX_FILE_BYTES, readBackup, type BackupFile } from '$lib/sync/backup';
+	import { syncAvailable } from '$lib/sync/client';
+	import { sync } from '$lib/sync/sync.svelte';
 
-	/* Страница «Резервная копия»: копия в файле, без сервера и без входа в DTF */
+	/*
+	 * Страница копий (и синхронизации, если у сборки есть сервер): сверху синхронизация, ниже копия в файле.
+	 * Копия работает без сервера и без входа в DTF.
+	 */
+	const server = syncAvailable();
 	const canSave = canSaveTextFile();
 
 	let saving = $state(false);
@@ -17,6 +24,8 @@
 	let undo = $state.raw<(() => void) | null>(null);
 	let done = $state('');
 	let error = $state('');
+	/** Плитки синхронизации считают записи: после загрузки копии и отмены пересчитываются */
+	let version = $state(0);
 	let input = $state<HTMLInputElement>();
 
 	async function pick(field: HTMLInputElement) {
@@ -37,6 +46,7 @@
 			undo?.();
 			undo = null;
 			done = 'Загрузка отменена';
+			version++;
 		} catch (e) {
 			error = errorMessage(e);
 		}
@@ -51,8 +61,13 @@
 	<span class="action__text">{text}</span>
 {/snippet}
 
+{#if server}
+	<SyncSection {version} />
+{/if}
+
 <SettingsGroup
-	description="Настройки и данные в одном файле: перенести на другое устройство или сохранить про запас."
+	title={server ? 'Резервная копия в файле' : undefined}
+	description={server ? 'Без сервера и без входа в DTF.' : 'Настройки и данные в одном файле: перенести на другое устройство или сохранить про запас.'}
 	layout="subgroups"
 >
 	<div class="actions">
@@ -89,12 +104,13 @@
 {#if file}
 	<BackupLoad
 		{file}
-		syncing={false}
+		syncing={server && sync.config.enabled}
 		onclose={() => (file = null)}
 		onrestored={(revertLoad) => {
 			file = null;
 			undo = revertLoad;
 			done = 'Копия загружена';
+			version++;
 		}}
 	/>
 {/if}

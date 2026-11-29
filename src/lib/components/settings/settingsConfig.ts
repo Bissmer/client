@@ -17,7 +17,7 @@ import {
 	type PlusBadgesMode,
 	type RecommendationsMode
 } from '$lib/storage/settings.svelte';
-import type { DeclarativeFieldGroup, SettingsNavPageMeta } from './settingsSearch';
+import { backupPageTitle, type DeclarativeFieldGroup, type SettingsNavPageMeta } from './settingsSearch';
 import type { BlueprintId } from './blueprint/config';
 
 export interface RootNavItem extends SettingVisibility {
@@ -113,7 +113,7 @@ const BASE_ROOT_NAVIGATION: RootNavSection[] = [
 		items: [
 			{ id: 'network', type: 'page', title: 'Сеть и прокси', icon: 'network' },
 			{ id: 'stats', type: 'page', title: 'Моя статистика', icon: 'stats' },
-			{ id: 'backup', type: 'page', title: 'Резервная копия', icon: 'backup' }
+			{ id: 'backup', type: 'page', title: backupPageTitle(), icon: 'backup' }
 		]
 	},
 	{
@@ -153,7 +153,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
 	supporters: 'спонсоры донатеры благодарности',
 	network: 'прокси proxy cors failover вход',
 	stats: 'статистика время посты графики',
-	backup: 'резервная копия бэкап экспорт импорт файл перенос настроек сохранить восстановить пароль кодовая фраза шифрование',
+	backup: 'резервная копия бэкап экспорт импорт файл перенос настроек сохранить восстановить пароль кодовая фраза шифрование синхронизация устройства',
 	animations: 'анимация движение переход слайд material скорость темп',
 	'interface-right-bar': 'правая колонка панель сайдбар райтбар топ блогов популярные комментарии live лайв',
 	app: 'вибрация отклик тактильный жест назад предиктивный иконка значок водяной знак',

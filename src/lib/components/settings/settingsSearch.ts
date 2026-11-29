@@ -5,6 +5,7 @@ import {
 	type SettingVisibility,
 	type VisibilityContext
 } from '$lib/themes/types';
+import { syncAvailable } from '$lib/sync/client';
 
 export interface SettingsSearchItem extends SettingVisibility {
 	id: string;
@@ -385,28 +386,6 @@ const CUSTOM_SEARCH_ITEMS: SettingsSearchItem[] = [
 		keywords: 'прокси proxy cors сеть failover вход авторизация valtown cloudflare'
 	},
 
-	// Резервная копия
-	{
-		id: 'backup:save',
-		pageId: 'backup',
-		icon: 'backup',
-		path: 'Данные › Резервная копия',
-		title: 'Сохранить в файл',
-		subtitle: 'Экспорт настроек и данных, по желанию под кодовой фразой',
-		keywords: 'резервная копия бэкап экспорт файл сохранить кодовая фраза пароль шифрование токены ключи',
-		settingKey: 'backup-save'
-	},
-	{
-		id: 'backup:load',
-		pageId: 'backup',
-		icon: 'backup',
-		path: 'Данные › Резервная копия',
-		title: 'Загрузить из файла',
-		subtitle: 'Импорт настроек и данных из резервной копии',
-		keywords: 'резервная копия бэкап импорт файл загрузить восстановить перенос',
-		settingKey: 'backup-load'
-	},
-
 	// Моя статистика
 	{
 		id: 'stats:collect',
@@ -533,6 +512,52 @@ function fieldToSearchItem(
 	};
 }
 
+/** Название страницы копий: с сервером синхронизации на ней есть и она */
+export const backupPageTitle = () => (syncAvailable() ? 'Синхронизация и копии' : 'Резервная копия');
+
+/** Пункты страницы копий: путь к ним зависит от сборки и подставляется при сборке индекса */
+const BACKUP_SEARCH_ITEMS: Omit<SettingsSearchItem, 'path'>[] = [
+	{
+		id: 'backup:save',
+		pageId: 'backup',
+		icon: 'backup',
+		title: 'Сохранить в файл',
+		subtitle: 'Экспорт настроек и данных, по желанию под кодовой фразой',
+		keywords: 'резервная копия бэкап экспорт файл сохранить кодовая фраза пароль шифрование токены ключи',
+		settingKey: 'backup-save'
+	},
+	{
+		id: 'backup:load',
+		pageId: 'backup',
+		icon: 'backup',
+		title: 'Загрузить из файла',
+		subtitle: 'Импорт настроек и данных из резервной копии',
+		keywords: 'резервная копия бэкап импорт файл загрузить восстановить перенос',
+		settingKey: 'backup-load'
+	}
+];
+
+const SYNC_SEARCH_ITEMS: Omit<SettingsSearchItem, 'path'>[] = [
+	{
+		id: 'sync:main',
+		pageId: 'backup',
+		icon: 'backup',
+		title: 'Синхронизация между устройствами',
+		subtitle: 'Подключение и выбор того, что синхронизировать',
+		keywords: 'синхронизация синхронизировать устройства облако сервер перенос подключить группы',
+		settingKey: 'sync'
+	},
+	{
+		id: 'sync:security',
+		pageId: 'backup',
+		icon: 'backup',
+		title: 'Шифрование синхронизации',
+		subtitle: 'Кодовая фраза, перенос токенов и ключей',
+		keywords: 'шифрование кодовая фраза пароль токены ключи защита',
+		settingKey: 'sync-security'
+	}
+];
+
 /** Собирает единый индекс поиска из разделов, декларативных полей и статических страниц */
 export function buildSettingsSearchIndex(params: {
 	navPages: SettingsNavPageMeta[];
@@ -541,6 +566,10 @@ export function buildSettingsSearchIndex(params: {
 	isDevVisible: boolean;
 	hasGestures: boolean;
 }): SettingsSearchItem[] {
+	// Синхронизация есть только у сборок с её сервером
+	const path = `Данные › ${backupPageTitle()}`;
+	const backup = [...BACKUP_SEARCH_ITEMS, ...(syncAvailable() ? SYNC_SEARCH_ITEMS : [])].map((item) => ({ ...item, path }));
+
 	const raw: SettingsSearchItem[] = [
 		...params.navPages.map((nav) => ({
 			id: `page:${nav.pageId}`,
@@ -556,7 +585,8 @@ export function buildSettingsSearchIndex(params: {
 		...params.fieldGroups.flatMap((group) =>
 			group.fields.map((field) => fieldToSearchItem(field, group))
 		),
-		...CUSTOM_SEARCH_ITEMS
+		...CUSTOM_SEARCH_ITEMS,
+		...backup
 	];
 
 	const seen = new Set<string>();
