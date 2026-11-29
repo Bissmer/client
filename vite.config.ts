@@ -175,6 +175,12 @@ function inlineScriptHashes(template: string): `sha256-${string}`[] {
 	);
 }
 
+// Наблюдатель Vite заводит по дескриптору на каждый файл в корне. В рабочих копиях агентов, локальных архивах,
+// проекте Android и сборках файлов десятки тысяч: сервер перестаёт отвечать, хотя приложению они не нужны.
+// Путь считается от корня, чтобы сервер, запущенный внутри рабочей копии, видел свои файлы
+const UNWATCHED = ['.claude', '.docs', 'android', 'build', 'dist'];
+const isUnwatched = (file: string) => UNWATCHED.includes(path.relative(path.resolve('.'), file).split(path.sep)[0]);
+
 export default defineConfig(async ({ command }) => {
 	const template = await writeAppTemplate();
 	const appVersion = resolveVersion(command);
@@ -184,6 +190,9 @@ export default defineConfig(async ({ command }) => {
 			alias: {
 				'$lib': path.resolve('./src/lib')
 			}
+		},
+		server: {
+			watch: { ignored: [isUnwatched] }
 		},
 		optimizeDeps: {
 			include: [
