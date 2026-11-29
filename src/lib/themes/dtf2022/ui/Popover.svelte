@@ -3,10 +3,11 @@
 	import { appear, disappear } from '$lib/themes/appear';
 	import { cssUrl } from '$lib/sanitize';
 	import { clickOnKey } from '../a11y';
+	import { positionPopover } from './popoverPosition';
 
 	/**
-	 * Выпадающий список под кнопкой-триггером (children), по умолчанию выровненный по её правому краю.
-	 * Триггер сам переключает `open`. Отступ вниз и вбок можно задать снаружи: --popover-gap и --popover-left.
+	 * Выпадающий список у кнопки-триггера (children), по умолчанию выровненный по её правому краю.
+	 * Триггер сам переключает `open`. Отступы можно задать снаружи: --popover-gap и --popover-left.
 	 */
 	let {
 		open = $bindable(false),
@@ -82,6 +83,7 @@
 			style:margin-left={align === 'center' && typeof width === 'number' ? `${-width / 2}px` : undefined}
 			role="listbox"
 			aria-label={label}
+			{@attach positionPopover}
 			{@attach appear('popoverIn')}
 			out:disappear|global={'popoverOut'}
 		>
@@ -145,12 +147,17 @@
 
 	.popover {
 		--item-offset-right: 18px;
+		--popover-origin-x: right;
+		--popover-origin-y: top;
 
 		position: absolute;
 		top: calc(100% + var(--popover-gap, 8px));
 		right: 0;
 		z-index: 17;
+		display: flex;
+		flex-direction: column;
 		max-width: var(--popover-max-width, 400px);
+		scroll-margin-block: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-bottom, 0px));
 		overflow: hidden;
 		border-radius: 8px;
 		background-color: var(--bg-card);
@@ -159,20 +166,26 @@
 		font-size: 16px;
 		line-height: 1.5em;
 		text-align: left;
-		transform-origin: top right;
+		transform-origin: var(--popover-origin-x) var(--popover-origin-y);
 		user-select: none;
 	}
 
+	.popover:global([data-up]) {
+		--popover-origin-y: bottom;
+		top: auto;
+		bottom: calc(100% + var(--popover-gap, 8px));
+	}
+
 	.popover--left {
+		--popover-origin-x: left;
 		right: auto;
 		left: var(--popover-left, 0);
-		transform-origin: top left;
 	}
 
 	.popover--center {
+		--popover-origin-x: center;
 		right: auto;
 		left: 50%;
-		transform-origin: top center;
 	}
 
 	/* Длинный список прокручивается внутри себя, а не растягивает страницу */
@@ -185,6 +198,7 @@
 
 	.popover__search {
 		display: block;
+		flex-shrink: 0;
 		width: calc(100% - 12px);
 		min-height: 36px;
 		margin: 6px 6px 0;
