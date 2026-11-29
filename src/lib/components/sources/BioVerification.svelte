@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Dialog from '$lib/components/Dialog.svelte';
 	import type { SourceState } from '$lib/api/sources/types';
-	import { startBioVerification, verifyBioAuth, cleanupHangingBio, isPendingCleanupValidForCurrentUser } from '$lib/api/sources/bio-auth';
+	import { runBioVerification, cleanupHangingBio } from '$lib/api/sources/bio-auth';
 	import { sourceStorage } from '$lib/storage/sources.svelte';
 	import { onMount } from 'svelte';
 
@@ -31,41 +31,27 @@
 
 	async function startProcess() {
 		errorMsg = '';
+		step = 'challenge';
 		try {
-			const pendingCleanup = sourceStorage.pendingBioCleanup;
-			let canResume = false;
-			if (pendingCleanup && pendingCleanup.sourceId === source.manifest.id) {
-				canResume = await isPendingCleanupValidForCurrentUser();
-			}
-
-			if (canResume) {
-				step = 'verifying';
-				await runVerification();
-			} else {
-				step = 'challenge';
-				await startBioVerification(source, abortController.signal);
-				if (isCancelled) return;
-				step = 'verifying';
-				await runVerification();
-			}
+			await runBioVerification(source, {
+				signal: abortController.signal,
+				onProgress: (attempt, max) => {
+					step = 'verifying';
+					currentAttempt = attempt;
+					maxAttempts = max;
+					return isCancelled;
+				}
+			});
+			if (isCancelled) return;
+			step = 'success';
+			setTimeout(() => {
+				if (!isCancelled) onComplete();
+			}, 2000);
 		} catch (e: any) {
 			if (isCancelled) return;
 			step = 'error';
 			errorMsg = e.message;
 		}
-	}
-
-	async function runVerification() {
-		await verifyBioAuth(source, (attempt, max) => {
-			currentAttempt = attempt;
-			maxAttempts = max;
-			return isCancelled;
-		});
-		if (isCancelled) return;
-		step = 'success';
-		setTimeout(() => {
-			if (!isCancelled) onComplete();
-		}, 2000);
 	}
 
 	async function handleCancel() {

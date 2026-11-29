@@ -185,15 +185,8 @@ export const sourceRegistry = {
 		}
 
 		if (source.manifest.auth.type === 'bio_verification') {
-			const { verifyBioAuth, startBioVerification } = await import('./bio-auth');
-			
-			const pendingCleanup = sourceStorage.pendingBioCleanup;
-			if (pendingCleanup && pendingCleanup.sourceId === sourceId) {
-				await verifyBioAuth(source);
-			} else {
-				await startBioVerification(source);
-				await verifyBioAuth(source);
-			}
+			const { runBioVerification } = await import('./bio-auth');
+			await runBioVerification(source);
 		} else if (source.manifest.auth.type === 'oauth2_pkce') {
 			const { startOAuth2PKCE } = await import('./oauth-auth');
 			await startOAuth2PKCE(source);
