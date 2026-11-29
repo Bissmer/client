@@ -63,6 +63,8 @@ describe('бейджи Плюса', () => {
 		expect(mapUser({ id: 1, badge: 'plus', isVerified: true }).checkmark).toBeUndefined();
 		expect(mapUser({ id: 1 }).checkmark).toBeUndefined();
 		expect(mapProfile({ id: 1, badge: 'verified' }).checkmark).toBe('verified');
+		expect(mapUser({ id: 1, badge: 'pro' }).checkmark).toBe('pro');
+		expect(mapUser({ id: 1, isPro: true }).checkmark).toBe('pro');
 	});
 
 	it('автор: badgeId приходит строкой или null', () => {

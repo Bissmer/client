@@ -42,4 +42,11 @@ describe('UserBadge', () => {
 		expect(body).not.toContain('ui_badge_plus');
 		expect(body).not.toContain('<button');
 	});
+
+	it('у аккаунта DTF Pro галочка чёрная', () => {
+		const { body } = render(UserBadge, { props: { author: { checkmark: 'pro' } } });
+
+		expect(body).toContain('href="#ui_verified_pro"');
+		expect(body).toContain('title="Аккаунт DTF Pro"');
+	});
 });

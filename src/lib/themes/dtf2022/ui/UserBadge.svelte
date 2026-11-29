@@ -6,7 +6,8 @@
 
 	// Как у DTF в 2022 году: галочка не нажимается, поясняет её только подсказка
 	const CHECKMARKS: Record<Checkmark, { icon: string; title: string }> = {
-		verified: { icon: 'ui_verified', title: 'Официальная страница' }
+		verified: { icon: 'ui_verified', title: 'Официальная страница' },
+		pro: { icon: 'ui_verified_pro', title: 'Аккаунт DTF Pro' }
 	};
 </script>
 

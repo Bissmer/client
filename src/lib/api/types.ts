@@ -122,8 +122,11 @@ export interface User {
 	isFrozen?: boolean;
 }
 
-/** Галочка у имени, DTF показывает её вместо значка Плюса: `verified` — синяя (персонал DTF и официальные страницы) */
-export type Checkmark = 'verified';
+/**
+ * Галочка у имени, DTF показывает её вместо значка Плюса: `verified` — синяя (персонал DTF и официальные страницы),
+ * `pro` — чёрная (аккаунт DTF Pro, обычно компания или сервис)
+ */
+export type Checkmark = 'verified' | 'pro';
 
 /** Пользователь из селектора упоминаний (`@`) */
 export interface MentionUser {

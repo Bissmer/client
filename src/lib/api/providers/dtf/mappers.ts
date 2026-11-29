@@ -20,8 +20,8 @@ export function mapAvatarUrl(subsite: any, size = '64x64'): string | undefined {
 
 /** Показанный значок DTF называет в `badge`; где его нет, остаётся флаг аккаунта */
 function mapCheckmark(subsite: any): Checkmark | undefined {
-	const badge = subsite?.badge ?? (subsite?.isVerified ? 'verified' : undefined);
-	return badge === 'verified' ? badge : undefined;
+	const badge = subsite?.badge ?? (subsite?.isVerified ? 'verified' : subsite?.isPro ? 'pro' : undefined);
+	return badge === 'verified' || badge === 'pro' ? badge : undefined;
 }
 
 export function mapUser(author: any): User {

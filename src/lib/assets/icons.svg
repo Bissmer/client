@@ -973,6 +973,16 @@
                 d="M0 7a7 7 0 1114 0A7 7 0 010 7zm2.695.009l3.22 3.221 5.445-5.444-1.237-1.238-4.208 4.208-1.983-1.984-1.237 1.237z"
                 clip-rule="evenodd"></path>
         </symbol>
+        <symbol viewBox="0 0 14 14" id="ui_verified_pro">
+            <circle cx="7" cy="7" r="5.5" fill="#fff"></circle>
+            <path fill="#000" fill-rule="evenodd"
+                d="M0 7a7 7 0 1114 0A7 7 0 010 7zm2.695.009l3.22 3.221 5.445-5.444-1.237-1.238-4.208 4.208-1.983-1.984-1.237 1.237z"
+                clip-rule="evenodd"></path>
+            <path fill="#fff" fill-opacity=".2" fill-rule="evenodd"
+                d="M0 7a7 7 0 1114 0A7 7 0 010 7zm2.695.009l3.22 3.221 5.445-5.444-1.237-1.238-4.208 4.208-1.983-1.984-1.237 1.237z"
+                clip-rule="evenodd"></path>
+            <circle cx="7" cy="7" r="6.5" fill="none" style="stroke: var(--verified-pro-ring, transparent)"></circle>
+        </symbol>
         <symbol fill="none" viewBox="0 0 21 21" id="ui_verified_green">
             <path d="M10.5 18.833a8.333 8.333 0 100-16.666 8.333 8.333 0 000 16.666z" fill="#0A1"></path>
             <path d="M7.167 10.818L9.745 13l4.505-4.167" stroke="#fff" stroke-width="1.667" stroke-linecap="round"
