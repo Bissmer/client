@@ -1,3 +1,4 @@
+import { downloadBlob } from '$lib/downloadBlob';
 import type { Comment, DtfEditorBlock, DtfEditorEntry } from './types';
 
 /** Собирает запись редактора для `POST /v2.31/editor` со значениями по умолчанию */
@@ -173,14 +174,7 @@ export async function downloadImage(url: string, uuid: string, fallbackType?: st
 			}
 		}
 
-		const blobUrl = URL.createObjectURL(blob);
-		const link = document.createElement('a');
-		link.href = blobUrl;
-		link.download = resolvedFilename;
-		document.body.appendChild(link);
-		link.click();
-		link.remove();
-		setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
+		downloadBlob(blob, resolvedFilename);
 		return true;
 	} catch {
 		const fallbackFilename = getDownloadFilename(uuid, ext);

@@ -106,6 +106,12 @@
 	{:else if name === 'reactions' || name === 'behavior-reactions'}
 		<circle cx="8" cy="8" r="5.5" />
 		<path d="M5.8 9.6c.6.9 1.4 1.3 2.2 1.3s1.6-.4 2.2-1.3M6 6.5h.01M10 6.5h.01" />
+	{:else if name === 'seen'}
+		<!-- Прочитанное: глаз -->
+		<path d="M1.5 8c2-4.7 11-4.7 13 0-2 4.7-11 4.7-13 0z" />
+		<circle cx="8" cy="8" r="2" />
+	{:else if name === 'backup'}
+		<path d="M8 2.5v7M5 7l3 3 3-3M3 10.5v2a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-2" />
 	{:else if name === 'stats'}
 		<path d="M3.5 13V8.5M8 13V3M12.5 13V6" stroke-width="2" />
 	{:else if name === 'about'}

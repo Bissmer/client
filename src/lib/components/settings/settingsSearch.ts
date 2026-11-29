@@ -385,6 +385,28 @@ const CUSTOM_SEARCH_ITEMS: SettingsSearchItem[] = [
 		keywords: 'прокси proxy cors сеть failover вход авторизация valtown cloudflare'
 	},
 
+	// Резервная копия
+	{
+		id: 'backup:save',
+		pageId: 'backup',
+		icon: 'backup',
+		path: 'Данные › Резервная копия',
+		title: 'Сохранить в файл',
+		subtitle: 'Экспорт настроек и данных, по желанию под кодовой фразой',
+		keywords: 'резервная копия бэкап экспорт файл сохранить кодовая фраза пароль шифрование токены ключи',
+		settingKey: 'backup-save'
+	},
+	{
+		id: 'backup:load',
+		pageId: 'backup',
+		icon: 'backup',
+		path: 'Данные › Резервная копия',
+		title: 'Загрузить из файла',
+		subtitle: 'Импорт настроек и данных из резервной копии',
+		keywords: 'резервная копия бэкап импорт файл загрузить восстановить перенос',
+		settingKey: 'backup-load'
+	},
+
 	// Моя статистика
 	{
 		id: 'stats:collect',

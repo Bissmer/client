@@ -664,6 +664,10 @@
 							{#await import('./ProxySettings.svelte') then { default: Page }}
 								<Page />
 							{/await}
+						{:else if selectedPageId === 'backup'}
+							{#await import('./BackupSettings.svelte') then { default: Page }}
+								<Page />
+							{/await}
 						{:else if selectedPageId === 'stats'}
 							{#await import('./StatsSettings.svelte') then { default: Page }}
 								<Page />
