@@ -8,18 +8,21 @@
 	import { REACTIONS } from '$lib/config/reactions';
 	import { settings } from '$lib/storage/settings.svelte';
 	import { dayKey, dayStreaks, flush, statsStore, type Counted, type Stats } from '$lib/storage/stats.svelte';
+	import { sync } from '$lib/sync/sync.svelte';
 	import type { ToggleField } from '$lib/themes/types';
 
 	/*
 	 * Страница «Статистика». Всё считается локально, из того, что накопилось в statsStore.
 	 */
-	const toggleField: ToggleField = {
+	let toggleField: ToggleField = $derived({
 		key: 'collectStats',
 		type: 'toggle',
 		title: 'Вести статистику',
-		description: 'Время в приложении, прочитанные посты, реакции. Хранится только в этом браузере и никуда не отправляется.',
+		description:
+			'Время в приложении, прочитанные посты, реакции. ' +
+			(sync.syncsStats ? 'Синхронизируется между вашими устройствами.' : 'Хранится только в этом браузере и никуда не отправляется.'),
 		default: true
-	};
+	});
 
 	// Тики копятся в памяти: при открытии экрана сохраняем их, чтобы цифры были свежими
 	flush();
@@ -67,11 +70,16 @@
 	let ask = $state.raw<ConfirmRequest | null>(null);
 
 	function reset() {
+		const everywhere = sync.syncsStats;
 		ask = {
 			title: 'Сбросить статистику?',
-			text: 'Вся накопленная статистика обнулится. Это нельзя отменить.',
+			text: everywhere ? 'Она обнулится на всех ваших устройствах. Это нельзя отменить.' : 'Вся накопленная статистика обнулится. Это нельзя отменить.',
 			action: 'Сбросить',
-			run: () => statsStore.reset()
+			run: () => {
+				statsStore.reset(everywhere);
+				// Сброс уходит сразу, а не по расписанию
+				if (everywhere) void sync.auto(true);
+			}
 		};
 	}
 </script>

@@ -30,6 +30,7 @@
 	import type { ThemeComponents } from '$lib/themes/contract';
 	import { cleanupHangingBio } from '$lib/api/sources/bio-auth';
 	import { startTracking, type TickContext } from '$lib/storage/stats.svelte';
+	import { autoSync, startAutoSync } from '$lib/sync/autoSync';
 	import { proxyChangeNotice, settings } from '$lib/storage/settings.svelte';
 	import { applyAppIcon, setUnreadBadge } from '$lib/icons';
 	import { pwa } from '$lib/pwa.svelte';
@@ -457,7 +458,8 @@
 					donationAccount.clear();
 					notifications.clear();
 				}
-				currentUser.load();
+				// Статистика синхронизируется после входа и дальше сама, не чаще раза в полчаса
+				currentUser.load().then(autoSync);
 				// Веб-пуши этого браузера переходят к новому аккаунту (прежний снял подписку при выходе)
 				push.restore();
 				prevSessionGen = gen;
@@ -498,6 +500,7 @@
 			if (e.data?.type === 'push-open') openDtfUrl(e.data.path);
 		});
 		const stopTracking = startTracking(() => statsContext);
+		const stopAutoSync = startAutoSync();
 
 		// Заставка из app.html: тем, кто здесь впервые, она переходит в приветствие, остальным растворяется в готовую страницу
 		const welcomeImport = setupCompleted.value ? undefined : import('$lib/components/Welcome.svelte');
@@ -522,6 +525,7 @@
 		return () => {
 			notifications.clear();
 			stopTracking();
+			stopAutoSync();
 			stopPendingScroll();
 			(window.cancelIdleCallback ?? clearTimeout)(idle);
 		};

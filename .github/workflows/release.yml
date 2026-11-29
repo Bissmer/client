@@ -57,6 +57,8 @@ jobs:
           VITE_VALTOWN_PROXY_URL: ''
           VITE_CLOUDFLARE_PROXY_URL: ''
           VITE_SHARE_URL: ${{ vars.VITE_SHARE_URL }}
+          VITE_SYNC_URL: ${{ vars.VITE_SYNC_URL }}
+          VITE_SYNC_URL_RU: ${{ vars.VITE_SYNC_URL_RU }}
           VITE_PUSH_REGISTRY_URL: ${{ vars.VITE_PUSH_REGISTRY_URL }}
           VITE_PUSH_REGISTRY_FALLBACK_URL: ${{ vars.VITE_PUSH_REGISTRY_FALLBACK_URL }}
 

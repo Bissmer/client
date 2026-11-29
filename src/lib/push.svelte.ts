@@ -5,6 +5,7 @@ import { isNative } from '$lib/capacitor';
 import { nativePush } from '$lib/nativePush.svelte';
 import { authStorage } from '$lib/storage/auth.svelte';
 import { settings } from '$lib/storage/settings.svelte';
+import { syncLogout } from '$lib/sync/autoSync';
 
 /*
  * Веб-пуши через Web Push самого DTF (docs/architecture/push.md): браузер подписывается с ключом DTF,
@@ -107,5 +108,7 @@ export const push = {
 export function logout() {
 	if (native) void nativePush.forget();
 	else if (subscription) drop(subscription);
+	// Явный выход отзывает и токен синхронизации; протухшая сессия его не трогает
+	syncLogout();
 	authStorage.logout();
 }

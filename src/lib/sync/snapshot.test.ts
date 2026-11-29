@@ -34,16 +34,24 @@ import { intelligence } from '$lib/storage/intelligence.svelte';
 import { changedAt, listKeys, readRaw } from '$lib/storage/persisted.svelte';
 import { pinnedSubsites } from '$lib/storage/pinnedSubsites.svelte';
 import { remarks } from '$lib/storage/remarks.svelte';
+import { flushSeen, markSeen } from '$lib/storage/seen.svelte';
 import { settings, type ProxyItem } from '$lib/storage/settings.svelte';
 import { sourceStorage } from '$lib/storage/sources.svelte';
-import { DEVICES_KEY, emptyStats, statsStore } from '$lib/storage/stats.svelte';
+import { DEVICES_KEY, emptyStats, flush as flushStats, STATS_KEY, statsStore, tick } from '$lib/storage/stats.svelte';
+import type { ServerState } from './client';
+import { packJson, unpackJson } from './crypto';
+import { OPEN, runCycle, type SyncBase } from './cycle';
 import { SETTINGS_KEY, type GroupId } from './groups';
+import { mergeSnapshots } from './merge';
 import { apply, applySources, collect, type Snapshot } from './snapshot';
 
 const REMARKS = 'redtf:data:remarks';
 const SOURCES = 'redtf:data:sources';
 const INTELLIGENCE = 'redtf:settings:intelligence';
 const SEEN = 'redtf:data:seen-posts';
+const raw = (d: unknown, v = 1) => JSON.stringify({ v, d });
+/** Статистика, накопленная до синхронизации: без id устройства */
+const own = (seconds: number) => raw({ ...emptyStats(new Date(2026, 0, 1)), seconds }, 2);
 const remark = (text: string) => ({ text, name: 'n', updatedAt: '' });
 const proxy = (id: string, url: string, isPreset = false, enabled = true): ProxyItem => ({ id, name: id, url, enabled, isPreset });
 const { enabled: _, ...ownProxy } = proxy('own', 'https://o.test');
@@ -239,6 +247,149 @@ describe('applySources', () => {
 		expect(applySources(next, [incoming(next[2])])[0].needsReview).toBe(true);
 		// Меньше разрешений — не повод выключать
 		expect(applySources(local, [{ ...incoming(local[0]), grantedPermissions: [] }])[0].enabled).toBe(true);
+	});
+});
+
+describe('синхронизация двух устройств', () => {
+	const GROUPS: GroupId[] = ['proxies', 'sources'];
+	const server: ServerState = { rev: 0, snapshot: null };
+	const bases = new Map<Map<string, string>, SyncBase>();
+	let uploads = 0;
+
+	const content = async () => (await unpackJson(server.snapshot!.data)) as Snapshot;
+	/** Положить на сервер это содержимое, будто его отправило другое устройство */
+	async function replaceContent(next: Snapshot) {
+		server.rev++;
+		server.snapshot = { ...server.snapshot!, data: await packJson(next) };
+	}
+	function reset() {
+		server.rev = 0;
+		server.snapshot = null;
+		bases.clear();
+	}
+
+	/** Один прогон устройства; возвращает изменённые на нём ключи и ушло ли что-то на сервер */
+	async function cycle(storage: Map<string, string>, groups: GroupId[] = GROUPS) {
+		device.use(storage);
+		const before = uploads;
+		const result = await runCycle({
+			userId: 7,
+			device: 'тест',
+			first: { ...server },
+			put: async ({ baseRev, device: name, meta, data }) => {
+				expect(baseRev).toBe(server.rev);
+				uploads++;
+				server.rev++;
+				server.snapshot = { meta, data, device: name, updatedAt: 1 };
+				return { saved: true };
+			},
+			groups,
+			enabled: groups,
+			expected: OPEN,
+			change: server.snapshot ? undefined : OPEN,
+			keys: [],
+			base: bases.get(storage),
+			secrets: 'merge',
+			current: () => true
+		});
+		bases.set(storage, result.base);
+		return { changed: result.changed, pushed: uploads > before };
+	}
+
+	it('новое приходит выключенным, выключение не возвращается на первое устройство, повторный цикл ничего не меняет', async () => {
+		const [a, b] = [new Map<string, string>(), new Map<string, string>()];
+		const previous = device.use(a);
+		settings.patch({ proxies: [proxy('own', 'https://o.test')] });
+		sourceStorage.sources = [source('s')];
+
+		await cycle(a);
+		expect((await cycle(b)).changed).toEqual(['proxies', 'sources']);
+		expect(settings.value.proxies.find((p) => p.id === 'own')?.enabled).toBe(false);
+		expect(sourceStorage.sources.map((s) => s.enabled)).toEqual([false]);
+		expect(JSON.stringify(await content())).not.toContain('enabled');
+
+		// Первое устройство своё «включено» не теряет, и никто больше ничего не пишет
+		expect(await cycle(a)).toEqual({ changed: [], pushed: false });
+		expect(settings.value.proxies.find((p) => p.id === 'own')?.enabled).toBe(true);
+		expect(sourceStorage.sources.map((s) => s.enabled)).toEqual([true]);
+		expect(await cycle(b)).toEqual({ changed: [], pushed: false });
+		expect(sourceStorage.sources.map((s) => s.enabled)).toEqual([false]);
+
+		// Включили на втором устройстве — на первом ничего не меняется
+		sourceStorage.sources = sourceStorage.sources.map((s) => ({ ...s, enabled: true }));
+		expect((await cycle(b)).changed).toEqual([]);
+		expect(await cycle(a)).toEqual({ changed: [], pushed: false });
+		expect(sourceStorage.sources.map((s) => s.enabled)).toEqual([true]);
+		device.use(previous);
+	});
+
+	it('включённая позже группа объединяется, ключ более новой версии не попадает в базу, статистика не удваивается', async () => {
+		reset();
+		const ALL: GroupId[] = ['seen', 'stats'];
+		const a = new Map([[SEEN, raw(['a1'])], [STATS_KEY, own(1000)]]);
+		const b = new Map([[SEEN, raw(['b1'])], [STATS_KEY, own(50)]]);
+		const previous = device.use(a);
+
+		await cycle(a, ALL);
+		await cycle(b, ['stats']);
+		expect(readRaw(SEEN)!.d).toEqual(['b1']);
+		expect(bases.get(b)!.keys).not.toHaveProperty(SEEN);
+		expect(statsStore.value.seconds).toBe(1050);
+
+		// Группу включили: журналы объединяются, а не затирают друг друга
+		await cycle(b, ALL);
+		expect(readRaw(SEEN)!.d).toEqual(['b1', 'a1']);
+		await cycle(a, ALL);
+		expect(readRaw(SEEN)!.d).toEqual(['b1', 'a1']);
+		expect(statsStore.value.seconds).toBe(1050);
+
+		// Ни повторы, ни потерянная база не удваивают статистику
+		bases.delete(a);
+		await cycle(a, ALL);
+		await cycle(b, ALL);
+		expect(statsStore.value.seconds).toBe(1050);
+
+		// Журнал на сервере записан более новой версией: устройство его не применяет, база остаётся прежней
+		const before = bases.get(b)!.keys[SEEN];
+		await replaceContent({ keys: { ...(await content()).keys, [SEEN]: { v: 99, d: { future: true }, t: 1 } } });
+		await cycle(b, ALL);
+		expect(readRaw(SEEN)!.d).toEqual(['b1', 'a1']);
+		expect(bases.get(b)!.keys[SEEN]).toEqual(before);
+		expect((await content()).keys[SEEN].v).toBe(99);
+		device.use(previous);
+	});
+
+	it('правка после сбора снимка не затирается, очереди прочитанного и статистики не теряются', () => {
+		const groups: GroupId[] = ['remarks', 'seen', 'stats'];
+		const other = { ...emptyStats(), seconds: 100, updated: 1 };
+		const remote: Snapshot = {
+			keys: {
+				[REMARKS]: { v: 1, d: { 1: remark('server') }, t: 5 },
+				[SEEN]: { v: 1, d: ['dtf_1'], t: 5 },
+				[DEVICES_KEY]: { v: 2, d: { other }, t: 5 }
+			}
+		};
+		const previous = device.use(new Map([[REMARKS, raw({ 2: remark('local') })], [STATS_KEY, own(10)]]));
+		settings.patch({ hideSeen: true });
+
+		const local = collect(groups);
+		const merged = mergeSnapshots(undefined, local, remote, groups);
+		remarks.patch({ 3: remark('during') });
+		markSeen({ id: 9, sourceId: 'dtf' });
+		for (let i = 0; i < 3; i++) tick({ area: 'feed', theme: 'redtf' });
+		flushStats();
+
+		expect(apply(merged, groups, local).keys).not.toHaveProperty(REMARKS);
+		expect(Object.keys(remarks.value)).toEqual(['2', '3']);
+		flushSeen();
+		expect(readRaw(SEEN)!.d).toEqual(['dtf_1', 'dtf_9']);
+		expect(statsStore.value.seconds).toBe(113);
+
+		// Повтор цикла сливает и правку
+		const again = collect(groups);
+		expect(apply(mergeSnapshots(undefined, again, remote, groups), groups, again).keys).toHaveProperty(REMARKS);
+		expect(Object.keys(remarks.value)).toEqual(['1', '2', '3']);
+		device.use(previous);
 	});
 });
 

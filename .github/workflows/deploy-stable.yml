@@ -46,6 +46,8 @@ jobs:
           VITE_YANDEX_PROXY_URL: ${{ vars.VITE_YANDEX_PROXY_URL }}
           VITE_CLOUDFLARE_PROXY_URL: ${{ vars.VITE_CLOUDFLARE_PROXY_URL }}
           VITE_SHARE_URL: ${{ vars.VITE_SHARE_URL }}
+          VITE_SYNC_URL: ${{ vars.VITE_SYNC_URL }}
+          VITE_SYNC_URL_RU: ${{ vars.VITE_SYNC_URL_RU }}
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
