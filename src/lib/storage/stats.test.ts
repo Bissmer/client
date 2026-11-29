@@ -1,7 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Post } from '$lib/api/types';
 
-vi.hoisted(() => {
+const listeners = vi.hoisted(() => {
+	const listeners: ((e: unknown) => void)[] = [];
+	globalThis.addEventListener = ((type: string, listener: (e: unknown) => void) => {
+		if (type === 'storage') listeners.push(listener);
+	}) as typeof globalThis.addEventListener;
 	const data: Record<string, string> = {};
 	Object.defineProperty(globalThis, 'localStorage', {
 		value: {
@@ -18,10 +22,12 @@ vi.hoisted(() => {
 		},
 		writable: true
 	});
+	return listeners;
 });
 
 import {
-	READ_AFTER, addReaction, addRead, addTick, dayStreaks, emptyStats, flush, markCommentsStart, statsStore, tick, trackPostClosed, trackPostLoaded, withComments
+	DEVICES_KEY, READ_AFTER, STATS_KEY, addReaction, addRead, addStats, addTick, dayStreaks, emptyStats, flush, markCommentsStart, mergeDevices, ownStats, assignStatsDevice, statsDevice,
+	statsStore, tick, trackPostClosed, trackPostLoaded, withComments, type Stats
 } from './stats.svelte';
 
 const post = (id: number, blocks: Post['blocks'] = []): Post => ({
@@ -132,5 +138,52 @@ describe('stats', () => {
 		} finally {
 			vi.unstubAllGlobals();
 		}
+	});
+});
+
+describe('статистика по устройствам', () => {
+	const stats = (part: Partial<Stats>) => ({ ...emptyStats(new Date(2026, 0, 10)), ...part });
+	const author = (count: number) => ({ dtf_1: { id: 1, sourceId: 'dtf', name: 'a', count } });
+
+	it('addStats складывает устройства и не падает на чужом виде данных', () => {
+		const mine = stats({ seconds: 10, tagsRead: { a: 3 }, authorsRead: author(5), recentPosts: ['x'], reactions: { post: { 1: 2 }, comment: {} } });
+		const theirs = stats({ seconds: 30, tagsRead: { a: 2, b: 1 }, authorsRead: author(3), since: '2026-01-01', reactions: { post: { 1: 1 }, comment: {} } });
+
+		expect(addStats(mine, theirs)).toEqual(
+			stats({ seconds: 40, tagsRead: { a: 5, b: 1 }, authorsRead: author(8), recentPosts: ['x'], since: '2026-01-01', reactions: { post: { 1: 3 }, comment: {} } })
+		);
+
+		const broken = { ...stats({}), seconds: 'x', hours: 'x', days: null, recentPosts: 5, reactions: { post: { '01': 4, x: 1 } }, authorsRead: { dtf_1: { id: 2, sourceId: 'dtf', name: 'b', count: 1 }, dtf_3: 7 } } as unknown as Stats;
+		const sum = addStats(mine, broken);
+		expect(sum).toMatchObject({ seconds: 10, authorsRead: author(5), reactions: { post: { 1: 6 }, comment: {} } });
+		expect(sum.hours).toHaveLength(24);
+	});
+
+	it('mergeDevices берёт копию, которую устройство изменило позже, и объединяет устройства', () => {
+		const a = (updated: number, seconds: number) => stats({ updated, seconds });
+		expect(mergeDevices({ me: a(5, 50), x: a(1, 1) }, { me: a(4, 1000), x: a(2, 2), y: a(1, 3) })).toEqual({ me: a(5, 50), x: a(2, 2), y: a(1, 3) });
+	});
+
+	it('накопленная статистика не теряется: id выдаётся при первой записи и переживает сброс', () => {
+		const saved = stats({ seconds: 1000, postsRead: 7 });
+		localStorage.setItem(STATS_KEY, JSON.stringify({ v: 2, d: saved }));
+		localStorage.setItem(DEVICES_KEY, JSON.stringify({ v: 2, d: { other: stats({ seconds: 50, updated: 1 }) } }));
+		// Хранилища перечитывают значения по событию storage, как при записи из другой вкладки
+		listeners.forEach((listener) => listener({ storageArea: localStorage, key: null }));
+
+		expect(statsStore.value.seconds).toBe(1050);
+		// Чтение само ничего не пишет: id появляется перед сбором снимка
+		expect(ownStats()).toEqual({});
+		assignStatsDevice();
+		const own = ownStats();
+		const [id] = Object.keys(own);
+		expect(own[id]).toMatchObject({ seconds: 1000, postsRead: 7, device: id });
+		expect(JSON.parse(localStorage.getItem(STATS_KEY)!).d).toMatchObject({ seconds: 1000, device: id });
+		expect(ownStats()).toEqual(own);
+
+		statsStore.reset();
+		expect(statsStore.value.seconds).toBe(0);
+		expect(statsDevice()).toBe(id);
+		expect(JSON.parse(localStorage.getItem(DEVICES_KEY)!).d).toEqual({});
 	});
 });

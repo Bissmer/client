@@ -9,7 +9,7 @@ import { settings, type SeenFeed } from './settings.svelte';
  */
 
 /** Старые ключи вытесняются, чтобы журнал не рос бесконечно */
-const LIMIT = 5000;
+export const SEEN_LIMIT = 5000;
 /** Отметки копятся в памяти и сохраняются пачкой: persistedState пишет весь JSON целиком */
 const FLUSH_MS = 2000;
 /** Сколько конец поста должен пробыть в экране, чтобы не засчитывать быструю прокрутку мимо */
@@ -30,7 +30,7 @@ export function flushSeen() {
 	if (pending.size === 0) return;
 	const fresh = pending;
 	pending = new Set();
-	store.value = [...store.value.filter((key) => !fresh.has(key)), ...fresh].slice(-LIMIT);
+	store.value = [...store.value.filter((key) => !fresh.has(key)), ...fresh].slice(-SEEN_LIMIT);
 }
 
 if (typeof document !== 'undefined') {

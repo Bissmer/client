@@ -13,13 +13,13 @@ export interface HiddenPost {
 }
 
 /** Старые записи вытесняются, чтобы журнал не рос бесконечно */
-const LIMIT = 500;
+export const HIDDEN_LIMIT = 500;
 
 export const hiddenPostsLog = persistedState<HiddenPost[]>('redtf:data:hidden-posts', []);
 
 export function logHiddenPost(post: Pick<Post, 'id' | 'author'>) {
 	const rest = hiddenPostsLog.value.filter((item) => item.id !== post.id);
-	hiddenPostsLog.value = [{ id: post.id, authorId: post.author?.id, authorName: post.author?.name, hiddenAt: new Date().toISOString() }, ...rest].slice(0, LIMIT);
+	hiddenPostsLog.value = [{ id: post.id, authorId: post.author?.id, authorName: post.author?.name, hiddenAt: new Date().toISOString() }, ...rest].slice(0, HIDDEN_LIMIT);
 }
 
 export function unlogHiddenPost(id: number) {

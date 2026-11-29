@@ -280,7 +280,7 @@ let proxyGate: Promise<void> | null = shouldNotifyProxyChange
 	: null;
 
 if (!shouldNotifyProxyChange && proxiesChanged) {
-	settings.patch({ proxies: reconciledProxies });
+	settings.rewrite({ ...settings.value, proxies: reconciledProxies });
 }
 
 /** Изменения во включённых встроенных прокси, требующие выбора пользователя («Хорошо» / «Выйти») */
@@ -291,7 +291,7 @@ export const proxyChangeNotice = {
 	/** Применяет обновлённый список прокси и снимает паузу с запросов через прокси */
 	resolve() {
 		if (pendingProxiesSync) {
-			settings.patch({ proxies: pendingProxiesSync });
+			settings.rewrite({ ...settings.value, proxies: pendingProxiesSync });
 			pendingProxiesSync = null;
 		}
 		proxyChanges = null;

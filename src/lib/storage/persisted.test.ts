@@ -19,7 +19,7 @@ vi.hoisted(() => {
 	});
 });
 
-import { endPreview, persistedState, preview } from './persisted.svelte';
+import { changedAt, endPreview, persistedState, preview, toCurrentVersion, writeRaw } from './persisted.svelte';
 
 describe('persistedState', () => {
 	beforeEach(() => localStorage.clear());
@@ -79,6 +79,48 @@ describe('persistedState', () => {
 
 		expect(persistedState('redtf:test:f', 'fallback').value).toBe('fallback');
 		error.mockRestore();
+	});
+});
+
+describe('реестр', () => {
+	beforeEach(() => localStorage.clear());
+
+	it('writeRaw перечитывает хранилище и запоминает время изменения', () => {
+		const store = persistedState('redtf:data:registry', { a: 1, b: 2 });
+
+		writeRaw('redtf:data:registry', { v: 1, d: { a: 5 } }, 42);
+		expect(store.value).toEqual({ a: 5, b: 2 });
+		expect(changedAt('redtf:data:registry')).toBe(42);
+
+		store.patch({ b: 3 });
+		expect(changedAt('redtf:data:registry')).toBeGreaterThan(42);
+	});
+
+	it('неудачная запись не ставит время, а writeRaw бросает ошибку', () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const store = persistedState('redtf:data:full', 1);
+		const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+			throw new DOMException('quota', 'QuotaExceededError');
+		});
+
+		store.value = 2;
+		expect(changedAt('redtf:data:full')).toBe(0);
+		expect(() => writeRaw('redtf:data:full', { v: 1, d: 3 }, 42)).toThrow();
+		expect(changedAt('redtf:data:full')).toBe(0);
+		setItem.mockRestore();
+		error.mockRestore();
+	});
+
+	it('toCurrentVersion мигрирует старое значение и не подставляет значения по умолчанию', () => {
+		persistedState('redtf:data:old', { a: 0, b: 0 }, 2, (saved) => ({ a: (saved as { x: number }).x, b: 1 }));
+		persistedState('redtf:data:plain', { a: 0 }, 2);
+
+		expect(toCurrentVersion('redtf:data:old', { v: 1, d: { x: 7 } })).toEqual({ v: 2, d: { a: 7, b: 1 } });
+		expect(toCurrentVersion('redtf:data:old', { v: 2, d: {} })).toEqual({ v: 2, d: {} });
+		expect(toCurrentVersion('redtf:data:old', { v: 3, d: {} })).toBeUndefined();
+		expect(toCurrentVersion('redtf:data:plain', { v: 1, d: {} })).toBeUndefined();
+		expect(toCurrentVersion('redtf:theme:unknown', { v: 1, d: {} })).toEqual({ v: 1, d: {} });
+		expect(toCurrentVersion('redtf:data:unknown', { v: 1, d: {} })).toBeUndefined();
 	});
 });
 

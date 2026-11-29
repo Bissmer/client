@@ -1,3 +1,5 @@
+import { isObject } from '$lib/isObject';
+
 /** Чтение persistedState доступно и синхронному запуску до загрузки Svelte. */
 export function readPersisted<T>(
 	key: string,
@@ -20,8 +22,6 @@ export function readPersisted<T>(
 			}
 			return defaults;
 		}
-		const isObject = (value: unknown): value is Record<string, unknown> =>
-			typeof value === 'object' && value !== null && !Array.isArray(value);
 		if (isObject(defaults)) return isObject(saved.d) ? { ...defaults, ...saved.d } as T : defaults;
 		return saved.d;
 	} catch {
