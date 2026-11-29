@@ -62,9 +62,9 @@
 	}
 	let arrowsLeft = $derived(votes === 'rating' && themeSettings.arrowsSide === 'left');
 	let post = $derived({ id: item.postId, sourceId: item.sourceId });
-	let postPath = $derived(resolve(getPostPath(post) as any));
-	let commentPath = $derived(resolve(getPostPath(post, item.id) as any));
-	let commentUrl = $derived(getPostShareUrl(post, `comment-${item.sourceId}_${item.id}`));
+	let hasPost = $derived(Number.isSafeInteger(post.id) && post.id > 0);
+	let postPath = $derived(hasPost ? resolve(getPostPath(post) as any) : undefined);
+	let commentPath = $derived(hasPost ? resolve(getPostPath(post, item.id) as any) : undefined);
 
 	let clientBadge = $derived(getCommentBadge(item, settings.value.clientBadges));
 	let showAuthorBadge = $derived(clientBadge && (clientBadge.type === 'redtf' || settings.value.mobileBadgesPosition === 'author'));
@@ -78,23 +78,25 @@
 	const onopenchange = (open: boolean) => (pickerOpen = open);
 
 	let menuItems = $derived([
-		{ value: 'copy' as const, label: 'Копировать ссылку', icon: 'v_link' },
-		...(item.sourceId === 'dtf' ? [{ value: 'open_dtf' as const, label: 'Открыть на DTF', icon: 'v_external' }] : []),
+		...(hasPost ? [{ value: 'copy' as const, label: 'Копировать ссылку', icon: 'v_link' }] : []),
+		...(hasPost && item.sourceId === 'dtf' ? [{ value: 'open_dtf' as const, label: 'Открыть на DTF', icon: 'v_external' }] : []),
 		...(item.sourceId === 'dtf' && item.author.id !== currentUser.value?.id
 			? [{ value: 'complain' as const, label: 'Пожаловаться', icon: 'v_flag', group: 'moderation' }]
 			: [])
 	]);
 
 	async function selectMenuItem(action: 'open_dtf' | 'copy' | 'complain') {
-		if (action === 'open_dtf') {
-			openExternalUrl(`https://dtf.ru/${item.postId}?comment=${item.id}`);
-			return;
-		}
 		if (action === 'complain') {
 			complaining = ensureLogin();
 			return;
 		}
+		if (!hasPost) return;
+		if (action === 'open_dtf') {
+			openExternalUrl(`https://dtf.ru/${item.postId}?comment=${item.id}`);
+			return;
+		}
 		try {
+			const commentUrl = getPostShareUrl(post, `comment-${item.sourceId}_${item.id}`);
 			await navigator.clipboard.writeText(commentUrl);
 			notify.success('Ссылка скопирована');
 		} catch {
@@ -126,7 +128,7 @@
 	{/if}
 {:else}
 	<article class={['comment-card', { 'comment-card--elevated': menuOpen || pickerOpen }]}>
-		{#if item.postTitle}
+		{#if postPath && item.postTitle}
 			<a class="comment-card__post-title" href={postPath} onclick={(e) => openPost(e, post)} use:preloadIntent={post}>{item.postTitle}</a>
 		{/if}
 
@@ -155,15 +157,16 @@
 					<span>{clientBadge.label}</span>
 				</button>
 			{/if}
-			<a
-				class="comment-card__time"
-				href={commentPath}
-				title={formatFullDate(item.createdAt)}
-				onclick={(e) => openPost(e, post, { commentId: item.id })}
-				use:preloadIntent={post}
-			>
-				<time datetime={item.createdAt}>{formatTime(item.createdAt)}</time>
-			</a>
+			{#snippet timestamp()}
+				<time datetime={item.createdAt} title={formatFullDate(item.createdAt)}>{formatTime(item.createdAt)}</time>
+			{/snippet}
+			{#if commentPath}
+				<a class="comment-card__time" href={commentPath} onclick={(e) => openPost(e, post, { commentId: item.id })} use:preloadIntent={post}>
+					{@render timestamp()}
+				</a>
+			{:else}
+				<span class="comment-card__time">{@render timestamp()}</span>
+			{/if}
 			{#if showDateBadge && clientBadge && 'icon' in clientBadge}
 				<button type="button" class="comment-card__time-badge" title={clientBadge.title} onclick={() => (showBadgeModal = true)}>
 					<svg class="icon icon--{clientBadge.type}" width="10" height="10" aria-hidden="true">
@@ -184,7 +187,7 @@
 				{/each}
 			</div>
 		{:else if item.isRemoved}
-			<p class="comment-card__removed">Комментарий удалён</p>
+			<p class="comment-card__unavailable">Комментарий удалён</p>
 		{/if}
 
 		{#if item.media?.length}
@@ -221,7 +224,7 @@
 							<img bind:this={thumbEls[media.data.uuid]} src={getLeonardoUrl(media.data.uuid, { width: 800 })} alt="" loading="lazy" />
 						</button>
 					{:else}
-						<CommentEmbed {media} postId={item.postId} commentId={item.id} sourceId={item.sourceId} />
+					<CommentEmbed {media} postId={hasPost ? post.id : undefined} commentId={item.id} sourceId={item.sourceId} />
 					{/if}
 				{/each}
 			</div>
@@ -254,9 +257,13 @@
 				</div>
 			{/if}
 
-			<a class="comment-card__reply" href={commentPath} onclick={(e) => openPost(e, post, { commentId: item.id })} use:preloadIntent={post}>
-				Ответить
-			</a>
+			{#if commentPath}
+				<a class="comment-card__reply" href={commentPath} onclick={(e) => openPost(e, post, { commentId: item.id })} use:preloadIntent={post}>
+					Ответить
+				</a>
+			{:else}
+				<span class="comment-card__unavailable">Пост недоступен</span>
+			{/if}
 
 			{#if item.sourceId === 'dtf'}
 				<button
@@ -283,13 +290,15 @@
 				</button>
 			{/if}
 
-			<Popover bind:open={menuOpen} items={menuItems} onselect={selectMenuItem} width="max-content" label="Действия с комментарием">
-				<button type="button" class="comment-card__etc" title="Больше" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}>
-					<svg class="icon" width="14" height="7" aria-hidden="true">
-						<use href="#ui_etc"></use>
-					</svg>
-				</button>
-			</Popover>
+			{#if menuItems.length}
+				<Popover bind:open={menuOpen} items={menuItems} onselect={selectMenuItem} width="max-content" label="Действия с комментарием">
+					<button type="button" class="comment-card__etc" title="Больше" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}>
+						<svg class="icon" width="14" height="7" aria-hidden="true">
+							<use href="#ui_etc"></use>
+						</svg>
+					</button>
+				</Popover>
+			{/if}
 
 			{#if !item.isRemoved && votes === 'rating'}
 				<!-- Стрелки 2022 справа; слева их ставит order: -1 по настройке arrowsSide -->
@@ -509,7 +518,7 @@
 		font-weight: 500;
 	}
 
-	.comment-card__removed {
+	.comment-card__unavailable {
 		margin: 0;
 		color: var(--text-muted);
 		font-size: 14px;
@@ -657,7 +666,7 @@
 
 		.comment-card__post-title:hover,
 		.comment-card__owner:hover .comment-card__author,
-		.comment-card__time:hover,
+		a.comment-card__time:hover,
 		.comment-card__reply:hover {
 			color: var(--text-link);
 		}

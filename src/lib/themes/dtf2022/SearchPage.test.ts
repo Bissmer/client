@@ -71,6 +71,24 @@ describe('SearchPage (comments tab)', () => {
 		expect(html).toContain('https://leonardo.osnova.io/img-1/-/preview/800/-/format/webp/');
 	});
 
+	it('оставляет текст и дату комментария без ссылки, когда DTF не вернул пост', () => {
+		const { body } = render(SearchPage, {
+			props: {
+				...baseProps,
+				query: 'Simay',
+				sorting: 'date',
+				comments: [makeComment({ id: 69885602, postId: 0, postTitle: undefined, searchSnippet: 'Это <mark>Simay</mark> написал' })]
+			}
+		});
+		const html = stripComments(body);
+
+		expect(html).toMatch(/Это <mark[^>]*>Simay<\/mark> написал/);
+		expect(html).toContain('<time');
+		expect(html).toContain('Пост недоступен');
+		expect(html).not.toContain('/post/0');
+		expect(html).not.toContain('Ответить');
+	});
+
 	it('показывает content при отсутствии searchSnippet и заглушку при пустой выдаче', () => {
 		const withText = render(SearchPage, {
 			props: {
