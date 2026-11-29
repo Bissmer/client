@@ -242,6 +242,17 @@ describe('filter storage', () => {
 		expect(matchPostFilter(post)).toBeNull();
 	});
 
+	it('прячет посты авторов с чёрной галочкой только по своему переключателю и в общем режиме', () => {
+		const post = { id: 1, sourceId: 'dtf', title: '', blocks: [], author: { id: 10, name: 'Shop', checkmark: 'pro' }, commentsCount: 0, createdAt: '' } as Post;
+		expect(matchPostFilter(post)).toBeNull();
+
+		filterSettings.patch({ filterProAuthors: true, filterPosts: false });
+		expect(matchPostFilter(post)).toEqual({ matched: true, kind: 'pro', rule: 'чёрная галочка' });
+		expect(matchPostFilter({ ...post, author: { id: 11, name: 'Staff', checkmark: 'verified' } })).toBeNull();
+		expect(matchNewsFilter(post)).toBeNull();
+		filterSettings.patch({ filterProAuthors: false });
+	});
+
 	it('не читает блоки поста, если активен только фильтр по пользователям', () => {
 		hideUser(10, 'User');
 		const getBlocks = vi.fn(() => []);

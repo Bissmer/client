@@ -241,6 +241,16 @@ const CUSTOM_SEARCH_ITEMS: SettingsSearchItem[] = [
 		anchorText: 'Фильтровать комментарии'
 	},
 	{
+		id: 'filters:pro',
+		pageId: 'filters',
+		icon: 'filters',
+		path: 'Контент › Фильтрация',
+		title: 'Скрывать посты с чёрной галочкой',
+		subtitle: 'Авторы с аккаунтом DTF Pro',
+		keywords: 'черная галочка pro про компании бренды реклама скрыть',
+		anchorText: 'Скрывать посты с чёрной галочкой'
+	},
+	{
 		id: 'filters:rating',
 		pageId: 'filters',
 		icon: 'filters',

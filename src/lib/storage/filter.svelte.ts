@@ -28,6 +28,8 @@ export interface FilterSettings {
 	mode: FilterMode;
 	/** Фильтровать посты */
 	filterPosts: boolean;
+	/** Скрывать посты авторов с чёрной галочкой (DTF Pro), в режиме `mode`; от `filterPosts` не зависит */
+	filterProAuthors?: boolean;
 	/** Фильтровать редакторские новости */
 	filterNews: boolean;
 	/** Фильтровать комментарии */
@@ -48,7 +50,7 @@ export interface FilterSettings {
 
 export interface FilterMatch {
 	matched: boolean;
-	kind: 'tag' | 'keyword' | 'user' | 'rating';
+	kind: 'tag' | 'keyword' | 'user' | 'pro' | 'rating';
 	rule: string;
 	mode?: FilterMode;
 }
@@ -88,6 +90,7 @@ export const filterSettings = persistedState<FilterSettings>('redtf:settings:fil
 	users: [],
 	mode: 'soft',
 	filterPosts: true,
+	filterProAuthors: false,
 	filterNews: true,
 	filterComments: true,
 	filterPostRating: false,
@@ -286,7 +289,9 @@ export function matchPostFilter(
 	post: Post,
 	settings: FilterSettings = filterSettings.value
 ): FilterMatch | null {
-	const entry = settings.filterPosts ? matchEntryFilter(post, settings) : null;
+	const pro: FilterMatch | null =
+		settings.filterProAuthors && post.author?.checkmark === 'pro' ? { matched: true, kind: 'pro', rule: 'чёрная галочка' } : null;
+	const entry = (settings.filterPosts ? matchEntryFilter(post, settings) : null) ?? pro;
 	const rating = matchRatingFilter(post, settings.filterPostRating, settings.postRatingMinVotes, settings.postRatingMode);
 	return entry && settings.mode === 'hard' ? entry : rating?.mode === 'hard' ? rating : entry ?? rating;
 }

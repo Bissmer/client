@@ -223,6 +223,17 @@
 			onchange={(filterComments) => filterSettings.patch({ filterComments })}
 		/>
 	</SettingsRow>
+	<SettingsRow
+		title="Скрывать посты с чёрной галочкой"
+		subtitle="Авторы с аккаунтом DTF Pro: обычно это компании и сервисы"
+		tag="label"
+	>
+		<SettingsSwitch
+			checked={!!filterSettings.value.filterProAuthors}
+			label="Скрывать посты с чёрной галочкой"
+			onchange={(filterProAuthors) => filterSettings.patch({ filterProAuthors })}
+		/>
+	</SettingsRow>
 </SettingsGroup>
 
 {#snippet ratingSubgroup(

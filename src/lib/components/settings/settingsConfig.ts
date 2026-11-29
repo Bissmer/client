@@ -144,7 +144,7 @@ export const INTERFACE_SUBNAV: SubNavGroup[] = [
 ];
 
 const PAGE_KEYWORDS: Record<string, string> = {
-	filters: 'теги ключевые слова стоп-слова пресеты скрытие мягкий жёсткий фильтр посты новости комментарии',
+	filters: 'теги ключевые слова стоп-слова пресеты скрытие мягкий жёсткий фильтр посты новости комментарии чёрная галочка pro компании',
 	ignored: 'чс бан мут игнор скрытые пользователи авторы подсайты темы',
 	intelligence: 'нейросеть ии ai llm кратко пересказ сокращение ключ gemini openai mistral openrouter ollama модели',
 	notifications: 'оповещения ответы комментарии лайки почта push',
