@@ -86,14 +86,21 @@ describe('клиент синхронизации', () => {
 		expect(await code(putSnapshot('main', 't', upload))).toBe('server');
 	});
 
-	it('конфликт отдаёт нынешний снимок', async () => {
-		serve(409, { error: 'conflict', rev: 7, snapshot: { rev: 7, meta: {}, data: 'x', device: 'телефон', updatedAt: 1 } });
+	it('после конфликта забирает нынешний снимок; после удаления на сервере — пустой', async () => {
+		let stored: Response;
+		vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
+			init.method === 'PUT' ? Response.json({ error: 'conflict', rev: 7 }, { status: 409 }) : stored
+		);
 
+		stored = Response.json({ rev: 7, meta: {}, data: 'x', device: 'телефон', updatedAt: 1 });
 		expect(await putSnapshot('main', 't', upload)).toEqual({
 			saved: false,
 			rev: 7,
 			snapshot: { meta: {}, data: 'x', device: 'телефон', updatedAt: 1 }
 		});
+
+		stored = Response.json({ error: 'empty', rev: 8 }, { status: 404 });
+		expect(await putSnapshot('main', 't', upload)).toEqual({ saved: false, rev: 8, snapshot: null });
 	});
 
 	it('тайм-аут посреди тела ответа — та же недоступная сеть, а не непонятный ответ', async () => {
@@ -167,7 +174,20 @@ describe('передача частями', () => {
 	it('маленький снимок уходит одним запросом', async () => {
 		const log = serveWith(() => Response.json({ rev: 4 }));
 		expect(await putSnapshot('main', 't', upload)).toEqual({ saved: true });
-		expect(log.sent).toEqual([{ method: 'PUT', part: '0', body: upload, size: bytes(JSON.stringify(upload)) }]);
+		expect(log.sent).toEqual([{ method: 'PUT', part: null, body: upload, size: bytes(JSON.stringify(upload)) }]);
+	});
+
+	it('нарезка движется вперёд, даже когда в meta экранируется почти всё', async () => {
+		const log = serveWith((sent) => (sent.body?.chunk !== undefined ? accepted() : Response.json({ rev: 4 })));
+		// Записи ключа неизвестного вида приходят с сервера и уезжают обратно как есть
+		const escaped = { ...upload, meta: { ...upload.meta, note: '\\'.repeat(20_000) } as Upload['meta'] };
+
+		expect(await putSnapshot('main', 't', escaped)).toEqual({ saved: true });
+
+		const parts = log.sent.slice(0, -1);
+		expect(Math.max(...parts.map((s) => s.size))).toBeLessThanOrEqual(PART_BYTES);
+		const text = [...parts].sort((a, b) => a.body!.index - b.body!.index).map((s) => s.body!.chunk).join('');
+		expect(JSON.parse(text)).toEqual(escaped);
 	});
 
 	it('крупный — частями не больше предела, не больше трёх разом, и только потом сборка', async () => {
@@ -183,7 +203,6 @@ describe('передача частями', () => {
 		expect(JSON.parse(text)).toEqual(big);
 		expect(/^[\x20-\x7f]*$/.test(text)).toBe(true);
 		expect(commit.body).toEqual({ upload: sha256(text), parts: parts.length });
-		expect(commit.part).toBe('0');
 		expect(parts.every((s) => s.body!.upload === sha256(text) && s.body!.parts === parts.length)).toBe(true);
 	});
 

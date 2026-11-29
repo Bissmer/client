@@ -132,7 +132,7 @@ function parseObject(text: string): Record<string, unknown> {
 }
 
 interface RequestOptions {
-	/** `X-Sync-Part`: клиент понимает части; у GET — какую из них прислать */
+	/** `X-Sync-Part` у `GET /snapshot`: `0` — клиент понимает части, дальше — какую из них прислать */
 	part?: string;
 	timeout?: number;
 	keepalive?: boolean;
@@ -204,9 +204,11 @@ function splitParts(text: string, room: number): string[] {
 	const parts: string[] = [];
 	for (let at = 0; at < text.length; ) {
 		let chunk = text.slice(at, at + room);
-		// Каждый убранный символ уменьшает закодированную длину хотя бы на 1: одного вычитания хватает
+		// Каждый убранный символ уменьшает закодированную длину хотя бы на 1. Но когда экранируется почти всё, вычитание
+		// убрало бы кусок целиком, и цикл не двигался бы (в `meta` есть записи ключа с сервера). Половина room помещается
+		// всегда: печатный ASCII в строке JSON — не больше двух байт на символ
 		const over = JSON.stringify(chunk).length - 2 - room;
-		if (over > 0) chunk = chunk.slice(0, -over);
+		if (over > 0) chunk = chunk.slice(0, Math.max(room >> 1, chunk.length - over));
 		parts.push(chunk);
 		at += chunk.length;
 	}
@@ -324,12 +326,9 @@ async function sendParts(route: Route, token: string, body: string) {
 export async function putSnapshot(route: Route, token: string, upload: Upload): Promise<PutResult> {
 	const body = JSON.stringify(upload);
 	const fits = new TextEncoder().encode(body).length <= PART_BYTES;
-	const { status, json } = await request(route, 'PUT', '/snapshot', token, fits ? upload : await sendParts(route, token, body), { part: '0' });
-	if (status === 409 && json.error === 'conflict' && isRev(json.rev)) {
-		// Непустой снимок сервер в такой конфликт не кладёт: он забирается отдельно, при нужде частями
-		if (json.snapshot === undefined) return { saved: false, ...(await getSnapshot(route, token)) };
-		return { saved: false, rev: json.rev, snapshot: json.snapshot ? parseSnapshot(json.snapshot) : null };
-	}
+	const { status, json } = await request(route, 'PUT', '/snapshot', token, fits ? upload : await sendParts(route, token, body));
+	// Самого снимка в конфликте нет: он забирается отдельно, при нужде частями
+	if (status === 409 && json.error === 'conflict') return { saved: false, ...(await getSnapshot(route, token)) };
 	if (status !== 200) throw fail(status, json);
 	// Номер входит в то, чем зашифрованы данные: с другим их не открыть
 	if (json.rev !== upload.baseRev + 1) throw broken();

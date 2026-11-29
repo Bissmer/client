@@ -359,9 +359,13 @@ async function onServer(request: (route: Route, token: string) => Promise<void>)
 	try {
 		await via.call((route) => request(route, token));
 	} catch (e) {
-		const found = problemOf(e);
-		// Без согласия на запасной адрес дальше не пройти: карточка состояния предложит его дать
-		if (found?.reason === 'consent') problem = found;
+		let found = problemOf(e);
+		// Удаление и «выйти везде» отзывают и свой токен: если ответ потерялся, повтор получит отказ уже после успеха
+		if (found?.reason === 'needs-reconnect') {
+			found = { ...found, message: `${found.message}. Если перед этим обрывалась связь, действие могло уже выполниться` };
+		}
+		// Дальше без согласия на запасной адрес или нового входа не пройти: карточка состояния предложит нужное
+		if (found?.reason === 'consent' || found?.reason === 'needs-reconnect') problem = found;
 		throw new Error(found?.message ?? 'Не получилось');
 	}
 }

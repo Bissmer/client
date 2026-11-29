@@ -109,7 +109,7 @@ function serve() {
 		}
 		server.beforePut?.();
 		if (body.baseRev !== server.rev) {
-			return Response.json({ error: 'conflict', rev: server.rev, ...(!server.snapshot && { snapshot: null }) }, { status: 409 });
+			return Response.json({ error: 'conflict', rev: server.rev }, { status: 409 });
 		}
 		server.rev++;
 		server.snapshot = { meta: body.meta, data: body.data, ...(body.secrets && { secrets: body.secrets }) };
@@ -730,6 +730,27 @@ describe('крупный снимок и замирающий основной �
 		await a.sync.deleteServerData();
 		expect(server.snapshot).toBeNull();
 		expect(a.sync.status).toBe('off');
+	});
+
+	it('ответ на удаление потерялся, а повтор получил отказ: не выдаётся за неудачу удаления', async () => {
+		vi.stubEnv('VITE_SYNC_URL_RU', 'https://mirror.test');
+		const a = await open('a');
+		await connect(a);
+		a.sync.consentMirror();
+		const real = globalThis.fetch;
+		// Основной удаление выполнил и отозвал токен, но ответ не дошёл
+		vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+			if (init.method !== 'DELETE') return real(url, init);
+			if (new URL(url).host !== 'sync.test') return Response.json({ error: 'bad_token' }, { status: 401 });
+			await real(url, init);
+			throw new TypeError('lost');
+		});
+
+		await expect(a.sync.deleteServerData()).rejects.toThrow('могло уже выполниться');
+
+		expect(server.snapshot).toBeNull();
+		expect(a.sync.status).toBe('needs-reconnect');
+		expect(a.client.savedSyncToken()).toBeUndefined();
 	});
 });
 
