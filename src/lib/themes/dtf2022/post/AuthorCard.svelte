@@ -8,7 +8,7 @@
 	import { authorZoneMenu, profileContextMenu, subscriptions } from '../actions.svelte';
 	import { formatRating } from '../format';
 	import Button from '../ui/Button.svelte';
-	import UserBadge from '../ui/UserBadge.svelte';
+	import UserBadge, { hasUserBadge } from '../ui/UserBadge.svelte';
 	import Remark from '../ui/Remark.svelte';
 	import { animatedAvatar } from '$lib/actions/animatedAvatar.svelte';
 
@@ -62,7 +62,7 @@
 				<a href={profilePath} class="author-card__item author-card__name" onclick={(e) => openProfile(e, author.id)} {@attach profileContextMenu(author)}>
 					{author.name}
 				</a>
-				{#if author.isPlus}
+				{#if hasUserBadge(author)}
 					<div class="author-card__item author-card__badge">
 						<UserBadge {author} size={20} />
 					</div>

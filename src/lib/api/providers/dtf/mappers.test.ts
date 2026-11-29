@@ -57,6 +57,14 @@ describe('mapProfile', () => {
 });
 
 describe('бейджи Плюса', () => {
+	it('галочка: показанный значок из badge важнее флагов, без badge берётся флаг', () => {
+		expect(mapUser({ id: 1, badge: 'verified', isPlus: true }).checkmark).toBe('verified');
+		expect(mapUser({ id: 1, badge: null, isVerified: true }).checkmark).toBe('verified');
+		expect(mapUser({ id: 1, badge: 'plus', isVerified: true }).checkmark).toBeUndefined();
+		expect(mapUser({ id: 1 }).checkmark).toBeUndefined();
+		expect(mapProfile({ id: 1, badge: 'verified' }).checkmark).toBe('verified');
+	});
+
 	it('автор: badgeId приходит строкой или null', () => {
 		expect(mapUser({ id: 1, isPlus: true, badgeId: 'b1' })).toMatchObject({ isPlus: true, badgeId: 'b1' });
 		expect(mapUser({ id: 1, badgeId: null }).badgeId).toBeUndefined();

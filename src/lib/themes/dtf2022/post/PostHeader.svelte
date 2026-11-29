@@ -12,7 +12,7 @@
 	import ComplaintDialog from '../ComplaintDialog.svelte';
 	import ConfirmPopup from '../ui/ConfirmPopup.svelte';
 	import Popover from '../ui/Popover.svelte';
-	import UserBadge from '../ui/UserBadge.svelte';
+	import UserBadge, { hasUserBadge } from '../ui/UserBadge.svelte';
 	import Remark from '../ui/Remark.svelte';
 	import { notify } from '../ui/notify.svelte';
 	import { formatFullDate, formatTime } from '../format';
@@ -167,7 +167,7 @@
 					</div>
 					<div class="post-header-subsite__name">{subsite.name}</div>
 				</a>
-				{#if isPersonalBlog && post.author.isPlus}
+				{#if isPersonalBlog && hasUserBadge(post.author)}
 					<div class="post-header__badge">
 						<UserBadge author={post.author} size={20} />
 					</div>
@@ -185,7 +185,7 @@
 				>
 					{post.author.name}
 				</a>
-				{#if post.author.isPlus}
+				{#if hasUserBadge(post.author)}
 					<div class="post-header__badge">
 						<UserBadge author={post.author} size={20} />
 					</div>

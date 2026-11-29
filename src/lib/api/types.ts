@@ -117,9 +117,13 @@ export interface User {
 	isPlus?: boolean;
 	/** Бейдж, выбранный подписчиком Плюса; картинку по id отдаёт `getBadges` */
 	badgeId?: string;
+	checkmark?: Checkmark;
 	isDonationsEnabled?: boolean;
 	isFrozen?: boolean;
 }
+
+/** Галочка у имени, DTF показывает её вместо значка Плюса: `verified` — синяя (персонал DTF и официальные страницы) */
+export type Checkmark = 'verified';
 
 /** Пользователь из селектора упоминаний (`@`) */
 export interface MentionUser {
@@ -180,6 +184,7 @@ export interface Profile {
 	coverY?: number;
 	isPlus?: boolean;
 	badgeId?: string;
+	checkmark?: Checkmark;
 	rating?: number;
 	subscribersCount?: number;
 	subscriptionsCount?: number;
@@ -301,6 +306,7 @@ export interface TopBlog {
 	/** Только после входа */
 	isSubscribed?: boolean;
 	isPlus?: boolean;
+	checkmark?: Checkmark;
 }
 
 export type LiveMediaType = 'image' | 'video' | 'movie' | 'link' | 'tweet' | 'telegram' | 'instagram';

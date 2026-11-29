@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import type { Checkmark } from '$lib/api/types';
 	import { resolve } from '$app/paths';
 	import { animatedAvatar } from '$lib/actions/animatedAvatar.svelte';
 	import { preloadIntent } from '$lib/actions/preloadIntent';
@@ -25,7 +26,7 @@
 		thumbs = [],
 		votes
 	}: {
-		author: { id: number; name: string; avatarUrl?: string; isPlus?: boolean; isVerified?: boolean };
+		author: { id: number; name: string; avatarUrl?: string; isPlus?: boolean; checkmark?: Checkmark; isVerified?: boolean };
 		/** ISO-время комментария */
 		date?: string;
 		/** Для пересчёта «N минут назад» в живой ленте */

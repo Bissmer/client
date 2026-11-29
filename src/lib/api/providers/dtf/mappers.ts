@@ -1,4 +1,4 @@
-import type { Badge, Comment, CommentEditorState, CommentMedia, CurrentUser, DonationAccount, IgnoredSubsite, Likes, LiveComment, LiveMedia, LiveMediaType, MentionUser, Notification, NotificationPart, Post, Profile, ProfileListItem, QuizResult, Reactions, SearchSubsite, User, TopBlog } from '../../types';
+import type { Badge, Checkmark, Comment, CommentEditorState, CommentMedia, CurrentUser, DonationAccount, IgnoredSubsite, Likes, LiveComment, LiveMedia, LiveMediaType, MentionUser, Notification, NotificationPart, Post, Profile, ProfileListItem, QuizResult, Reactions, SearchSubsite, User, TopBlog } from '../../types';
 import { communityOf, getLeonardoUrl, isAnimatedMedia } from '../../utils';
 import { embedToPost } from '../../embed';
 import { extractWatermark } from '$lib/watermark';
@@ -18,6 +18,12 @@ export function mapAvatarUrl(subsite: any, size = '64x64'): string | undefined {
 			: subsite?.avatar_url);
 }
 
+/** Показанный значок DTF называет в `badge`; где его нет, остаётся флаг аккаунта */
+function mapCheckmark(subsite: any): Checkmark | undefined {
+	const badge = subsite?.badge ?? (subsite?.isVerified ? 'verified' : undefined);
+	return badge === 'verified' ? badge : undefined;
+}
+
 export function mapUser(author: any): User {
 	return {
 		id: author?.id || 0,
@@ -27,6 +33,7 @@ export function mapUser(author: any): User {
 		description: author?.description || undefined,
 		isPlus: !!author?.isPlus,
 		badgeId: author?.badgeId || undefined,
+		checkmark: mapCheckmark(author),
 		isDonationsEnabled: author?.isDonationsEnabled || undefined,
 		isFrozen: author?.isFrozen ? true : undefined
 	};
@@ -257,7 +264,8 @@ export function mapTopBlog(item: any): TopBlog {
 		prevRank: item.meta?.prevRank || undefined,
 		subscribersCount: blog.counters?.subscribers ?? 0,
 		isSubscribed: blog.isSubscribed,
-		isPlus: blog.isPlus || undefined
+		isPlus: blog.isPlus || undefined,
+		checkmark: mapCheckmark(blog)
 	};
 }
 
@@ -372,6 +380,7 @@ export function mapProfile(subsite: any): Profile {
 		coverY: subsite.coverY ?? undefined,
 		isPlus: !!subsite.isPlus,
 		badgeId: subsite.badgeId || undefined,
+		checkmark: mapCheckmark(subsite),
 		rating: subsite.rating ?? undefined,
 		subscribersCount: subsite.counters?.subscribers,
 		subscriptionsCount: subsite.counters?.subscriptions,

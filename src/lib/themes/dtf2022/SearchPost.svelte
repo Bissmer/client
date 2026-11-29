@@ -13,7 +13,7 @@
 	import Rating from './post/Rating.svelte';
 	import Reactions from './post/Reactions.svelte';
 	import { themeSettings } from './themeSettings.svelte';
-	import UserBadge from './ui/UserBadge.svelte';
+	import UserBadge, { hasUserBadge } from './ui/UserBadge.svelte';
 
 	let { post: rawPost }: { post: Post } = $props();
 
@@ -72,7 +72,7 @@
 				{/if}
 				<span class="search-simple__author">{owner.name}</span>
 			</a>
-			{#if !post.subsite && post.author.isPlus}
+			{#if !post.subsite && hasUserBadge(post.author)}
 				<span class="search-simple__plus"><UserBadge author={post.author} size={16} /></span>
 			{/if}
 			<a class="search-simple__time" href={postPath} title={formatFullDate(post.createdAt)} onclick={(e) => openPost(e, post)}>

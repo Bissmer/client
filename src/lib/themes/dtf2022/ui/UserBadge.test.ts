@@ -27,4 +27,19 @@ describe('UserBadge', () => {
 		expect(body).toContain('width="20"');
 		expect(body).toContain('height="20"');
 	});
+
+	it('вместо значка Плюса показывает галочку аккаунта, и она не нажимается', () => {
+		const { body } = render(UserBadge, {
+			props: {
+				author: { isPlus: true, checkmark: 'verified' },
+				size: 20
+			}
+		});
+
+		expect(body).toContain('href="#ui_verified"');
+		expect(body).toContain('title="Официальная страница"');
+		expect(body).toContain('width="14"');
+		expect(body).not.toContain('ui_badge_plus');
+		expect(body).not.toContain('<button');
+	});
 });
