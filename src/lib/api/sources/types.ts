@@ -1,6 +1,12 @@
 import { isSecureUrl } from '$lib/secureUrl';
 
 /**
+ * Встроенный источник синхронизации. Его манифест — константа в коде: проверку манифеста он не проходит,
+ * поэтому извне источник с таким id не придёт. Его токен не попадает ни в копию, ни в синхронизацию
+ */
+export const SYNC_SOURCE_ID = 'redtf-sync';
+
+/**
  * Тип авторизации источника данных.
  * - 'none': публичный API, авторизация не требуется.
  * - 'bio_verification': re:connect, авторизация через проверочный код в Bio пользователя на DTF.
@@ -130,6 +136,7 @@ export interface SourceState {
 	addedAt: number; // Время добавления источника (timestamp)
 	lastUpdated: number; // Время последнего обновления манифеста (timestamp)
 	isBuiltin: boolean; // Флаг встроенного источника (нельзя удалить, только выключить)
+	needsReview?: boolean; // Пришёл из копии или с другого устройства: до включения нужно показать разрешения. Поле устройства
 }
 
 /**
@@ -141,6 +148,9 @@ export interface PendingBioCleanup {
 	code: string; // Код подтверждения, записанный в био
 	timestamp: number; // Время записи кода (timestamp)
 	dtfUserId: number; // Идентификатор пользователя, начавшего верификацию
+	hasSecret?: boolean; // Сервер выдал секрет для verify. Сам секрет хранится только в памяти вкладки: без него проверку начинают заново
+	origin?: string; // Сервер, выдавший код. Код и секрет уходят только на него. Нет у записей, сделанных до этого поля
+	unseen?: boolean; // Последняя очистка прочитала профиль и не нашла код: DTF отстаёт или его стёрли вручную. Что кода там нет, неизвестно
 }
 
 /**
@@ -276,7 +286,7 @@ export function isSourceManifest(obj: unknown, isBuiltin = false): obj is Source
 		return false;
 	}
 
-	const primaryReserved = ['dtf', 'dtf-official'];
+	const primaryReserved = ['dtf', 'dtf-official', SYNC_SOURCE_ID];
 	const builtinIds = ['dtf-deleted-comments', 'dtf-extended-feed'];
 	const lowerId = manifest.id.toLowerCase();
 

@@ -4,6 +4,7 @@
 	import type { ManifestUpdateResult } from '$lib/api/sources/registry.svelte';
 	import { sourceStorage } from '$lib/storage/sources.svelte';
 	import BioVerification from './BioVerification.svelte';
+	import SourcePermissions from './SourcePermissions.svelte';
 	import SettingsButton from '$lib/components/settings/SettingsButton.svelte';
 	import SettingsSwitch from '$lib/components/settings/SettingsSwitch.svelte';
 
@@ -13,12 +14,16 @@
 	} = $props();
 
 	let manifest = $derived(source.manifest);
-	let hasToken = $derived(!!sourceStorage.getToken(source.manifest.id));
+	let hasToken = $derived(!!sourceStorage.getToken(source));
+	/** Вход был, но для другого адреса: токен туда не уходит, нужен новый вход */
+	let tokenElsewhere = $derived(sourceStorage.tokenElsewhere(source));
 	let isUpdating = $state(false);
 	let showBioAuth = $state(false);
+	let showReview = $state(false);
 
 	function toggleEnabled() {
-		sourceRegistry.toggleSource(manifest.id, !source.enabled);
+		if (source.needsReview) showReview = true;
+		else sourceRegistry.toggleSource(manifest.id, !source.enabled);
 	}
 
 	async function handleUpdate() {
@@ -79,11 +84,15 @@
 			{/if}
 		</div>
 		<span class={['pill', source.enabled ? 'pill--ok' : 'pill--off']}>{source.enabled ? 'Подключен' : 'Выключен'}</span>
-		<SettingsSwitch checked={source.enabled} label="Источник {manifest.name} включён" onchange={toggleEnabled} />
+		<!-- Щелчок уже передвинул переключатель. Пока открыто окно проверки, это учтено в `checked`: после «Отмены» значение изменится и вернёт его назад -->
+		<SettingsSwitch checked={source.enabled || showReview} label="Источник {manifest.name} включён" onchange={toggleEnabled} />
 	</header>
 
 	<p class="card__description">{manifest.description}</p>
 	<p class="card__meta">Адрес: {manifest.api.baseUrl}</p>
+	{#if !hasToken && tokenElsewhere !== undefined && manifest.auth?.type !== 'none'}
+		<p class="card__meta">Вход выполнен для другого адреса{tokenElsewhere ? ` (${tokenElsewhere})` : ''}. Авторизуйтесь заново</p>
+	{/if}
 
 	<div class="tags">
 		{#if source.isBuiltin}
@@ -119,6 +128,17 @@
 		{/if}
 	</footer>
 </article>
+
+{#if showReview}
+	<SourcePermissions
+		{manifest}
+		onConfirm={(granted) => {
+			sourceRegistry.approveSource(manifest.id, granted);
+			showReview = false;
+		}}
+		onCancel={() => (showReview = false)}
+	/>
+{/if}
 
 {#if showBioAuth}
 	<BioVerification 

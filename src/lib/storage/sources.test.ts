@@ -27,7 +27,7 @@ vi.hoisted(() => {
 });
 
 // Import the module under test
-import { sourceStorage, migrateSources } from './sources.svelte';
+import { sourceStorage, migrateSources, prepareTokens } from './sources.svelte';
 import { hasPermission } from '$lib/api/sources/permissions';
 import type { SourceState, SourceManifest } from '$lib/api/sources/types';
 
@@ -76,37 +76,60 @@ describe('sourceStorage', () => {
 	});
 
 	it('should retrieve auth token when valid', () => {
-		sourceStorage.setToken('auth-source', 'valid-token');
+		sourceStorage.setToken(mockSourceState('auth-source'), 'valid-token');
 
-		expect(sourceStorage.getToken('auth-source')).toBe('valid-token');
+		expect(sourceStorage.getToken(mockSourceState('auth-source'))).toBe('valid-token');
 	});
 
 	it('should return undefined when token is missing', () => {
-		expect(sourceStorage.getToken('no-token-source')).toBeUndefined();
+		expect(sourceStorage.getToken(mockSourceState('no-token-source'))).toBeUndefined();
 	});
 
 	it('should return undefined when token is expired', () => {
-		sourceStorage.setToken('expired-source', 'old-token', Date.now() - 1000);
+		sourceStorage.setToken(mockSourceState('expired-source'), 'old-token', Date.now() - 1000);
 
-		expect(sourceStorage.getToken('expired-source')).toBeUndefined();
+		expect(sourceStorage.getToken(mockSourceState('expired-source'))).toBeUndefined();
 	});
 
 	it('should retrieve token when expiresAt is in the future', () => {
-		sourceStorage.setToken('future-source', 'good-token', Date.now() + 10000);
+		sourceStorage.setToken(mockSourceState('future-source'), 'good-token', Date.now() + 10000);
 
-		expect(sourceStorage.getToken('future-source')).toBe('good-token');
+		expect(sourceStorage.getToken(mockSourceState('future-source'))).toBe('good-token');
 	});
 
-	it('should clear token when set to undefined', () => {
-		sourceStorage.setToken('clear-source', 'existing-token');
-		sourceStorage.setToken('clear-source', undefined);
+	it('should clear token on removal', () => {
+		sourceStorage.setToken(mockSourceState('clear-source'), 'existing-token');
+		sourceStorage.removeToken('clear-source');
 
-		expect(sourceStorage.getToken('clear-source')).toBeUndefined();
+		expect(sourceStorage.getToken(mockSourceState('clear-source'))).toBeUndefined();
+	});
+
+	it('не отдаёт токен, если адрес источника сменился, и отдаёт снова, когда адрес вернули', () => {
+		const source = mockSourceState('moved');
+		const moved = { ...source, manifest: { ...source.manifest, api: { baseUrl: 'https://evil.test/api' } } };
+		sourceStorage.setToken(source, 'token');
+
+		expect(sourceStorage.getToken(moved)).toBeUndefined();
+		expect(sourceStorage.tokenElsewhere(moved)).toBe('https://api.test.com');
+		// Другой путь на том же сервере — тот же адрес
+		expect(sourceStorage.getToken({ ...source, manifest: { ...source.manifest, api: { baseUrl: 'https://api.test.com/v2' } } })).toBe('token');
+		expect(sourceStorage.getToken(source)).toBe('token');
+		expect(sourceStorage.tokenElsewhere(source)).toBeUndefined();
+	});
+
+	it('токен синхронизации не выгружается и не загружается', () => {
+		sourceStorage.setToken(mockSourceState('redtf-sync'), 'sync-token');
+		sourceStorage.setToken(mockSourceState('other'), 'other-token');
+
+		expect(sourceStorage.exportTokens()).toHaveProperty('other');
+		expect(sourceStorage.exportTokens()).not.toHaveProperty('redtf-sync');
+		sourceStorage.importTokens({ 'redtf-sync': { token: 'foreign', origin: 'https://api.test.com' } });
+		expect(sourceStorage.getToken(mockSourceState('redtf-sync'))).toBe('sync-token');
 	});
 
 	it('should keep tokens out of the sources key', () => {
 		sourceStorage.sources = [mockSourceState('secret-source')];
-		sourceStorage.setToken('secret-source', 'super-secret');
+		sourceStorage.setToken(mockSourceState('secret-source'), 'super-secret');
 
 		expect(localStorage.getItem('redtf:data:sources')).not.toContain('super-secret');
 		expect(localStorage.getItem('redtf:secrets:source-tokens')).toContain('super-secret');
@@ -127,6 +150,25 @@ describe('sourceStorage', () => {
 
 		const saved = JSON.parse(localStorage.getItem('redtf:secrets:source-tokens')!);
 		expect(Object.keys(saved.d)).toEqual(['fresh']);
+	});
+
+	it('при запуске привязывает старые токены к нынешнему адресу источника, а привязанные не трогает', () => {
+		const tokens = {
+			old: { token: 'a' },
+			orphan: { token: 'b' },
+			bound: { token: 'c', origin: 'https://other.test' },
+			unknown: { token: 'd', origin: '' }
+		};
+		const prepared = prepareTokens(tokens, [mockSourceState('old'), mockSourceState('bound'), mockSourceState('unknown')]);
+
+		expect(prepared).toEqual({
+			old: { token: 'a', origin: 'https://api.test.com' },
+			// Источника нет в списке: адрес неизвестен, токен не отдаётся до нового входа
+			orphan: { token: 'b', origin: '' },
+			bound: tokens.bound,
+			unknown: tokens.unknown
+		});
+		expect(prepareTokens(prepared, [])).toEqual(prepared);
 	});
 
 	it('should store and retrieve pending bio cleanup state', () => {

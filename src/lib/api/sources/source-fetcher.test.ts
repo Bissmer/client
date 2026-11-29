@@ -7,7 +7,7 @@ import type { SourceState, SourceManifest } from './types';
 vi.mock('$lib/storage/sources.svelte', () => ({
 	sourceStorage: {
 		getToken: vi.fn(),
-		setToken: vi.fn(),
+		removeToken: vi.fn(),
 	}
 }));
 
@@ -129,15 +129,25 @@ describe('fetchFromSource', () => {
 	});
 
 	it('should handle 401 Unauthorized by clearing token and throwing', async () => {
-		const source = createSource();
+		const source = createSource({
+			auth: { type: 'token_header', tokenHeader: { headerName: 'X-Api-Key', inputLabel: 'Key' } }
+		});
+		vi.mocked(sourceStorage.getToken).mockReturnValue('secret_token');
 		mockFetch.mockResolvedValueOnce({
 			ok: false,
 			status: 401,
 			statusText: 'Unauthorized',
 		});
-		
+
 		await expect(fetchFromSource(source, 'getPosts')).rejects.toThrowError('Unauthorized');
-		expect(sourceStorage.setToken).toHaveBeenCalledWith(source.manifest.id, undefined);
+		expect(sourceStorage.removeToken).toHaveBeenCalledWith(source.manifest.id);
+	});
+
+	it('на 401 не трогает токен, который не отправлялся (выдан для другого адреса)', async () => {
+		mockFetch.mockResolvedValueOnce({ ok: false, status: 401, statusText: 'Unauthorized' });
+
+		await expect(fetchFromSource(createSource(), 'getPosts')).rejects.toThrowError('Unauthorized');
+		expect(sourceStorage.removeToken).not.toHaveBeenCalled();
 	});
 
 	it('should handle empty JSON response (e.g. 204 No Content)', async () => {

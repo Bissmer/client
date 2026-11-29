@@ -368,6 +368,10 @@ describe('isSourceManifest', () => {
 			manifest.id = 'dtf-official';
 			expect(isSourceManifest(manifest, false)).toBe(false);
 			expect(isSourceManifest(manifest, true)).toBe(false);
+
+			manifest.id = 'ReDTF-Sync';
+			expect(isSourceManifest(manifest, false)).toBe(false);
+			expect(isSourceManifest(manifest, true)).toBe(false);
 		});
 
 		it('should reject builtin IDs for custom but accept them for builtin validation', () => {

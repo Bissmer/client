@@ -119,7 +119,7 @@
 
 {#if intelligence.enabled}
 	<div transition:slide={motion()}>
-		<SettingsGroup settingKey="intelligence-provider" title="Провайдер" description="Ключ хранится только на этом устройстве и не попадает в экспорт настроек.">
+		<SettingsGroup settingKey="intelligence-provider" title="Провайдер" description="Ключ хранится на этом устройстве. В резервную копию он попадает, только если вы это включите, и только зашифрованным.">
 			<SettingsRow title="Сервис">
 				<SettingsSelect label="Провайдер" options={PROVIDERS.map((p) => ({ value: p.id, title: p.name }))} value={provider.id} onchange={setProvider} />
 			</SettingsRow>
@@ -153,6 +153,8 @@
 						{check.error}
 					{:else if check.models}
 						Работает · моделей: {check.models.length}
+					{:else if intelligence.keyElsewhere !== undefined}
+						Ключ введён для другого адреса{intelligence.keyElsewhere ? ` (${intelligence.keyElsewhere})` : ''}: введите его заново
 					{:else if !intelligence.connected}
 						Нужен ключ
 					{/if}

@@ -188,5 +188,5 @@ async function exchangeCodeForToken(source: SourceState, code: string, codeVerif
 		expiresAt = Date.now() + data.expires_in * 1000;
 	}
 
-	sourceStorage.setToken(source.manifest.id, data.access_token, expiresAt);
+	sourceStorage.setToken(source, data.access_token, expiresAt);
 }

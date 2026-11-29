@@ -68,8 +68,8 @@ export async function fetchFromSource<T>(
 	// 3. Setup headers
 	const headers = new Headers(source.manifest.api.defaultHeaders || {});
 
-	// Add auth header if token exists
-	const token = sourceStorage.getToken(source.manifest.id);
+	// Токен есть только для того адреса, для которого его выдали
+	const token = sourceStorage.getToken(source);
 	if (token) {
 		const auth = source.manifest.auth;
 		if (auth.type === 'bio_verification' && auth.bioVerification) {
@@ -85,7 +85,9 @@ export async function fetchFromSource<T>(
 
 	const init: RequestInit = {
 		method: endpoint.method,
-		headers
+		headers,
+		// При переадресации на чужой сервер браузер убирает только Authorization, а имя заголовка токена задаёт манифест
+		...(token && { redirect: 'error' as const })
 	};
 
 	// Add body for POST/PUT/PATCH
@@ -106,8 +108,11 @@ export async function fetchFromSource<T>(
 		const response = await fetch(urlObj.toString(), init);
 
 		if (response.status === 401) {
-			console.warn(`[reDTF] Source '${source.manifest.id}' returned 401 Unauthorized. Clearing auth token.`);
-			sourceStorage.setToken(source.manifest.id, undefined);
+			// Сбрасываем только отправленный токен: токен для другого адреса сервер не видел
+			if (token) {
+				console.warn(`[reDTF] Source '${source.manifest.id}' returned 401 Unauthorized. Clearing auth token.`);
+				sourceStorage.removeToken(source.manifest.id);
+			}
 			throw new Error('Unauthorized');
 		}
 

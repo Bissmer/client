@@ -75,7 +75,7 @@ export const sourceRegistry = {
 		}
 
 		sourceStorage.sources = sourceStorage.sources.filter((s) => s.manifest.id !== sourceId);
-		sourceStorage.setToken(sourceId, undefined);
+		sourceStorage.removeToken(sourceId);
 	},
 
 	/**
@@ -160,6 +160,15 @@ export const sourceRegistry = {
 		});
 	},
 
+	/** Включить источник из копии или с другого устройства после того, как пользователь просмотрел разрешения */
+	approveSource(sourceId: string, grantedPermissions: string[]): void {
+		sourceStorage.sources = sourceStorage.sources.map((s) => {
+			if (s.manifest.id !== sourceId) return s;
+			const { needsReview: _, ...rest } = s;
+			return { ...rest, grantedPermissions, enabled: true };
+		});
+	},
+
 	updatePermissions(sourceId: string, grantedPermissions: string[]): void {
 		sourceStorage.sources = sourceStorage.sources.map((s) => {
 			if (s.manifest.id === sourceId) {
@@ -196,6 +205,6 @@ export const sourceRegistry = {
 	},
 
 	revokeAuth(sourceId: string): void {
-		sourceStorage.setToken(sourceId, undefined);
+		sourceStorage.removeToken(sourceId);
 	}
 };

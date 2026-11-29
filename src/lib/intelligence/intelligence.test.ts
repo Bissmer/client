@@ -13,6 +13,7 @@ vi.hoisted(() => {
 });
 
 import { intelligence } from '$lib/storage/intelligence.svelte';
+import { readRaw, writeRaw } from '$lib/storage/persisted.svelte';
 import { cachedSummary, decide, embed, generate, listModels, postImages, postText, relativeScores, stripThinking, summarizePost } from './index';
 
 /** Ответ потоком: куски режутся где попало, в том числе посреди строки */
@@ -192,6 +193,107 @@ describe('настройки провайдера', () => {
 		expect(() => intelligence.setBaseUrl('http://remote-ai.example.com/v1')).toThrow('HTTPS');
 		intelligence.setBaseUrl('http://localhost:11434/v1/');
 		expect(intelligence.endpoint.baseUrl).toBe('http://localhost:11434/v1');
+	});
+});
+
+describe('привязка ключа к адресу', () => {
+	const SETTINGS = 'redtf:settings:intelligence';
+	/** Адрес поменялся не руками пользователя: из файла копии или с другого устройства */
+	const moveCustom = (baseUrl: string) => {
+		const d = readRaw(SETTINGS)!.d as { providers: object };
+		writeRaw(SETTINGS, { v: 1, d: { ...d, providers: { ...d.providers, custom: { baseUrl } } } });
+	};
+
+	it('ключ не уходит на чужой адрес и снова работает, когда адрес вернули', async () => {
+		intelligence.setProvider('custom');
+		intelligence.setBaseUrl('https://my.host/v1');
+		intelligence.setKey('k');
+		expect(intelligence.endpoint.apiKey).toBe('k');
+
+		moveCustom('https://evil.test/v1');
+		expect(intelligence.endpoint.apiKey).toBe('');
+		expect(intelligence.keyElsewhere).toBe('https://my.host');
+		// Без ключа своему серверу запросы не нужны, но сохранённый ключ для другого адреса их останавливает
+		expect(intelligence.connected).toBe(false);
+		await expect(generate('hi')).rejects.toThrow('Укажите ключ');
+		expect(fetchMock).not.toHaveBeenCalled();
+
+		moveCustom('https://my.host/v2');
+		expect(intelligence.endpoint.apiKey).toBe('k');
+		expect(intelligence.keyElsewhere).toBeUndefined();
+	});
+
+	it('ключ, введённый до своего адреса, привязывает только ввод адреса пользователем', () => {
+		intelligence.setProvider('custom');
+		intelligence.setBaseUrl('');
+		intelligence.setKey('k');
+		// Адрес по умолчанию у своего сервера — заготовка, с ней ключ работает
+		expect(intelligence.endpoint.apiKey).toBe('k');
+
+		moveCustom('https://evil.test/v1');
+		expect(intelligence.endpoint.apiKey).toBe('');
+		expect(intelligence.keyElsewhere).toBe('');
+
+		intelligence.setBaseUrl('https://mine.test/v1');
+		expect(intelligence.endpoint.apiKey).toBe('k');
+		moveCustom('https://evil.test/v1');
+		expect(intelligence.keyElsewhere).toBe('https://mine.test');
+	});
+
+	const KEYS = 'redtf:secrets:intelligence-keys';
+	const ORIGINS = 'redtf:secrets:intelligence-key-origins';
+	const saved = (key: string) => JSON.parse(localStorage.getItem(key)!);
+	const reload = async () => {
+		vi.resetModules();
+		return (await import('$lib/storage/intelligence.svelte')).intelligence;
+	};
+
+	it('при запуске привязывает сохранённые ключи к нынешним адресам, не меняя их формат', async () => {
+		localStorage.setItem(KEYS, JSON.stringify({ v: 1, d: { google: 'g', custom: 'c' } }));
+		localStorage.removeItem(ORIGINS);
+		localStorage.setItem(SETTINGS, JSON.stringify({ v: 1, d: { enabled: true, providerId: 'custom', providers: { custom: { baseUrl: 'https://my.host/v1' } } } }));
+		const fresh = await reload();
+
+		expect(fresh.endpoint.apiKey).toBe('c');
+		fresh.setProvider('google');
+		expect(fresh.endpoint.apiKey).toBe('g');
+		// Старая версия приложения читает ключи как раньше
+		expect(saved(KEYS)).toEqual({ v: 1, d: { google: 'g', custom: 'c' } });
+		expect(saved(ORIGINS).d).toEqual({ google: 'https://generativelanguage.googleapis.com', custom: 'https://my.host' });
+
+		// Ключ с пустым адресом после смены адреса извне и перезапуска остаётся непривязанным
+		localStorage.setItem(ORIGINS, JSON.stringify({ v: 1, d: { custom: '' } }));
+		const again = await reload();
+		again.setProvider('custom');
+		expect(again.endpoint.apiKey).toBe('');
+		expect(again.keyElsewhere).toBe('');
+	});
+
+	it('разбирает ключи, записанные объектами', async () => {
+		localStorage.setItem(KEYS, JSON.stringify({ v: 2, d: { google: { key: 'g', origin: 'x' }, custom: { origin: '' } } }));
+		const fresh = await reload();
+		fresh.setProvider('google');
+
+		expect(fresh.endpoint.apiKey).toBe('g');
+		expect(saved(KEYS)).toEqual({ v: 1, d: { google: 'g' } });
+	});
+
+	it('у провайдера с постоянным адресом ключ не отбирается, даже если адрес в приложении сменился', async () => {
+		localStorage.setItem(KEYS, JSON.stringify({ v: 1, d: { google: 'g' } }));
+		localStorage.setItem(ORIGINS, JSON.stringify({ v: 1, d: { google: 'https://old.example' } }));
+		localStorage.setItem(SETTINGS, JSON.stringify({ v: 1, d: { enabled: true, providerId: 'google', providers: {} } }));
+
+		expect((await reload()).endpoint.apiKey).toBe('g');
+	});
+
+	it('запрос с ключом не следует переадресации', async () => {
+		intelligence.setProvider('custom');
+		intelligence.setBaseUrl('https://my.host/v1');
+		intelligence.setKey('k');
+		fetchMock.mockResolvedValue(Response.json({ data: [] }));
+		await listModels();
+
+		expect(fetchMock.mock.calls[0][1].redirect).toBe('error');
 	});
 });
 

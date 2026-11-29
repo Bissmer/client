@@ -15,7 +15,7 @@ vi.mock('$lib/storage/sources.svelte', () => {
 			set sources(val) {
 				mockSources = val;
 			},
-			setToken: vi.fn(),
+			removeToken: vi.fn(),
 		}
 	};
 });

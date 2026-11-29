@@ -218,7 +218,7 @@ export async function verifyBioAuth(source: SourceState, onProgress?: (attempt: 
 					if (!Number.isNaN(parsed)) expiresAt = parsed;
 				}
 
-				sourceStorage.setToken(source.manifest.id, data.token, expiresAt);
+				sourceStorage.setToken(source, data.token, expiresAt);
 				await cleanupHangingBio(true);
 				return;
 			}

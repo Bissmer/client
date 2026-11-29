@@ -86,7 +86,7 @@ async function request(path: string, { body, signal, google = false }: { body?: 
 	else if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
 	let res: Response;
 	try {
-		res = await fetch((google ? baseUrl.replace(/\/openai$/, '') : baseUrl) + path, { method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body), signal });
+		res = await fetch((google ? baseUrl.replace(/\/openai$/, '') : baseUrl) + path, { method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body), signal, ...(apiKey && { redirect: 'error' as const }) });
 	} catch (e) {
 		if (signal?.aborted) throw e;
 		throw new Error('Не удалось связаться с провайдером: нет сети или он не принимает запросы из браузера');

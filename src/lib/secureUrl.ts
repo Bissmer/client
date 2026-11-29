@@ -7,3 +7,13 @@ export function isSecureUrl(raw: string): boolean {
 		return false;
 	}
 }
+
+/** Сервер адреса (`https://host:port`), к которому привязываются токены и ключи. `undefined` — адрес не разобрать */
+export function originOf(raw: string): string | undefined {
+	try {
+		const { origin } = new URL(raw);
+		return origin === 'null' ? undefined : origin;
+	} catch {
+		return undefined;
+	}
+}
