@@ -167,6 +167,11 @@
 					</div>
 					<div class="post-header-subsite__name">{subsite.name}</div>
 				</a>
+				{#if isPersonalBlog && post.author.isPlus}
+					<div class="post-header__badge">
+						<PlusBadge author={post.author} size={20} />
+					</div>
+				{/if}
 			</div>
 		{/if}
 
@@ -180,8 +185,8 @@
 				>
 					{post.author.name}
 				</a>
-				{#if variant === 'page' && post.author.isPlus}
-					<div class="post-header-author__badge">
+				{#if post.author.isPlus}
+					<div class="post-header__badge">
 						<PlusBadge author={post.author} size={20} />
 					</div>
 				{/if}
@@ -413,8 +418,9 @@
 		text-overflow: ellipsis;
 	}
 
-	.post-header-author__badge {
+	.post-header__badge {
 		display: flex;
+		flex-shrink: 0;
 		margin-left: 5px;
 	}
 
