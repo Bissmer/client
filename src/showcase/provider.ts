@@ -30,8 +30,12 @@ const methods: Partial<typeof dtfApiProvider> = {
 	getRecommendations: async () => page([]),
 	getReposts: async () => [],
 	getEditorialNews: async () => page([]),
+	getTopBlogs: async () => [],
+	getPopularComments: async () => [],
+	getLiveComments: async () => [],
 	getDonationAccount: async () => null,
 	subscribeComments: nothing,
+	subscribeLiveComments: nothing,
 	subscribeNotifications: nothing
 };
 
@@ -40,6 +44,6 @@ export const showcaseProvider = /* @__PURE__ */ new Proxy({ name: 'Витрин�
 		if (key in target) return target[key as keyof typeof target];
 		// then: иначе объект приняли бы за промис
 		if (typeof key !== 'string' || key === 'then') return undefined;
-		return methods[key as keyof typeof methods] ??(() => Promise.reject(new Error(`В витрине нет «${key}»`)));
+		return methods[key as keyof typeof methods] ?? (() => Promise.reject(new Error(`В витрине нет «${key}»`)));
 	}
 });
