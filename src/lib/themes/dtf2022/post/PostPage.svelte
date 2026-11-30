@@ -165,7 +165,6 @@
 			{/if}
 
 			{#if docked}
-				<!-- Нулевой высоты и без обёртки-флекса: отступы соседей схлопываются сквозь неё, как без панели -->
 				<div class="post-dock" {@attach dock === 'shown' ? undefined : watchReading}>
 					{#if dock === 'shown' || (startPassed && !endReached)}
 						<div class="post-dock__bar" transition:fly={{ y: 8, duration: reducedMotion() ? 0 : 150 }}>
@@ -278,21 +277,22 @@
 
 	/*
 	 * Плавающая панель — те же кнопки подвала в «пилюле» по центру колонки, как у современного DTF. Липкая точка нулевой
-	 * высоты стоит перед подвалом: пока он ниже экрана, она держится у нижнего края, а пилюля растёт от неё вверх
+	 * высоты держится у нижнего края, пока подвал ниже экрана. Отступы соседей схлопываются сквозь пустую точку.
 	 */
 	.post-dock {
 		position: sticky;
 		bottom: max(12px, env(safe-area-inset-bottom, 0px));
 		z-index: 5;
-		display: flex;
-		justify-content: center;
-		align-items: flex-end;
 		height: 0;
 		scroll-margin-top: var(--header-height, 0px);
 	}
 
 	.post-dock__bar {
-		flex-shrink: 0;
+		position: absolute;
+		bottom: 0;
+		left: 50%;
+		translate: -50%;
+		width: max-content;
 		padding: 0 18px;
 		border-radius: 20px;
 		background-color: var(--bg-card);
