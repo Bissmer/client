@@ -40,7 +40,7 @@
 
 {#snippet list(title: string, subsites: IgnoredSubsite[])}
 	{#if subsites.length}
-		<SettingsGroup {title}>
+		<SettingsGroup {title} layout="subgroup">
 			{#each subsites as item (item.id)}
 				<div class="ignored-row">
 					<span class="avatar" style:background-image={cssUrl(item.avatarUrl)} {@attach animatedAvatar(item.avatarUrl)}></span>
@@ -70,7 +70,7 @@
 <!-- Локально скрытые пользователи -->
 <SettingsGroup
 	title="Скрытые пользователи"
-	description="Их записи, комментарии и уведомления от них не показываются. Работает локально без авторизации на DTF."
+	description="Скрывает их посты, комментарии и уведомления на этом устройстве"
 >
 	<div class="users-card">
 		<FilterChips
@@ -87,32 +87,22 @@
 </SettingsGroup>
 
 <!-- Серверный ЧС DTF -->
-<h3 class="section-title">Чёрный список на DTF</h3>
-<AccountGate>
-	{#if items}
-		{@render list('Пользователи', users)}
-		{@render list('Темы и подсайты', communities)}
-		{#if !items.length}
-			<p class="status">В аккаунте DTF никого не скрыто.</p>
+<SettingsGroup title="Чёрный список на DTF" layout="subgroups">
+	<AccountGate nested>
+		{#if items}
+			{@render list('Пользователи', users)}
+			{@render list('Темы и подсайты', communities)}
+			{#if !items.length}
+				<p class="status">В аккаунте DTF никого не скрыто.</p>
+			{/if}
+		{:else if !error}
+			<p class="status">Загрузка с DTF…</p>
 		{/if}
-	{:else if !error}
-		<p class="status">Загрузка с DTF…</p>
-	{/if}
-	{#if error}<p class="status status--error">{error}</p>{/if}
-</AccountGate>
+		{#if error}<p class="status status--error">{error}</p>{/if}
+	</AccountGate>
+</SettingsGroup>
 
 <style>
-	.section-title {
-		margin: 36px 4px 12px;
-		font-size: 17px;
-		font-weight: 500;
-		line-height: 24px;
-	}
-
-	.section-title + :global(.group) {
-		margin-top: 12px;
-	}
-
 	.users-card {
 		padding: 16px 20px;
 	}
@@ -217,7 +207,7 @@
 	}
 
 	.status {
-		margin: 0 4px 24px;
+		margin: 0 4px;
 		color: var(--st-muted);
 		font-size: 14px;
 	}

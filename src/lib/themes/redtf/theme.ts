@@ -415,14 +415,13 @@ export default defineTheme({
 		},
 		{
 			key: 'createButtonPos',
-			type: 'radio',
+			type: 'select',
 			title: 'Расположение кнопки «Создать»',
-			description: 'Сверху в шапке или в левом сайдбаре.',
 			default: 'top',
 			device: 'desktop',
 			options: [
-				{ value: 'top', title: 'Сверху', description: 'Кнопка «Создать» отображается в шапке' },
-				{ value: 'sidebar', title: 'На левом сайдбаре', description: 'Кнопка «Создать» отображается в боковой панели' }
+				{ value: 'top', title: 'В шапке' },
+				{ value: 'sidebar', title: 'В боковой панели' }
 			]
 		},
 		// Колонку Live основы (liveEnabled и её настройки) в redtf заменяет режим rightBar
@@ -466,14 +465,13 @@ export default defineTheme({
 		},
 		{
 			key: 'searchBarMode',
-			type: 'radio',
+			type: 'select',
 			title: 'Строка поиска',
-			description: 'Отображать строку поиска всегда или скрывать за кнопкой.',
 			default: 'always',
 			device: 'desktop',
 			options: [
-				{ value: 'always', title: 'Отображать всегда', description: 'Строка поиска всегда видна в шапке' },
-				{ value: 'button', title: 'Скрывать за кнопкой', description: 'Показывать кнопку поиска слева от кнопки уведомления' }
+				{ value: 'always', title: 'Всегда видна' },
+				{ value: 'button', title: 'За кнопкой поиска' }
 			]
 		},
 		{
@@ -549,8 +547,8 @@ export default defineTheme({
 		{
 			key: 'transparencyEffects',
 			type: 'toggle',
-			title: 'Продвинутые эффекты прозрачности и размытия',
-			description: 'Размытие при переходах и предпросмотр медиа. Без них анимации быстрее и легче.',
+			title: 'Продвинутые визуальные эффекты',
+			description: 'Отключите при проблемах с производительностью',
 			default: defaultTransparency()
 		},
 		{

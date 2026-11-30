@@ -4,11 +4,10 @@
 	import AboutSettings from './AboutSettings.svelte';
 	import AccountSettings from './AccountSettings.svelte';
 	import FeedSettings from './FeedSettings.svelte';
-	import FieldControl from './FieldControl.svelte';
+	import FieldControl, { isPlainField } from './FieldControl.svelte';
 	import HelpSettings from './HelpSettings.svelte';
 	import NotificationSettings from './NotificationSettings.svelte';
 	import PinnedSubsiteSettings from './PinnedSubsiteSettings.svelte';
-	import SettingsButton from './SettingsButton.svelte';
 	import SettingsEmptyState from './SettingsEmptyState.svelte';
 	import SettingsGroup from './SettingsGroup.svelte';
 	import SettingsIcon from './SettingsIcon.svelte';
@@ -26,6 +25,7 @@
 	import type { SettingDevice, SettingPlatform } from '$lib/themes/types';
 	import { pushSubstate, popSubstate } from '$lib/navigation';
 	import { isNative } from '$lib/capacitor';
+	import { getAppIcon, nativeAppIconAvailable } from '$lib/icons';
 	import { dev } from '$app/env';
 	import {
 		buildDeclarativePages,
@@ -112,7 +112,12 @@
 		buildDeclarativePages(themeFields, themeValues, settings.value.clientBadges, visibility)
 	);
 	// Страницы подменю, на которых для текущей темы и устройства нечего показать, из меню и поиска убираем
-	let emptyPageIds = $derived(new Set(declarativePages.filter((p) => !p.entries.length && !p.soloLink).map((p) => p.pageId)));
+	let emptyPageIds = $derived(new Set(declarativePages.filter((p) => !p.sections.length).map((p) => p.pageId)));
+	let appIconTitle = $derived(
+		!currentNative && settings.value.appIcon === 'custom'
+			? 'Своя иконка'
+			: getAppIcon(currentNative && !nativeAppIconAvailable() ? 'default' : settings.value.appIcon).title
+	);
 
 	const initial = untrack(() => resolveInitialNav(page, section, isDevVisible));
 
@@ -148,7 +153,7 @@
 	// Редактор экспериментальный: пока предупреждение не принято, перед открытием показываем его
 	let blueprint = $state(false);
 	let blueprintWarning = $state(false);
-	let blueprintEntries = $derived(declarativePages.flatMap((p) => p.entries));
+	let blueprintEntries = $derived(declarativePages.flatMap((p) => p.sections.flatMap((section) => section.entries)));
 	// Элементы редактора: образец есть у темы, и хотя бы одна настройка вокруг него есть на этом устройстве
 	let blueprintIds = $derived.by(() => {
 		const keys = new Set(blueprintEntries.map((entry) => entry.field.key));
@@ -375,19 +380,11 @@
 	}
 </script>
 
-{#snippet pageFields(entries: DeclarativeFieldEntry[])}
-	{#if activeDeclarativePage?.cardsLayout}
-		<div class="settings-cards">
-			{@render fieldEntries(entries)}
-		</div>
-	{:else}
-		{@render fieldEntries(entries)}
-	{/if}
-{/snippet}
-
-{#snippet fieldEntries(entries: DeclarativeFieldEntry[])}
+{#snippet fieldEntries(entries: DeclarativeFieldEntry[], inline = false)}
 	{#each entries as entry (entry.field.key)}
-		<FieldControl field={entry.field} value={entry.getValue()} onchange={entry.setValue} />
+		<FieldControl field={entry.field} value={entry.getValue()} onchange={entry.setValue}
+			{inline} hideTitle={entry.field.key === 'theme'}
+		/>
 	{/each}
 {/snippet}
 
@@ -681,30 +678,26 @@
 								<Page />
 							{/await}
 						{:else if activeDeclarativePage}
-							{#if activeDeclarativePage.entries.length > 0}
-								{@render pageFields(activeDeclarativePage.entries)}
-							{:else if activeDeclarativePage.emptyHint}
+							{#if activeDeclarativePage.emptyHint && !activeDeclarativePage.sections.some((section) => section.entries.length)}
 								<p class="section-hint">{activeDeclarativePage.emptyHint}</p>
 							{/if}
-
-							{#if activeDeclarativePage.soloLink}
-								{@const link = activeDeclarativePage.soloLink}
-								<SettingsGroup title={link.groupTitle}>
-									<SettingsRow title={link.title} subtitle={link.subtitle}>
-										<SettingsButton
-											variant="suggested"
-											onclick={() => openSoloPage(link.targetPageId, link.backTarget, link.targetFolderId ?? null)}
-										>
-											<span class="btn-text">
-												{link.buttonLabel}
-												<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-													<path d="M6 3l5 5-5 5" />
-												</svg>
-											</span>
-										</SettingsButton>
-									</SettingsRow>
-								</SettingsGroup>
-							{/if}
+							{#each activeDeclarativePage.sections as { id, title, description, entries, link } (id)}
+								{@const inline = entries.every(({ field }) => isPlainField(field))}
+								{#if !inline}
+									{@render fieldEntries(entries)}
+								{/if}
+								{#if inline || link}
+									<SettingsGroup {title} {description}>
+										{#if link}
+											<SettingsRow title={link.title} subtitle={link.subtitle}
+												value={link.targetPageId === 'app-icon' ? appIconTitle : undefined}
+												onclick={() => openSoloPage(link.targetPageId, link.backTarget)}
+											/>
+										{/if}
+										{#if inline}{@render fieldEntries(entries, true)}{/if}
+									</SettingsGroup>
+								{/if}
+							{/each}
 						{/if}
 					</div>
 				{:else}
@@ -1239,6 +1232,10 @@
 	}
 
 	.page {
+		--st-section-gap: 32px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--st-section-gap);
 		width: 100%;
 		max-width: 680px;
 		margin: 0 auto;
@@ -1259,33 +1256,20 @@
 	}
 
 	.page__title {
-		margin-bottom: 28px;
+		margin: 0;
 		font-size: 34px;
 		font-weight: 300;
 		line-height: 42px;
 	}
 
-	.settings-cards {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		margin-bottom: 36px;
-	}
-
-	.settings-cards > :global(.group) {
+	.page > :global(.group) {
 		margin-bottom: 0;
 	}
 
 	.section-hint {
-		margin: 8px 4px 16px;
+		margin: 0 4px;
 		color: var(--st-muted);
 		font-size: 14px;
-	}
-
-	.btn-text {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
 	}
 
 	.icon-button {
@@ -1553,11 +1537,12 @@
 		}
 
 		.page {
+			--st-section-gap: 24px;
+			--st-row-padding: 16px;
 			padding: 20px 20px 32px;
 		}
 
 		.page__title {
-			margin-bottom: 20px;
 			font-size: 30px;
 			line-height: 38px;
 		}

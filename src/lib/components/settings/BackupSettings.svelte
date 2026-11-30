@@ -67,7 +67,7 @@
 
 <SettingsGroup
 	title={server ? 'Резервная копия в файле' : undefined}
-	description={server ? 'Без сервера и без входа в DTF.' : 'Настройки и данные в одном файле: перенести на другое устройство или сохранить про запас.'}
+	description={server ? 'Доступна без входа в DTF' : 'Перенос настроек и данных через файл'}
 	layout="subgroups"
 >
 	<div class="actions">
@@ -75,11 +75,11 @@
 			{@render face(
 				'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14',
 				'Сохранить в файл',
-				canSave ? 'Выбрать, что положить, и при желании зашифровать' : 'Нужна новая версия приложения'
+				canSave ? 'Выбрать данные и защиту копии' : 'Нужна новая версия приложения'
 			)}
 		</button>
 		<button class="action" type="button" data-setting-key="backup-load" onclick={() => input?.click()}>
-			{@render face('M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19h14', 'Загрузить из файла', 'Перед заменой покажем, что в файле и что изменится')}
+			{@render face('M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19h14', 'Загрузить из файла', 'Проверить, что изменится перед загрузкой')}
 		</button>
 		<input bind:this={input} class="file" type="file" accept="application/json,.json" tabindex="-1" aria-hidden="true" onchange={(e) => pick(e.currentTarget)} />
 	</div>

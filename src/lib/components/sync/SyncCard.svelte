@@ -43,7 +43,6 @@
 <style>
 	.card {
 		--tone: var(--st-accent);
-		margin-bottom: 36px;
 		border-radius: 14px;
 		background: var(--st-card);
 		box-shadow: var(--st-card-shadow);

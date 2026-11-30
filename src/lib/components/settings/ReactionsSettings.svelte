@@ -63,7 +63,7 @@
 	</SettingsRow>
 {/snippet}
 
-<SettingsGroup title="Лайк и дизлайк" description="Какие реакции ставят кнопки лайка и дизлайка в темах, где они есть.">
+<SettingsGroup title="Лайк и дизлайк" description="Какие реакции ставят кнопки оценки">
 	{@render picker('Лайк', 'Среди плюсовых реакций', 'positive', voteReaction(1), (like) => reactionSettings.patch({ like }))}
 	{@render picker('Дизлайк', 'Среди минусовых реакций', 'negative', voteReaction(-1), (dislike) => reactionSettings.patch({ dislike }))}
 </SettingsGroup>
@@ -103,7 +103,7 @@
 
 <!-- Название короткое: пусть переключатели стоят справа и уходят под него, только когда совсем не помещаются -->
 <div class="all" style:--row-text-basis="110px">
-<SettingsGroup title="Все реакции" description="Вес — сколько очков даёт одна реакция. У нейтральных реакций веса нет: они не влияют на рейтинг.">
+<SettingsGroup title="Все реакции" description="Вес задаёт число очков за реакцию. Нейтральные реакции не влияют на рейтинг.">
 	{#each ids as id (id)}
 		{@const rule = ruleOf(id)}
 		<SettingsRow title={REACTIONS[id].name}>

@@ -7,14 +7,14 @@
 	import { openOverlay } from '$lib/navigation';
 
 	/* Настройки DTF видны только вошедшему: без входа вместо них приглашение войти */
-	let { children }: { children: Snippet } = $props();
+	let { children, title, nested = false }: { children: Snippet; title?: string; nested?: boolean } = $props();
 </script>
 
 {#if authStorage.isAuthenticated}
 	{@render children()}
 {:else}
-	<SettingsGroup>
-		<SettingsRow title="Нужен вход в DTF" subtitle="Эти настройки хранятся на сервере DTF, поэтому без входа их не показать.">
+	<SettingsGroup {title} layout={nested ? 'subgroup' : 'card'}>
+		<SettingsRow title="Нужен вход в DTF" subtitle="Эти настройки хранятся в вашем аккаунте">
 			<SettingsButton variant="suggested" onclick={() => openOverlay({ type: 'login' })}>Войти</SettingsButton>
 		</SettingsRow>
 	</SettingsGroup>

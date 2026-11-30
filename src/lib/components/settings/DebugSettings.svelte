@@ -352,6 +352,14 @@
 </div>
 
 <style>
+	.settings-cards {
+		display: contents;
+	}
+
+	.settings-cards > :global(.group) {
+		margin-bottom: 0;
+	}
+
 	.value-tag {
 		padding: 4px 10px;
 		border-radius: 6px;

@@ -67,7 +67,6 @@
 		</svg>
 	</span>
 	<div class="hero__text">
-		<h3 class="hero__title">Поддержавшие проект</h3>
 		<p class="hero__description">
 			{data?.description || 'Мы очень благодарны всем, кто поддерживает развитие reDTF. Деньги идут на сервер, домен и труд разработки.'}
 		</p>
@@ -141,7 +140,6 @@
 		display: flex;
 		align-items: center;
 		gap: 20px;
-		margin-bottom: 32px;
 		padding: 24px;
 		border-radius: 18px;
 		background:
@@ -176,16 +174,8 @@
 		min-width: 0;
 	}
 
-	.hero__title {
-		margin: 0;
-		color: var(--st-text);
-		font-size: 20px;
-		font-weight: 500;
-		line-height: 28px;
-	}
-
 	.hero__description {
-		margin: 4px 0 0;
+		margin: 0;
 		color: var(--st-muted);
 		font-size: 14px;
 		line-height: 20px;

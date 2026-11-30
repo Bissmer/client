@@ -36,16 +36,7 @@
 <style>
 	.group {
 		position: relative;
-		margin-bottom: 36px;
-	}
-
-	.group:has(.group__title) {
-		margin-top: 36px;
-	}
-
-	.group:first-child,
-	.group:has(.group__title):first-child {
-		margin-top: 0;
+		margin-bottom: var(--st-section-gap, 32px);
 	}
 
 	.group.group--subgroup {
@@ -64,34 +55,29 @@
 	}
 
 	.group__title {
-		margin: 0 4px 6px;
+		margin: 0 4px 8px;
 		font-size: 17px;
 		font-weight: 500;
 		line-height: 24px;
 	}
 
 	.group__description {
-		margin: 0 4px 12px;
+		margin: 0 4px 8px;
 		color: var(--st-muted);
 		font-size: 14px;
 		line-height: 20px;
 	}
 
-	.group__title + .group__list,
-	.group__title + .group__subgroups {
-		margin-top: 12px;
+	.group__title:has(+ .group__description) {
+		margin-bottom: 4px;
 	}
 
 	.group--subgroup .group__title {
-		margin-bottom: 0;
+		margin-bottom: 6px;
 		color: var(--st-muted);
 		font-size: 14px;
 		font-weight: 600;
 		line-height: 20px;
-	}
-
-	.group--subgroup .group__title + .group__list {
-		margin-top: 4px;
 	}
 
 	.group__subgroups {

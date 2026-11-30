@@ -5,6 +5,7 @@ import { EXPERIMENTAL, isFieldVisible, pickVisibility } from '$lib/themes/types'
 import type { ChoiceField, SettingField, SettingValue, SettingVisibility, ToggleField, VisibilityContext } from '$lib/themes/types';
 import {
 	DEFAULT_THEME,
+	DEFAULT_SHARE_SERVICE_URL,
 	settings,
 	type AnimatedAvatarsMode,
 	type MediaAutoplay,
@@ -55,13 +56,18 @@ export interface DeclarativeFieldEntry {
 }
 
 export interface DeclarativeSoloLink {
-	groupTitle: string;
 	title: string;
-	subtitle: string;
-	buttonLabel: string;
+	subtitle?: string;
 	targetPageId: string;
-	targetFolderId?: string | null;
 	backTarget: SoloBackTarget;
+}
+
+export interface DeclarativeSection {
+	id: string;
+	title?: string;
+	description?: string;
+	entries: DeclarativeFieldEntry[];
+	link?: DeclarativeSoloLink;
 }
 
 export interface DeclarativePageConfig {
@@ -69,10 +75,8 @@ export interface DeclarativePageConfig {
 	folderId?: string;
 	icon: string;
 	searchPath: string;
-	cardsLayout: boolean;
 	emptyHint?: string;
-	entries: DeclarativeFieldEntry[];
-	soloLink?: DeclarativeSoloLink;
+	sections: DeclarativeSection[];
 }
 
 // --- Навигация и алиасы ---
@@ -153,7 +157,8 @@ const PAGE_KEYWORDS: Record<string, string> = {
 	backup: 'резервная копия бэкап экспорт импорт файл перенос настроек сохранить восстановить пароль кодовая фраза шифрование синхронизация устройства',
 	animations: 'анимация движение переход слайд material скорость темп',
 	'interface-right-bar': 'правая колонка панель сайдбар райтбар топ блогов популярные комментарии live лайв',
-	app: 'вибрация отклик тактильный жест назад предиктивный иконка значок водяной знак',
+	app: 'вибрация отклик тактильный жест назад предиктивный иконка значок',
+	'interface-comments': 'водяной знак невидимая метка подпись redtf',
 	debug: 'отладка дебаг safe area hud'
 };
 
@@ -311,8 +316,8 @@ const themeField: ChoiceField = {
 const hapticsField: ToggleField = {
 	key: 'haptics',
 	type: 'toggle',
-	title: 'Тактильный отклик (вибрация)',
-	description: 'Вибрация при лайках, реакциях и переключении вкладок',
+	title: 'Тактильный отклик',
+	description: 'Таптик или вибрация при различных действиях',
 	platform: 'android',
 	default: true
 };
@@ -321,7 +326,7 @@ const predictiveBackField: ToggleField = {
 	key: 'predictiveBack',
 	type: 'toggle',
 	title: 'Поддержка Predictive Gesture',
-	description: 'Анимация возврата при системном жесте от края экрана',
+	description: 'Показывает предыдущий экран во время жеста',
 	note: EXPERIMENTAL,
 	platform: 'android',
 	native: true,
@@ -331,8 +336,9 @@ const predictiveBackField: ToggleField = {
 const useSharePreviewField: ToggleField = {
 	key: 'useSharePreview',
 	type: 'toggle',
-	title: 'Превью ссылок в соцсетях',
-	description: 'Копировать ссылки на посты через сервис предпросмотра, чтобы Telegram и другие соцсети показывали карточку статьи с обложкой.',
+	title: 'Ссылки с превью',
+	description: 'По умолчанию добавлять карточку поста с обложкой при отправке ссылки',
+	hidden: !DEFAULT_SHARE_SERVICE_URL,
 	default: true
 };
 
@@ -340,7 +346,7 @@ const watermarkField: ToggleField = {
 	key: 'watermark',
 	type: 'toggle',
 	title: 'Невидимая подпись reDTF',
-	description: 'Добавляет скрытую метку к отправляемым комментариям, чтобы другие пользователи reDTF видели, что комментарий написан через этот клиент.',
+	description: 'Добавлять скрытую метку клиента к вашим комментариям. Её распознают другие пользователи reDTF.',
 	default: true
 };
 
@@ -352,8 +358,8 @@ function defaultTransparency(): boolean {
 const defaultTransparencyField: ToggleField = {
 	key: 'transparencyEffects',
 	type: 'toggle',
-	title: 'Продвинутые эффекты прозрачности и размытия',
-	description: 'Размытие при переходах и предпросмотр медиа. Без них анимации быстрее и легче.',
+	title: 'Продвинутые визуальные эффекты',
+	description: 'Отключите при проблемах с производительностью',
 	default: defaultTransparency()
 };
 
@@ -361,7 +367,6 @@ const recommendationsField: ChoiceField = {
 	key: 'recommendations',
 	type: 'radio',
 	title: 'Рекомендации под постом',
-	description: 'Как загружать ленту рекомендаций после комментариев.',
 	default: 'auto',
 	options: [
 		{ value: 'auto', title: 'Сразу', description: 'Подгружаются, когда долистали до конца комментариев' },
@@ -373,7 +378,7 @@ const autoUpvoteCommentsField: ToggleField = {
 	key: 'autoUpvoteComments',
 	type: 'toggle',
 	title: 'Голос за себя при публикации',
-	description: 'Автоматически ставить плюс своему комментарию сразу после публикации, как на Reddit.',
+	description: 'Ставить плюс своему комментарию при отправке',
 	default: false
 };
 
@@ -381,7 +386,6 @@ const nestingField: ChoiceField = {
 	key: 'commentNesting',
 	type: 'radio',
 	title: 'Вложенные комментарии',
-	description: 'Режим отображения глубоко вложенных комментариев.',
 	default: 'flatten',
 	options: [
 		{ value: 'flatten', title: 'Сглаживание (рекомендуется)', description: 'Глубокие ветки сглаживаются с навигацией к родителю' },
@@ -393,12 +397,12 @@ const virtualizationField: ChoiceField = {
 	key: 'commentVirtualization',
 	type: 'radio',
 	title: 'Виртуализация комментариев',
-	description: 'На странице держатся только комментарии около экрана: длинные ветки прокручиваются быстрее. Поиск по странице и экранный чтец видят только их.',
+	description: 'Длинные ветки прокручиваются быстрее. Поиск по странице и экранный чтец видят только комментарии рядом с экраном.',
 	default: 'auto',
 	options: [
-		{ value: 'auto', title: 'Авто (рекомендуется)', description: 'Включено' },
-		{ value: 'enabled', title: 'Всегда включено', description: 'Включено' },
-		{ value: 'disabled', title: 'Отключено', description: 'Все комментарии сразу: работает поиск по странице, но длинные ветки тормозят' }
+		{ value: 'auto', title: 'Авто (рекомендуется)' },
+		{ value: 'enabled', title: 'Всегда включено' },
+		{ value: 'disabled', title: 'Отключено', description: 'Все комментарии доступны поиску по странице и экранному чтецу' }
 	]
 };
 
@@ -406,7 +410,6 @@ const clientBadgesField: ChoiceField = {
 	key: 'clientBadges',
 	type: 'radio',
 	title: 'Бейджи клиентов',
-	description: 'Отображение меток приложений и клиентов у комментариев.',
 	default: 'redtf_only',
 	options: [
 		{ value: 'redtf_only', title: 'Только re: (по умолчанию)', description: 'Показывать только метку reDTF' },
@@ -419,7 +422,7 @@ const mobileBadgesPositionField: ChoiceField = {
 	key: 'mobileBadgesPosition',
 	type: 'radio',
 	title: 'Расположение бейджей ОС',
-	description: 'Где показывать значки официальных приложений Android и iOS. Метка re: всегда остаётся у имени автора.',
+	description: 'Положение значков Android и iOS. Метка re: остаётся у имени.',
 	default: 'date',
 	options: [
 		{ value: 'date', title: 'Возле времени отправления (по умолчанию)', description: 'Компактная мини-иконка рядом со временем комментария' },
@@ -431,7 +434,6 @@ const plusBadgesField: ChoiceField = {
 	key: 'plusBadges',
 	type: 'radio',
 	title: 'Бейджи Плюса',
-	description: 'Какой значок показывать у подписчиков DTF Plus.',
 	default: 'classic',
 	options: [
 		{ value: 'classic', title: 'Классическая иконка (по умолчанию)', description: 'Алмаз у всех подписчиков Плюса' },
@@ -443,7 +445,7 @@ const animatedAvatarsField: ChoiceField = {
 	key: 'animatedAvatars',
 	type: 'radio',
 	title: 'Анимированные аватарки',
-	description: 'Когда воспроизводить видео-аватарки подписчиков Плюса. Обложки профилей анимируются всегда.',
+	description: 'Для аватарок подписчиков Плюса. Обложки профилей анимируются всегда.',
 	default: 'all',
 	options: [
 		{ value: 'all', title: 'Везде (по умолчанию)', description: 'В ленте, постах, комментариях и профилях (только на экране)' },
@@ -456,7 +458,7 @@ const feedMediaClickField: ChoiceField = {
 	key: 'feedMediaClick',
 	type: 'radio',
 	title: 'Нажатие на картинку в ленте',
-	description: 'Для одиночных картинок, GIF и галерей в карточках постов. На странице поста картинка всегда открывается.',
+	description: 'Для картинок, GIF и галерей. В открытом посте медиа всегда открываются отдельно.',
 	default: 'post',
 	options: [
 		{ value: 'post', title: 'Открывать пост (по умолчанию)' },
@@ -466,25 +468,25 @@ const feedMediaClickField: ChoiceField = {
 };
 
 const autoplayOptions = [
-	{ value: 'auto', title: 'Авто (по умолчанию)', description: 'Сразу, а если в системе включена экономия трафика, то по нажатию. Работает не во всех браузерах' },
-	{ value: 'always', title: 'Всегда', description: 'Ролик загружается и играет, как только появился на экране' },
-	{ value: 'off', title: 'По нажатию', description: 'Ролик не загружается, пока не нажмёте на превью' }
+	{ value: 'auto', title: 'Авто' },
+	{ value: 'always', title: 'Всегда' },
+	{ value: 'off', title: 'По нажатию' }
 ];
 
 const videoAutoplayField: ChoiceField = {
 	key: 'videoAutoplay',
-	type: 'radio',
+	type: 'select',
 	title: 'Автозапуск видео',
-	description: 'Загружать ли видео в постах и комментариях сразу. Ролики без звука считаются GIF.',
+	description: 'В постах и комментариях',
 	default: 'auto',
 	options: autoplayOptions
 };
 
 const gifAutoplayField: ChoiceField = {
 	key: 'gifAutoplay',
-	type: 'radio',
+	type: 'select',
 	title: 'Автозапуск GIF',
-	description: 'Загружать ли GIF в постах и комментариях сразу. Вместо неё показывается кадр с кнопкой «GIF».',
+	description: 'Включая ролики без звука',
 	default: 'auto',
 	options: autoplayOptions
 };
@@ -493,7 +495,7 @@ const remarkViewField: ChoiceField = {
 	key: 'remarkView',
 	type: 'radio',
 	title: 'Заметки о пользователях',
-	description: 'Личные пометки рядом с именем. Видите их только вы, они хранятся на этом устройстве. Добавить заметку можно в меню пользователя.',
+	description: 'Личные пометки из меню пользователя. Их видите только вы.',
 	default: 'text',
 	options: [
 		{ value: 'text', title: 'Точка и текст (по умолчанию)', description: 'Короткая заметка рядом с именем' },
@@ -507,17 +509,20 @@ const smartTypographyField: ToggleField = {
 	key: 'smartTypography',
 	type: 'toggle',
 	title: 'Типографика при вводе',
-	description: 'Заменять в редакторе постов и комментариев два дефиса (--) на длинное тире (—), а двойные кавычки ("") — на кавычки-ёлочки («»)',
+	description: 'Заменять два дефиса на длинное тире, а прямые кавычки на «ёлочки»',
 	default: true
 };
 
 // --- Группировка полей активной темы ---
 
 const THEME_GROUP_KEYS = {
-	topBar: new Set(['headerBlur', 'avatarOpensMenu', 'createButtonPos', 'searchBarMode', 'mobileTopBar', 'postTitleInBar', 'hideTopBarOnScroll']),
-	rightBar: new Set(['rightBar', 'rightBarTopBlogs', 'rightBarPopularComments', 'liveEnabled', 'liveContent', 'liveCollapsed']),
+	topBar: new Set(['headerBlur', 'avatarOpensMenu', 'createButtonPos', 'searchBarMode']),
+	mobileTopBar: new Set(['mobileTopBar', 'postTitleInBar', 'hideTopBarOnScroll']),
+	rightBar: new Set(['rightBar']),
+	widgets: new Set(['rightBarTopBlogs', 'rightBarPopularComments']),
+	live: new Set(['liveEnabled', 'liveContent', 'liveCollapsed']),
 	mobileBar: new Set(['mobileBarBlur', 'mobileBarFloating']),
-	content: new Set(['centeredLayout', 'floatingContent','floatingActions', 'contentWidth', 'postMediaWidth', 'repostsView']),
+	content: new Set(['centeredLayout', 'floatingContent', 'floatingActions', 'contentWidth', 'postMediaWidth', 'repostsView']),
 	votes: new Set(['votes', 'arrowsSide', 'arrowsOrder', 'reactionOverflow']),
 	editor: new Set(['editorFullscreen']),
 	comment: new Set(['pinnedBackground', 'swipeColumn']),
@@ -568,17 +573,22 @@ export function buildDeclarativePages(
 			pageId: 'theme-select',
 			icon: 'theme-select',
 			searchPath: 'Персонализация › Выбор темы',
-			cardsLayout: false,
-			entries: [
+			sections: [
 				{
-					field: themeField,
-					getValue: () => activeTheme.id,
-					setValue: (value) => activeTheme.set(String(value))
+					id: 'theme',
+					entries: [{
+						field: themeField,
+						getValue: () => activeTheme.id,
+						setValue: (value) => activeTheme.set(String(value))
+					}]
 				},
 				{
-					field: paletteField,
-					getValue: () => paletteSelection(activeTheme.palettes, activeThemeSettings().value.palette),
-					setValue: (value) => activeThemeSettings().patch({ palette: String(value) })
+					id: 'palette',
+					entries: [{
+						field: paletteField,
+						getValue: () => paletteSelection(activeTheme.palettes, activeThemeSettings().value.palette),
+						setValue: (value) => activeThemeSettings().patch({ palette: String(value) })
+					}]
 				}
 			]
 		},
@@ -586,238 +596,268 @@ export function buildDeclarativePages(
 			pageId: 'app',
 			icon: 'app',
 			searchPath: 'Персонализация › Приложение',
-			cardsLayout: true,
-			entries: [
+			sections: [
 				{
-					field: hapticsField,
-					getValue: () => settings.value.haptics,
-					setValue: (value) => settings.patch({ haptics: Boolean(value) })
+					id: 'appearance',
+					title: 'Внешний вид',
+					entries: [{
+						field: transparencyField,
+						getValue: () => themeValues.value.transparencyEffects ?? transparencyField.default,
+						setValue: (value) => themeValues.patch({ transparencyEffects: Boolean(value) })
+					}],
+					link: {
+						title: 'Иконка приложения',
+						targetPageId: 'app-icon',
+						backTarget: { folderId: null, pageId: 'app', title: 'Приложение' }
+					}
 				},
 				{
-					field: predictiveBackField,
-					getValue: () => settings.value.predictiveBack ?? false,
-					setValue: (value) => settings.patch({ predictiveBack: Boolean(value) })
-				},
-				{
-					field: transparencyField,
-					getValue: () => themeValues.value.transparencyEffects ?? transparencyField.default,
-					setValue: (value) => themeValues.patch({ transparencyEffects: Boolean(value) })
-				},
-				{
-					field: watermarkField,
-					getValue: () => settings.value.watermark,
-					setValue: (value) => settings.patch({ watermark: Boolean(value) })
-				},
-				{
-					field: useSharePreviewField,
-					getValue: () => settings.value.useSharePreview,
-					setValue: (value) => settings.patch({ useSharePreview: Boolean(value) })
+					id: 'android',
+					title: 'Управление на Android',
+					entries: [
+						{
+							field: hapticsField,
+							getValue: () => settings.value.haptics,
+							setValue: (value) => settings.patch({ haptics: Boolean(value) })
+						},
+						{
+							field: predictiveBackField,
+							getValue: () => settings.value.predictiveBack ?? false,
+							setValue: (value) => settings.patch({ predictiveBack: Boolean(value) })
+						}
+					]
 				}
-			],
-			soloLink: {
-				groupTitle: 'Внешний вид приложения',
-				title: 'Иконка приложения',
-				subtitle: 'Выбор значка приложения и вкладки браузера, или загрузка своей иконки',
-				buttonLabel: 'Выбрать',
-				targetPageId: 'app-icon',
-				targetFolderId: null,
-				backTarget: { folderId: null, pageId: 'app', title: 'Приложение' }
-			}
+			]
 		},
 		{
 			pageId: 'animations',
 			folderId: 'interface',
 			icon: 'animations',
 			searchPath: 'Интерфейс › Анимации',
-			cardsLayout: true,
-			entries: themeEntries(group(THEME_GROUP_KEYS.motion), themeValues)
+			sections: [{ id: 'motion', entries: themeEntries(group(THEME_GROUP_KEYS.motion), themeValues) }]
 		},
 		{
 			pageId: 'interface-top-bar',
 			folderId: 'interface',
 			icon: 'top-bar',
 			searchPath: 'Интерфейс › Верхняя панель',
-			cardsLayout: true,
 			emptyHint: 'У выбранной темы нет отдельных настроек верхней панели.',
-			entries: themeEntries(group(THEME_GROUP_KEYS.topBar), themeValues)
+			sections: [
+				{ id: 'top-bar', entries: themeEntries(group(THEME_GROUP_KEYS.topBar), themeValues) },
+				{ id: 'mobile-top-bar', entries: themeEntries(group(THEME_GROUP_KEYS.mobileTopBar), themeValues) }
+			]
 		},
 		{
 			pageId: 'interface-right-bar',
 			folderId: 'interface',
 			icon: 'right-bar',
 			searchPath: 'Интерфейс › Правая панель',
-			cardsLayout: true,
 			emptyHint: 'У выбранной темы нет настроек правой панели.',
-			entries: themeEntries(group(THEME_GROUP_KEYS.rightBar), themeValues)
+			sections: [
+				{ id: 'right-bar', entries: themeEntries(group(THEME_GROUP_KEYS.rightBar), themeValues) },
+				{ id: 'widgets', title: 'Виджеты', entries: themeEntries(group(THEME_GROUP_KEYS.widgets), themeValues) },
+				{ id: 'live', title: 'Прямой эфир', entries: themeEntries(group(THEME_GROUP_KEYS.live), themeValues) }
+			]
 		},
 		{
 			pageId: 'interface-mobile-bar',
 			folderId: 'interface',
 			icon: 'mobile-bar',
 			searchPath: 'Интерфейс › Мобильная панель',
-			cardsLayout: true,
-			entries: themeEntries(group(THEME_GROUP_KEYS.mobileBar), themeValues)
+			sections: [{ id: 'mobile-bar', entries: themeEntries(group(THEME_GROUP_KEYS.mobileBar), themeValues) }]
 		},
 		{
 			pageId: 'interface-content',
 			folderId: 'interface',
 			icon: 'content',
 			searchPath: 'Интерфейс › Лента и контент',
-			cardsLayout: true,
-			entries: [
-				...themeEntries(group(THEME_GROUP_KEYS.content), themeValues),
+			sections: [
+				{ id: 'content', entries: themeEntries(group(THEME_GROUP_KEYS.content), themeValues) },
 				{
-					field: recommendationsField,
-					getValue: () => settings.value.recommendations,
-					setValue: (value) => settings.patch({ recommendations: value as RecommendationsMode })
+					id: 'recommendations',
+					entries: [{
+						field: recommendationsField,
+						getValue: () => settings.value.recommendations,
+						setValue: (value) => settings.patch({ recommendations: value as RecommendationsMode })
+					}]
 				},
 				{
-					field: feedMediaClickField,
-					getValue: () => settings.value.feedMediaClick,
-					setValue: (value) => settings.patch({ feedMediaClick: value as FeedMediaClick })
+					id: 'media-click',
+					entries: [{
+						field: feedMediaClickField,
+						getValue: () => settings.value.feedMediaClick,
+						setValue: (value) => settings.patch({ feedMediaClick: value as FeedMediaClick })
+					}]
 				},
 				{
-					field: videoAutoplayField,
-					getValue: () => settings.value.videoAutoplay,
-					setValue: (value) => settings.patch({ videoAutoplay: value as MediaAutoplay })
+					id: 'autoplay',
+					title: 'Автозапуск медиа',
+					description: 'Режим «Авто» учитывает экономию трафика, если браузер её поддерживает.',
+					entries: [
+						{
+							field: videoAutoplayField,
+							getValue: () => settings.value.videoAutoplay,
+							setValue: (value) => settings.patch({ videoAutoplay: value as MediaAutoplay })
+						},
+						{
+							field: gifAutoplayField,
+							getValue: () => settings.value.gifAutoplay,
+							setValue: (value) => settings.patch({ gifAutoplay: value as MediaAutoplay })
+						}
+					]
+				},
+				{ id: 'other-theme-fields', entries: themeEntries(otherFields, themeValues) },
+				{
+					id: 'sharing',
+					entries: [{
+						field: useSharePreviewField,
+						getValue: () => settings.value.useSharePreview,
+						setValue: (value) => settings.patch({ useSharePreview: Boolean(value) })
+					}]
 				},
 				{
-					field: gifAutoplayField,
-					getValue: () => settings.value.gifAutoplay,
-					setValue: (value) => settings.patch({ gifAutoplay: value as MediaAutoplay })
-				},
-				...themeEntries(otherFields, themeValues)
-			],
-			soloLink: {
-				groupTitle: 'Фильтрация контента',
-				title: 'Фильтрация и стоп-слова',
-				subtitle: 'Скрытие постов, новостей и комментариев по тегам (#политика, #аниме) и ключевым словам',
-				buttonLabel: 'Настроить',
-				targetPageId: 'filters',
-				targetFolderId: null,
-				backTarget: { folderId: 'interface', pageId: 'interface-content', title: 'Лента и контент' }
-			}
+					id: 'filters',
+					entries: [],
+					link: {
+						title: 'Фильтрация и стоп-слова',
+						subtitle: 'Скрывать посты и комментарии по тегам и словам',
+						targetPageId: 'filters',
+						backTarget: { folderId: 'interface', pageId: 'interface-content', title: 'Лента и контент' }
+					}
+				}
+			]
 		},
 		{
 			pageId: 'interface-users',
 			folderId: 'interface',
 			icon: 'profile',
 			searchPath: 'Интерфейс › Пользователи',
-			cardsLayout: true,
-			entries: [
-				{
-					field: plusBadgesField,
-					getValue: () => settings.value.plusBadges,
-					setValue: (value) => settings.patch({ plusBadges: value as PlusBadgesMode })
-				},
-				{
-					field: animatedAvatarsField,
-					getValue: () => settings.value.animatedAvatars,
-					setValue: (value) => settings.patch({ animatedAvatars: value as AnimatedAvatarsMode })
-				},
-				{
-					field: remarkViewField,
-					getValue: () => settings.value.remarkView,
-					setValue: (value) => settings.patch({ remarkView: value as RemarkView })
-				}
-			]
+			sections: [{
+				id: 'users',
+				entries: [
+					{
+						field: plusBadgesField,
+						getValue: () => settings.value.plusBadges,
+						setValue: (value) => settings.patch({ plusBadges: value as PlusBadgesMode })
+					},
+					{
+						field: animatedAvatarsField,
+						getValue: () => settings.value.animatedAvatars,
+						setValue: (value) => settings.patch({ animatedAvatars: value as AnimatedAvatarsMode })
+					},
+					{
+						field: remarkViewField,
+						getValue: () => settings.value.remarkView,
+						setValue: (value) => settings.patch({ remarkView: value as RemarkView })
+					}
+				]
+			}]
 		},
 		{
 			pageId: 'interface-votes',
 			folderId: 'interface',
 			icon: 'votes',
 			searchPath: 'Интерфейс › Оценки',
-			cardsLayout: false,
 			emptyHint: 'У выбранной темы нет дополнительных настроек оценок.',
-			entries: themeEntries(group(THEME_GROUP_KEYS.votes), themeValues),
-			soloLink: {
-				groupTitle: 'Реестр реакций',
-				title: 'Настройка реакций',
-				subtitle: 'Вес и вид реакций, подсчёт рейтинга',
-				buttonLabel: 'Настроить',
-				targetPageId: 'reactions',
-				targetFolderId: null,
-				backTarget: { folderId: 'interface', pageId: 'interface-votes', title: 'Оценки' }
-			}
+			sections: [
+				{ id: 'votes', entries: themeEntries(group(THEME_GROUP_KEYS.votes), themeValues) },
+				{
+					id: 'reactions',
+					entries: [],
+					link: {
+						title: 'Реестр реакций',
+						subtitle: 'Вес реакций и подсчёт рейтинга',
+						targetPageId: 'reactions',
+						backTarget: { folderId: 'interface', pageId: 'interface-votes', title: 'Оценки' }
+					}
+				}
+			]
 		},
 		{
 			pageId: 'interface-comments',
 			folderId: 'interface',
 			icon: 'comments',
 			searchPath: 'Интерфейс › Комментарии',
-			cardsLayout: true,
-			entries: [
+			sections: [
 				{
-					field: autoUpvoteCommentsField,
-					getValue: () => settings.value.autoUpvoteComments,
-					setValue: (value) => settings.patch({ autoUpvoteComments: Boolean(value) })
+					id: 'publication',
+					title: 'Публикация',
+					entries: [
+						{
+							field: autoUpvoteCommentsField,
+							getValue: () => settings.value.autoUpvoteComments,
+							setValue: (value) => settings.patch({ autoUpvoteComments: Boolean(value) })
+						},
+						{
+							field: watermarkField,
+							getValue: () => settings.value.watermark,
+							setValue: (value) => settings.patch({ watermark: Boolean(value) })
+						}
+					]
 				},
-				// Режим вложенности есть только у тем с авто-панорамой; в остальных ветки всегда сглаживаются
-				...(activeTheme.commentPanorama
-					? [
-							{
-								field: nestingField,
-								getValue: () => settings.value.commentNesting,
-								setValue: (value: SettingValue) => settings.patch({ commentNesting: value as NestingMode })
-							}
-						]
-					: []),
 				{
-					field: virtualizationField,
-					getValue: () => settings.value.commentVirtualization,
-					setValue: (value) => settings.patch({ commentVirtualization: value as CommentVirtualization })
+					id: 'threads',
+					entries: [
+						// В темах без авто-панорамы ветки всегда сглаживаются.
+						...(activeTheme.commentPanorama ? [{
+							field: nestingField,
+							getValue: () => settings.value.commentNesting,
+							setValue: (value: SettingValue) => settings.patch({ commentNesting: value as NestingMode })
+						}] : []),
+						{
+							field: virtualizationField,
+							getValue: () => settings.value.commentVirtualization,
+							setValue: (value) => settings.patch({ commentVirtualization: value as CommentVirtualization })
+						}
+					]
 				},
-				...themeEntries(group(THEME_GROUP_KEYS.comment), themeValues),
+				{ id: 'theme-comments', entries: themeEntries(group(THEME_GROUP_KEYS.comment), themeValues) },
 				{
-					field: clientBadgesField,
-					getValue: () => settings.value.clientBadges,
-					setValue: (value) => settings.patch({ clientBadges: value as ClientBadgesMode })
-				},
-				...(clientBadges === 'all'
-					? [
-							{
-								field: mobileBadgesPositionField,
-								getValue: () => settings.value.mobileBadgesPosition,
-								setValue: (value: SettingValue) =>
-									settings.patch({ mobileBadgesPosition: value as MobileBadgesPosition })
-							}
-						]
-					: [])
-			],
-			soloLink: {
-				groupTitle: 'Подпись reDTF',
-				title: 'Невидимая подпись reDTF',
-				subtitle: 'Скрытая метка клиента в комментариях настраивается в параметрах приложения',
-				buttonLabel: 'Настроить',
-				targetPageId: 'app',
-				targetFolderId: null,
-				backTarget: { folderId: 'interface', pageId: 'interface-comments', title: 'Комментарии' }
-			}
+					id: 'badges',
+					entries: [
+						{
+							field: clientBadgesField,
+							getValue: () => settings.value.clientBadges,
+							setValue: (value) => settings.patch({ clientBadges: value as ClientBadgesMode })
+						},
+						...(clientBadges === 'all' ? [{
+							field: mobileBadgesPositionField,
+							getValue: () => settings.value.mobileBadgesPosition,
+							setValue: (value: SettingValue) => settings.patch({ mobileBadgesPosition: value as MobileBadgesPosition })
+						}] : [])
+					]
+				}
+			]
 		},
 		{
 			pageId: 'interface-editor',
 			folderId: 'interface',
 			icon: 'editor',
 			searchPath: 'Интерфейс › Редактор',
-			cardsLayout: true,
-			entries: [
-				{
-					field: smartTypographyField,
-					getValue: () => settings.value.smartTypography,
-					setValue: (value) => settings.patch({ smartTypography: Boolean(value) })
-				},
-				...themeEntries(group(THEME_GROUP_KEYS.editor), themeValues)
-			]
+			sections: [{
+				id: 'editor',
+				entries: [
+					{
+						field: smartTypographyField,
+						getValue: () => settings.value.smartTypography,
+						setValue: (value) => settings.patch({ smartTypography: Boolean(value) })
+					},
+					...themeEntries(group(THEME_GROUP_KEYS.editor), themeValues)
+				]
+			}]
 		}
 	];
 
 	return pages.map((page) => ({
 		...page,
-		entries: page.entries.filter((entry) =>
-			themeFieldSet.has(entry.field) || entry.field === transparencyField
-				? isFieldVisible(entry.field, themeValues.value, themeFields, visibility)
-				: isFieldVisible(entry.field, settings.value, undefined, visibility)
-		)
+		sections: page.sections.map((section) => ({
+			...section,
+			entries: section.entries.filter((entry) =>
+				themeFieldSet.has(entry.field) || entry.field === transparencyField
+					? isFieldVisible(entry.field, themeValues.value, themeFields, visibility)
+					: isFieldVisible(entry.field, settings.value, undefined, visibility)
+			)
+		})).filter((section) => section.entries.length > 0 || section.link)
 	}));
 }
 
@@ -827,6 +867,6 @@ export function toSearchFieldGroups(pages: DeclarativePageConfig[]): Declarative
 		folderId: page.folderId,
 		icon: page.icon,
 		path: page.searchPath,
-		fields: page.entries.map((entry) => entry.field)
+		fields: page.sections.flatMap((section) => section.entries.map((entry) => entry.field))
 	}));
 }

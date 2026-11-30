@@ -1,20 +1,31 @@
+<script module lang="ts">
+	import { illustrated } from './SettingsIllustration.svelte';
+	import type { SettingField } from '$lib/themes/types';
+
+	export function isPlainField(field: SettingField): boolean {
+		return field.type !== 'radio' && (field.type === 'select' || !illustrated.has(field.key));
+	}
+</script>
+
 <script lang="ts">
 	import SettingsGroup from './SettingsGroup.svelte';
 	import SettingsRow from './SettingsRow.svelte';
 	import SettingsSwitch from './SettingsSwitch.svelte';
 	import SettingsSlider from './SettingsSlider.svelte';
 	import SettingsSelect from './SettingsSelect.svelte';
-	import SettingsIllustration, { illustrated } from './SettingsIllustration.svelte';
-	import type { SettingField, SettingValue } from '$lib/themes/types';
+	import SettingsIllustration from './SettingsIllustration.svelte';
+	import type { SettingValue } from '$lib/themes/types';
 
 	/*
 	 * Один пункт настроек по описанию поля: радиокнопки, список или переключатель.
 	 * Рисуется группой из SettingsGroup; логика от оформления не зависит.
 	 */
-	let { field, value, onchange }: {
+	let { field, value, onchange, inline = false, hideTitle = false }: {
 		field: SettingField;
 		value: SettingValue;
 		onchange: (value: SettingValue) => void;
+		inline?: boolean;
+		hideTitle?: boolean;
 	} = $props();
 
 	// Уникальное имя группы радиокнопок: на экране может быть несколько полей с одним ключом
@@ -30,7 +41,7 @@
 {/snippet}
 
 {#if field.type === 'radio' && pictured}
-	<SettingsGroup settingKey={field.key} title={field.title} note={field.note} description={field.description}>
+	<SettingsGroup settingKey={field.key} title={hideTitle ? undefined : field.title} note={field.note} description={field.description}>
 		<!-- Обёртка меряет ширину: запрос контейнера не может перестроить сам контейнер -->
 		<div class="choices-box">
 			<!-- Четыре варианта в ряд слишком мелки: ставим по два -->
@@ -60,7 +71,7 @@
 		</div>
 	</SettingsGroup>
 {:else if field.type === 'radio'}
-	<SettingsGroup settingKey={field.key} title={field.title} note={field.note} description={field.description}>
+	<SettingsGroup settingKey={field.key} title={hideTitle ? undefined : field.title} note={field.note} description={field.description}>
 		{#each field.options as option (option.value)}
 			<SettingsRow tag="label" title={option.title} subtitle={option.description} note={option.note}>
 				<input
@@ -75,9 +86,26 @@
 			</SettingsRow>
 		{/each}
 	</SettingsGroup>
-{:else if field.type === 'select'}
+{:else if inline}
+	{@render control()}
+{:else}
 	<SettingsGroup settingKey={field.key}>
-		<SettingsRow title={field.title} subtitle={field.description} note={field.note}>
+		{#if pictured && field.type === 'slider'}
+			<div class="stage stage--wide"><SettingsIllustration key={field.key} {value} /></div>
+		{:else if pictured && field.type === 'toggle'}
+			<!-- Картинка дублирует переключатель для мыши: читалке и клавиатуре хватает строки ниже -->
+			<button class="stage stage--wide" type="button" tabindex="-1" aria-hidden="true" onclick={() => onchange(value !== true)}>
+				<SettingsIllustration key={field.key} {value} />
+			</button>
+		{/if}
+		{@render control()}
+	</SettingsGroup>
+{/if}
+
+{#snippet control()}
+	{@const settingKey = inline ? field.key : undefined}
+	{#if field.type === 'select'}
+		<SettingsRow {settingKey} title={field.title} subtitle={field.description} note={field.note}>
 			<SettingsSelect
 				id="{uid}-{field.key}"
 				options={field.options}
@@ -86,29 +114,16 @@
 				onchange={(next) => onchange(next)}
 			/>
 		</SettingsRow>
-	</SettingsGroup>
-{:else if field.type === 'slider'}
-	<SettingsGroup settingKey={field.key}>
-		{#if pictured}
-			<div class="stage stage--wide"><SettingsIllustration key={field.key} {value} /></div>
-		{/if}
-		<SettingsRow title={field.title} subtitle={field.description} note={field.note}>
+	{:else if field.type === 'slider'}
+		<SettingsRow {settingKey} title={field.title} subtitle={field.description} note={field.note}>
 			<SettingsSlider steps={field.steps} value={Number(value)} unit={field.unit} label={field.title} onchange={onchange} />
 		</SettingsRow>
-	</SettingsGroup>
-{:else}
-	<SettingsGroup settingKey={field.key}>
-		{#if pictured}
-			<!-- Картинка дублирует переключатель для мыши: читалке и клавиатуре хватает строки ниже -->
-			<button class="stage stage--wide" type="button" tabindex="-1" aria-hidden="true" onclick={() => onchange(value !== true)}>
-				<SettingsIllustration key={field.key} {value} />
-			</button>
-		{/if}
-		<SettingsRow tag="label" for="{uid}-{field.key}" title={field.title} subtitle={field.description} note={field.note}>
+	{:else if field.type === 'toggle'}
+		<SettingsRow {settingKey} tag="label" for="{uid}-{field.key}" title={field.title} subtitle={field.description} note={field.note}>
 			<SettingsSwitch id="{uid}-{field.key}" checked={value === true} {onchange} />
 		</SettingsRow>
-	</SettingsGroup>
-{/if}
+	{/if}
+{/snippet}
 
 <style>
 	/* Плитки с картинками: в ряд по числу вариантов, в узком окне — строками с картинкой слева */

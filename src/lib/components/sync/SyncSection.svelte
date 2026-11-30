@@ -228,7 +228,7 @@
 </div>
 
 {#if notice}
-	<div class="gap"><Notice tone="error">{notice}</Notice></div>
+	<Notice tone="error">{notice}</Notice>
 {/if}
 
 {#if status === 'idle' && (sync.updated.length || sync.held)}
@@ -352,10 +352,6 @@
 {/if}
 
 <style>
-	.gap {
-		margin-bottom: 24px;
-	}
-
 	.row-line {
 		border-top: 1px solid var(--st-separator);
 	}

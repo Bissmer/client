@@ -15,8 +15,8 @@
 	const OTHER = '__other__';
 	const ROLE_ROWS: { role: Role; title: string; subtitle: string }[] = [
 		{ role: 'llm', title: 'Текст', subtitle: 'Краткое содержание постов и другие ответы' },
-		{ role: 'decision', title: 'Решения', subtitle: 'Классификация и оценки. Только decision-модели: отвечают вероятностями, без генерации текста, поэтому быстро и дёшево' },
-		{ role: 'embedding', title: 'Векторы', subtitle: 'Сравнение постов по смыслу. Мультимодальные модели (Gemini Embedding 2) учитывают и картинки' }
+		{ role: 'decision', title: 'Решения', subtitle: 'Классификация и оценки. Модель возвращает вероятности.' },
+		{ role: 'embedding', title: 'Векторы', subtitle: 'Сравнение постов по смыслу. Мультимодальные модели учитывают и картинки.' }
 	];
 
 	let provider = $derived(intelligence.provider);
@@ -112,13 +112,13 @@
 {/snippet}
 
 <SettingsGroup settingKey="intelligence-enabled">
-	<SettingsRow tag="label" title="Generative Intelligence" note={EXPERIMENTAL} subtitle="Краткое содержание постов и другие функции на нейросетях. Запросы уходят напрямую выбранному провайдеру с вашим ключом">
+	<SettingsRow tag="label" title="Включить Generative Intelligence" note={EXPERIMENTAL} subtitle="Краткое содержание постов и другие функции. Запросы идут напрямую провайдеру с вашим ключом.">
 		<SettingsSwitch checked={intelligence.enabled} label="Generative Intelligence" onchange={setEnabled} />
 	</SettingsRow>
 </SettingsGroup>
 
 {#if intelligence.enabled}
-	<div transition:slide={motion()}>
+	<div class="provider-settings" transition:slide={motion()}>
 		<SettingsGroup settingKey="intelligence-provider" title="Провайдер" description="Ключ хранится на этом устройстве. В резервную копию он попадает, только если вы это включите, и только зашифрованным.">
 			<SettingsRow title="Сервис">
 				<SettingsSelect label="Провайдер" options={PROVIDERS.map((p) => ({ value: p.id, title: p.name }))} value={provider.id} onchange={setProvider} />
@@ -167,7 +167,7 @@
 			</SettingsRow>
 		</SettingsGroup>
 
-		<SettingsGroup settingKey="intelligence-models" title="Модели" description="Под каждую задачу можно выбрать свою модель. Список приходит от провайдера после проверки подключения.">
+		<SettingsGroup settingKey="intelligence-models" title="Модели" description="Список загружается после проверки подключения">
 			{#each ROLE_ROWS as { role, title, subtitle } (role)}
 				{#if role === 'decision' && !provider.decisions}
 					<SettingsRow {title} subtitle="У {provider.name} нет decision-моделей. Они есть у Google Gemini и OpenRouter" />
@@ -190,6 +190,16 @@
 {/if}
 
 <style>
+	.provider-settings {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--st-section-gap);
+	}
+
+	.provider-settings > :global(.group) {
+		margin-bottom: 0;
+	}
+
 	/* Строка ввода в духе AdwEntryRow: подпись над текстом, рамка фокуса по всей строке */
 	.entry {
 		display: flex;

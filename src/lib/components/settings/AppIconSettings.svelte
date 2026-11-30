@@ -105,10 +105,9 @@
 </script>
 
 <SettingsGroup
-	title="Иконка приложения"
 	description={needsApkUpdate ? 'Для смены значка на рабочем столе обновите APK.'
-		: native ? 'Выберите значок для рабочего стола Android.'
-		: 'Значок для вкладки браузера и установленного веб-приложения.'}
+		: native ? 'Для рабочего стола Android'
+		: 'Для вкладки браузера и установленного веб-приложения'}
 >
 	<div class="icons-list" role="radiogroup" aria-label="Выбор иконки приложения">
 		{#each APP_ICONS as icon (icon.id)}

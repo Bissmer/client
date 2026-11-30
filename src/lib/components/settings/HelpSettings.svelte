@@ -44,9 +44,8 @@
 
 {#if onopensupporters}
 	<SettingsGroup title="Благодарности">
-		<SettingsRow title="Поддержавшие проект" subtitle="Список пользователей, благодаря которым живёт reDTF">
+		<SettingsRow title="Поддержавшие проект" onclick={onopensupporters}>
 			{#snippet prefix()}{@render icon('M6 4h12v5a6 6 0 0 1-12 0V4zM6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M12 15v5M7 20h10', '#d99a00')}{/snippet}
-			<span class="action"><SettingsButton onclick={onopensupporters}>Посмотреть</SettingsButton></span>
 		</SettingsRow>
 	</SettingsGroup>
 {/if}
@@ -62,7 +61,7 @@
 	</SettingsRow>
 </SettingsGroup>
 
-<SettingsGroup title="Улучшите проект" description="Нашли баг или знаете, как сделать лучше?">
+<SettingsGroup title="Улучшите проект">
 	<SettingsRow title="Сообщить о проблеме или идее" subtitle="Напишите в нашем Telegram-канале">
 		{#snippet prefix()}{@render icon('M21 3L3 10.5l7 2.5 2.5 7z', 'var(--st-accent)')}{/snippet}
 		<span class="action"><SettingsButton href={TELEGRAM_URL}>Telegram</SettingsButton></span>
@@ -86,7 +85,6 @@
 		display: flex;
 		align-items: center;
 		gap: 20px;
-		margin-bottom: 36px;
 		padding: 24px;
 		border-radius: 18px;
 		background:

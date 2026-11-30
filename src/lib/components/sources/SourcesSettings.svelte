@@ -97,9 +97,7 @@
 </script>
 
 <aside class="warning">
-	<b>ВНИМАНИЕ!</b> Не вводите данные от своих аккаунтов (включая аккаунт DTF) для авторизации на сторонних серверах. Мы не несём
-	ответственность за их действия, re:project управляет только источником «Сервер re:». Мы не можем проверить остальные источники на
-	их добросовестность.
+	<b>Не вводите данные своих аккаунтов на сторонних серверах.</b> Команда re:project управляет только источником «Сервер re:» и не отвечает за работу сторонних источников.
 </aside>
 
 <section class="sources" aria-label="Установленные источники">
@@ -115,7 +113,7 @@
 	{/if}
 </section>
 
-<SettingsGroup title="Добавить источник" description="Кастомные сервера и плагины меняют функционал клиента. Адрес репозитория или манифеста:">
+<SettingsGroup title="Добавить источник" description="Укажите адрес репозитория или манифеста">
 	<div class="add">
 		<input
 			class="entry"
@@ -139,35 +137,25 @@
 </SettingsGroup>
 
 {#if hasRestoreSource}
-	<div class="restore-settings">
-		<SettingsGroup title="Восстановленные комментарии" description="Настройки отображения удалённого контента из подключённых архивов.">
-			{#if hasRestoreSource}
-				<SettingsRow title="Что восстанавливать" subtitle="Применяется при следующей загрузке комментариев">
-					<SettingsSegmented
-						label="Что восстанавливать"
-						value={settings.value.restoreScope}
-						options={[
-							{ value: 'all', title: 'Все удалённые' },
-							{ value: 'moderator', title: 'Только модератором' }
-						]}
-						onchange={(v) => settings.patch({ restoreScope: v })}
-					/>
-				</SettingsRow>
-				<SettingsRow tag="label" title="Показывать сразу развёрнутыми" subtitle="Иначе под заглушкой будет кнопка «Показать из архива»">
-					<SettingsSwitch
-						checked={settings.value.restoreExpanded}
-						onchange={(v) => settings.patch({ restoreExpanded: v })}
-					/>
-				</SettingsRow>
-				<SettingsRow tag="label" title="Восстанавливать автора" subtitle="Имя и аватар из архива вместо заглушки DTF. Аватар у таких комментариев приглушён">
-					<SettingsSwitch
-						checked={settings.value.restoreAuthor}
-						onchange={(v) => settings.patch({ restoreAuthor: v })}
-					/>
-				</SettingsRow>
-			{/if}
-		</SettingsGroup>
-	</div>
+	<SettingsGroup title="Восстановленные комментарии" description="Из подключённых архивов">
+		<SettingsRow title="Что восстанавливать" subtitle="При следующей загрузке комментариев">
+			<SettingsSegmented
+				label="Что восстанавливать"
+				value={settings.value.restoreScope}
+				options={[
+					{ value: 'all', title: 'Все удалённые' },
+					{ value: 'moderator', title: 'Только модератором' }
+				]}
+				onchange={(v) => settings.patch({ restoreScope: v })}
+			/>
+		</SettingsRow>
+		<SettingsRow tag="label" title="Показывать сразу развёрнутыми" subtitle="Вместо кнопки «Показать из архива»">
+			<SettingsSwitch checked={settings.value.restoreExpanded} onchange={(v) => settings.patch({ restoreExpanded: v })} />
+		</SettingsRow>
+		<SettingsRow tag="label" title="Восстанавливать автора" subtitle="Показывать имя и аватар из архива">
+			<SettingsSwitch checked={settings.value.restoreAuthor} onchange={(v) => settings.patch({ restoreAuthor: v })} />
+		</SettingsRow>
+	</SettingsGroup>
 {/if}
 
 {#if reviewManifest}
@@ -196,7 +184,6 @@
 
 <style>
 	.warning {
-		margin-bottom: 28px;
 		padding: 14px 20px;
 		border-radius: 14px;
 		background: color-mix(in srgb, #e5a50a 16%, var(--st-card));
@@ -208,8 +195,7 @@
 	.sources {
 		display: flex;
 		flex-direction: column;
-		gap: 20px;
-		margin-bottom: 36px;
+		gap: 12px;
 	}
 
 	.empty {
@@ -254,7 +240,4 @@
 		font-size: 13px;
 	}
 
-	.restore-settings {
-		margin-top: 36px;
-	}
 </style>

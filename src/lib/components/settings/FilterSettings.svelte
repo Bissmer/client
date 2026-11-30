@@ -78,7 +78,7 @@
 	}
 </script>
 
-<SettingsGroup title="Локальные фильтры" description="Скрытие контента в ленте и комментариях по тегам и фразам без авторизации на DTF.">
+<SettingsGroup title="Локальные фильтры" description="Работают без входа в DTF">
 	<div class="filter-card">
 		<label class="filter-label" for="ignored-tags-input">Скрытые теги (через пробел, запятую или Enter)</label>
 		<div class="input-container">
@@ -178,7 +178,7 @@
 	</div>
 </SettingsGroup>
 
-<SettingsGroup title="Параметры фильтрации">
+<SettingsGroup title="Фильтрация по тегам и фразам">
 	<SettingsRow
 		title="Режим скрытия"
 		subtitle={modeSubtitle(filterSettings.value.mode)}
@@ -192,7 +192,6 @@
 	</SettingsRow>
 	<SettingsRow
 		title="Фильтровать посты"
-		subtitle="Скрывать посты в ленте по тегам и фразам"
 		tag="label"
 	>
 		<SettingsSwitch
@@ -203,7 +202,6 @@
 	</SettingsRow>
 	<SettingsRow
 		title="Фильтровать новости"
-		subtitle="Скрывать редакторские новости в ленте по тегам и фразам"
 		tag="label"
 	>
 		<SettingsSwitch
@@ -214,7 +212,6 @@
 	</SettingsRow>
 	<SettingsRow
 		title="Фильтровать комментарии"
-		subtitle="Скрывать комментарии под постами по тегам и фразам"
 		tag="label"
 	>
 		<SettingsSwitch
@@ -223,9 +220,12 @@
 			onchange={(filterComments) => filterSettings.patch({ filterComments })}
 		/>
 	</SettingsRow>
+</SettingsGroup>
+
+<SettingsGroup>
 	<SettingsRow
 		title="Скрывать посты с чёрной галочкой"
-		subtitle="Авторы с аккаунтом DTF Pro: обычно это компании и сервисы"
+		subtitle="Посты авторов с DTF Pro"
 		tag="label"
 	>
 		<SettingsSwitch
@@ -275,7 +275,7 @@
 <SettingsGroup
 	layout="subgroups"
 	title="Фильтрация по рейтингу"
-	description="Скрытие постов и комментариев с отрицательным рейтингом при достижении минимального числа общих голосов."
+	description="Скрывать записи с отрицательным рейтингом, когда набралось достаточно голосов"
 >
 	{@render ratingSubgroup(
 		'Посты',

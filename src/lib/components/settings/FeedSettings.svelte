@@ -62,11 +62,11 @@
 	}
 </script>
 
-<SettingsGroup>
+<SettingsGroup title="Сортировка">
 	<SettingsRow
 		tag="label"
 		title="Сортировать по моему рейтингу"
-		subtitle="«Популярное» и «Лучшие» упорядочиваются по очкам из настроек реакций, а не по очкам DTF. В комментариях появляется опция «Худшие». Прежние посты и комментарии на месте не прыгают."
+		subtitle="Учитывать вес реакций в «Популярном» и «Лучших». В комментариях появится сортировка «Худшие»."
 	>
 		<SettingsSwitch
 			checked={reactionSettings.value.rank}
@@ -79,7 +79,7 @@
 <SettingsGroup
 	layout="subgroups"
 	title="Прочитанные посты"
-	description="Список хранится на этом устройстве. Выбранные ленты запоминают прочитанные посты и скрывают их при следующей загрузке ленты."
+	description="Скрываются при следующей загрузке ленты. Список хранится на этом устройстве."
 >
 	<SettingsGroup layout="subgroup">
 		<SettingsRow tag="label" title="Скрывать прочитанные посты" note={EXPERIMENTAL}>
@@ -131,19 +131,19 @@
 		</SettingsGroup>
 		<SettingsGroup layout="subgroup">
 			<SettingsRow title="Забыть прочитанное" subtitle="Все посты снова появятся в лентах после обновления.">
-				<SettingsButton onclick={clearSeen}>Очистить</SettingsButton>
+				<SettingsButton variant="destructive" onclick={clearSeen}>Очистить</SettingsButton>
 			</SettingsRow>
 		</SettingsGroup>
 	{/if}
 </SettingsGroup>
 
-<AccountGate>
+<AccountGate title="Настройки с DTF">
 	<SettingsGroup
 		title="Настройки с DTF"
-		description="Синхронизируются с сервером DTF и сохраняются в аккаунте."
+		description="Сохраняются в аккаунте DTF"
 	>
 		{#if feed}
-			<SettingsRow title="Лента по умолчанию" subtitle="Какая лента открывается первой при запуске.">
+			<SettingsRow title="Лента по умолчанию" subtitle="Открывается при запуске">
 				<SettingsSelect
 					id="dtf-defaultFeed"
 					options={FEED_OPTIONS}
@@ -152,7 +152,7 @@
 					onchange={(value) => setFeed('defaultFeed', value as 'popular' | 'new' | 'my')}
 				/>
 			</SettingsRow>
-			<SettingsRow title="Сортировка моей ленты" subtitle="Порядок постов во вкладке «Моя лента».">
+			<SettingsRow title="Сортировка моей ленты">
 				<SettingsSelect
 					id="dtf-myFeedSorting"
 					options={MY_FEED_SORTING_OPTIONS}
@@ -161,7 +161,7 @@
 					onchange={(value) => setFeed('myFeedSorting', value as 'new' | 'popular')}
 				/>
 			</SettingsRow>
-			<SettingsRow tag="label" title="Размывать NSFW" subtitle="Откровенные картинки и видео в ленте закрыты размытием.">
+			<SettingsRow tag="label" title="Размывать NSFW" subtitle="Для откровенных фото и видео в ленте">
 				<SettingsSwitch
 					checked={feed.isBlurNsfw}
 					label="Размывать NSFW"
@@ -178,20 +178,12 @@
 </AccountGate>
 
 {#if onopencontent}
-	<SettingsGroup title="Оформление ленты">
+	<SettingsGroup>
 		<SettingsRow
 			title="Лента и контент"
-			subtitle="Ширина контента, рекомендации под постом и фильтрация"
-		>
-			<SettingsButton variant="suggested" onclick={onopencontent}>
-				<span class="btn-text">
-					Настроить
-					<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<path d="M6 3l5 5-5 5" />
-					</svg>
-				</span>
-			</SettingsButton>
-		</SettingsRow>
+			subtitle="Ширина контента, рекомендации и автовоспроизведение"
+			onclick={onopencontent}
+		/>
 	</SettingsGroup>
 {/if}
 
@@ -215,7 +207,7 @@
 	}
 
 	.status {
-		margin: 0 4px 24px;
+		margin: 0 4px;
 		color: var(--st-muted);
 		font-size: 14px;
 	}
@@ -224,9 +216,4 @@
 		color: var(--st-danger);
 	}
 
-	.btn-text {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-	}
 </style>

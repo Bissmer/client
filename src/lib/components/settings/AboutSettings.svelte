@@ -118,7 +118,7 @@
 	{/each}
 </ul>
 
-<SettingsGroup title="Обновления" description="Проверка новых версий и обновлений">
+<SettingsGroup title="Обновления">
 	{#if isNative()}
 		<SettingsRow
 			title={otaUpdater.statusTitle}
@@ -217,7 +217,7 @@
 	{/if}
 </SettingsGroup>
 
-<SettingsGroup title="Проект" description="Новости, исходный код и разработка">
+<SettingsGroup title="Проект">
 	<SettingsRow title="Telegram-канал" subtitle="Анонсы, обновления и обсуждение разработки">
 		{#snippet prefix()}{@render icon('M21 3L3 10.5l7 2.5 2.5 7z', '#2ca5e0')}{/snippet}
 		<span class="action"><SettingsButton href={TELEGRAM_URL}>Открыть</SettingsButton></span>
@@ -240,7 +240,7 @@
 	</SettingsRow>
 </SettingsGroup>
 
-<SettingsGroup id="about-documents" title="Документы" description="Что можно и нельзя, и как мы обращаемся с данными">
+<SettingsGroup id="about-documents" title="Документы">
 	<SettingsRow title="Пользовательское соглашение" subtitle="Условия использования и отказ от ответственности">
 		{#snippet prefix()}{@render icon('M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5', '#d99a00')}{/snippet}
 		<span class="action"><SettingsButton href="{DOCS_URL}/TERMS.md">Читать</SettingsButton></span>
@@ -267,7 +267,6 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		margin-bottom: 20px;
 		padding: 36px 24px 28px;
 		overflow: hidden;
 		border-radius: 18px;
@@ -336,7 +335,7 @@
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
 		gap: 12px;
-		margin-bottom: 36px;
+		margin: 0;
 		padding: 0;
 		list-style: none;
 	}

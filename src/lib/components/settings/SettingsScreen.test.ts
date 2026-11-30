@@ -277,13 +277,13 @@ describe('SettingsScreen', () => {
 			}
 		}).body;
 
-		expect(desktop).not.toContain('Тактильный отклик (вибрация)');
+		expect(desktop).not.toContain('Тактильный отклик');
+		expect(desktop).not.toContain('Управление на Android');
 		expect(desktop).not.toContain('Поддержка Predictive Gesture');
-		expect(desktop).toContain('Продвинутые эффекты прозрачности и размытия');
-		expect(desktop).toContain('Невидимая подпись reDTF');
-		expect(desktop).toContain('Превью ссылок в соцсетях');
-		expect(desktop).toContain('Иконка приложения');
-		expect(desktop).toContain('Выбрать');
+		expect(desktop).not.toContain('data-setting-key="watermark"');
+		expect(desktop).not.toContain('data-setting-key="useSharePreview"');
+		expect(desktop).toMatch(/Внешний вид[\s\S]*?<button[^>]*class="row[^>]*>[\s\S]*?Иконка приложения[\s\S]*?data-setting-key="transparencyEffects"/);
+		expect(desktop).toContain('Продвинутые визуальные эффекты');
 
 		const androidWeb = render(SettingsScreen, {
 			props: {
@@ -294,7 +294,8 @@ describe('SettingsScreen', () => {
 			}
 		}).body;
 
-		expect(androidWeb).toContain('Тактильный отклик (вибрация)');
+		expect(androidWeb).toContain('Тактильный отклик');
+		expect(androidWeb).toContain('Управление на Android');
 		expect(androidWeb).not.toContain('Поддержка Predictive Gesture');
 		expect(androidWeb).toContain('Сеть и прокси');
 
@@ -307,7 +308,7 @@ describe('SettingsScreen', () => {
 			}
 		}).body;
 
-		expect(androidNative).toContain('Тактильный отклик (вибрация)');
+		expect(androidNative).toContain('Таптик или вибрация при различных действиях');
 		expect(androidNative).toContain('Поддержка Predictive Gesture');
 		expect(androidNative).not.toContain('(для Android)');
 		expect(androidNative).not.toContain('Сеть и прокси');
@@ -321,7 +322,7 @@ describe('SettingsScreen', () => {
 			}
 		}).body;
 
-		expect(iosNative).not.toContain('Тактильный отклик (вибрация)');
+		expect(iosNative).not.toContain('Тактильный отклик');
 		expect(iosNative).not.toContain('Поддержка Predictive Gesture');
 	});
 
@@ -349,8 +350,8 @@ describe('SettingsScreen', () => {
 		expect(body).not.toContain('Сортировать по моему рейтингу');
 		expect(body).toContain('Ширина медиа');
 		expect(body).toContain('Рекомендации под постом');
-		expect(body).toContain('Фильтрация контента');
 		expect(body).toContain('Фильтрация и стоп-слова');
+		expect(body).toMatch(/Автозапуск медиа[\s\S]*?data-setting-key="videoAutoplay"[\s\S]*?data-setting-key="gifAutoplay"/);
 	});
 
 	it('разделяет страницы «Фильтрация» и «Чёрный список»', () => {
@@ -420,10 +421,10 @@ describe('SettingsScreen', () => {
 
 		expect(body).toContain('Оценки');
 		expect(body).toContain('Реестр реакций');
-		expect(body).toContain('Настройка реакций');
+		expect(body).toContain('Вес реакций и подсчёт рейтинга');
 	});
 
-	it('рендерит Комментарии с соло-ссылкой на параметры приложения для подписи и учитывает touch-флаг', () => {
+	it('показывает переключатель подписи в Комментариях и учитывает touch-флаг', () => {
 		const { body: desktopBody } = render(SettingsScreen, {
 			props: {
 				onclose: () => {},
@@ -434,10 +435,10 @@ describe('SettingsScreen', () => {
 		});
 
 		expect(desktopBody).toContain('Голос за себя при публикации');
-		expect(desktopBody).toContain('как на Reddit');
 		expect(desktopBody).toContain('Вложенные комментарии');
 		expect(desktopBody).toContain('Виртуализация комментариев');
-		expect(desktopBody).toContain('Подпись reDTF');
+		expect(desktopBody).toMatch(/Публикация[\s\S]*?data-setting-key="autoUpvoteComments"[\s\S]*?data-setting-key="watermark"/);
+		expect(desktopBody).toContain('Невидимая подпись reDTF');
 		expect(desktopBody).not.toContain('Действия свайпа по комментарию');
 
 		const { body: tabletBody } = render(SettingsScreen, {

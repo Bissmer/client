@@ -120,13 +120,10 @@
 {/snippet}
 
 <div class="pinned-settings">
-	<SettingsGroup>
+	<SettingsGroup title="Подсайты в меню" description="{items.length} из {PINNED_SUBSITES_LIMIT}{atLimit ? ' · Открепите подсайт, чтобы добавить другой.' : ''}">
 		<SettingsRow title="Показывать в боковом меню" tag="label">
 			<SettingsSwitch checked={pinnedSubsites.value.visible} onchange={(visible) => pinnedSubsites.patch({ visible })} />
 		</SettingsRow>
-	</SettingsGroup>
-
-	<SettingsGroup title="Подсайты в меню" description="{items.length} из {PINNED_SUBSITES_LIMIT}{atLimit ? ' · Открепите подсайт, чтобы добавить другой.' : ''}">
 		{#each items as item (item.id)}
 			{@render subsiteRow(item, true)}
 		{:else}
@@ -178,7 +175,12 @@
 <style>
 	.pinned-settings {
 		--row-text-basis: 100px;
+		display: contents;
 		overflow-wrap: anywhere;
+	}
+
+	.pinned-settings > :global(.group) {
+		margin-bottom: 0;
 	}
 
 	.avatar {
