@@ -159,8 +159,8 @@ describe('voteReaction', () => {
 });
 
 describe('free vs plus reactions', () => {
-	it('разделяет бесплатные реакции (10 штук) и плюс реакции', () => {
-		expect(FREE_REACTION_IDS).toEqual([1, 2, 22, 4, 6, 3, 23, 24, 5, 9]);
+	it('разделяет бесплатные реакции (14 штук) и плюс реакции', () => {
+		expect(FREE_REACTION_IDS).toEqual([1, 2, 22, 4, 6, 3, 23, 24, 5, 38, 9, 40, 14, 33]);
 
 		for (const id of FREE_REACTION_IDS) {
 			expect(REACTIONS[id]?.isPlus).toBe(false);
@@ -174,9 +174,13 @@ describe('free vs plus reactions', () => {
 		expect(FREE_REACTION_IDS.length + PLUS_REACTION_IDS.length).toBe(allKeys.length);
 	});
 
-	it('Reactions.svelte и ReactionsSettings.svelte содержат полоски-разделители', () => {
+	it('ряд реакций и меню оценки используют общий пикер с разделителем', () => {
 		const reactionsSvelte = fs.readFileSync(path.resolve(__dirname, 'themes/dtf2022/post/Reactions.svelte'), 'utf8');
-		expect(reactionsSvelte).toContain('post-reactions__picker-divider');
+		const popupSvelte = fs.readFileSync(path.resolve(__dirname, 'themes/dtf2022/post/ReactionPopup.svelte'), 'utf8');
+		const pickerSvelte = fs.readFileSync(path.resolve(__dirname, 'themes/dtf2022/post/ReactionPicker.svelte'), 'utf8');
+		expect(reactionsSvelte).toContain('<ReactionPicker');
+		expect(popupSvelte).toContain('<ReactionPicker');
+		expect(pickerSvelte).toContain('reaction-picker__divider');
 
 		const settingsSvelte = fs.readFileSync(path.resolve(__dirname, 'components/settings/ReactionsSettings.svelte'), 'utf8');
 		expect(settingsSvelte).toContain('picks-divider');

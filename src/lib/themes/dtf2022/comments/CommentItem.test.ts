@@ -28,7 +28,7 @@ describe('CommentItem thread lines hitbox', () => {
 	it('поднимает строку с меню реакций, поповером и редактором ответа и не использует :has()', () => {
 		const svelteContent = fs.readFileSync(path.join(__dirname, 'CommentItem.svelte'), 'utf8');
 
-		expect(svelteContent).toContain("'comment-item--elevated': replying || menuOpen || pickerOpen");
+		expect(svelteContent).toContain("'comment-item--elevated': replying || menuOpen || openPickers > 0");
 		expect(svelteContent).toContain('.comment-item--elevated');
 		expect(svelteContent).not.toContain(':has(');
 		expect(svelteContent).toContain('z-index: 20');

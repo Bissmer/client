@@ -13,7 +13,7 @@ export interface ReactionConfig {
 	isPlus?: boolean;
 }
 
-// Все известные реакции. Новые реакции DTF появляются здесь; без записи реакция нейтральная и без картинки.
+// Классические реакции со своими иконками и правилами. Новые ID получают картинку из каталога DTF.
 export const REACTIONS: Record<number, ReactionConfig> = {
 	1: { url: '/reactions/1.png', name: 'Сердце', kind: 'positive', weight: 1, isPlus: false },
 	2: { url: '/reactions/2.png', name: 'Огонь', kind: 'positive', weight: 1, isPlus: false },
@@ -28,7 +28,7 @@ export const REACTIONS: Record<number, ReactionConfig> = {
 	11: { url: '/reactions/11.png', name: 'Награда', kind: 'positive', weight: 1, isPlus: true },
 	12: { url: '/reactions/12.png', name: 'Платина', kind: 'positive', weight: 1, isPlus: true },
 	13: { url: '/reactions/13.png', name: 'Гейб', kind: 'positive', weight: 1, isPlus: true },
-	14: { url: '/reactions/14.png', name: 'Нахтигалка', kind: 'neutral', weight: 1, isPlus: true },
+	14: { url: '/reactions/14.png', name: 'Нахтигалка', kind: 'neutral', weight: 1, isPlus: false },
 	15: { url: '/reactions/15.png', name: 'Волт-Бой', kind: 'positive', weight: 1, isPlus: true },
 	16: { url: '/reactions/16.png', name: 'Биг Босс', kind: 'positive', weight: 1, isPlus: true },
 	17: { url: '/reactions/17.png', name: 'Тодд Говард', kind: 'neutral', weight: 1, isPlus: true },
@@ -44,14 +44,14 @@ export const REACTIONS: Record<number, ReactionConfig> = {
 	28: { url: '/reactions/28.png', name: 'Дизлайк', kind: 'negative', weight: 1, isPlus: true },
 	29: { url: '/reactions/29.png', name: 'Губы', kind: 'neutral', weight: 1, isPlus: true },
 	31: { url: '/reactions/31.png', name: 'Баклажан', kind: 'neutral', weight: 1, isPlus: true },
-	33: { url: '/reactions/33.png', name: 'Дуров', kind: 'positive', weight: 1, isPlus: true },
+	33: { url: '/reactions/33.png', name: 'Дуров', kind: 'positive', weight: 1, isPlus: false },
 	34: { url: '/reactions/34.webp', name: 'Звезда', kind: 'positive', weight: 1, isPlus: true },
 	35: { url: '/reactions/35.webp', name: 'Медаль', kind: 'positive', weight: 1, isPlus: true },
 	36: { url: '/reactions/36.webp', name: 'Аплодисменты', kind: 'positive', weight: 1, isPlus: true },
 	37: { url: '/reactions/37.webp', name: 'Золотой кубок', kind: 'positive', weight: 1, isPlus: true },
-	38: { url: '/reactions/38.png', name: 'Ядерка', kind: 'neutral', weight: 1, isPlus: true },
+	38: { url: '/reactions/38.png', name: 'Ядерка', kind: 'neutral', weight: 1, isPlus: false },
 	39: { url: '/reactions/39.webp', name: 'Какашка', kind: 'negative', weight: 1, isPlus: true },
-	40: { url: '/reactions/40.webp', name: 'Пепе фейспалмит', kind: 'negative', weight: 1, isPlus: true },
+	40: { url: '/reactions/40.webp', name: 'Пепе фейспалмит', kind: 'negative', weight: 1, isPlus: false },
 	41: { url: '/reactions/41.webp', name: 'Пилюля', kind: 'negative', weight: 1, isPlus: true },
 	42: { url: '/reactions/42.webp', name: 'Кот танцует', kind: 'positive', weight: 1, isPlus: true },
 	43: { url: '/reactions/43.webp', name: 'Кот под лгбт', kind: 'positive', weight: 1, isPlus: true },
@@ -68,7 +68,7 @@ export const REACTIONS: Record<number, ReactionConfig> = {
 };
 
 /** Бесплатные реакции в порядке отображения в интерфейсе */
-export const FREE_REACTION_IDS: readonly number[] = [1, 2, 22, 4, 6, 3, 23, 24, 5, 9];
+export const FREE_REACTION_IDS: readonly number[] = [1, 2, 22, 4, 6, 3, 23, 24, 5, 38, 9, 40, 14, 33];
 
 /** Реакции для подписчиков DTF Plus в порядке каталога */
 export const PLUS_REACTION_IDS: readonly number[] = Object.keys(REACTIONS)

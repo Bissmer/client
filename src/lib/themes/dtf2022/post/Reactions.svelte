@@ -1,12 +1,16 @@
 <script lang="ts">
-	import type { Attachment } from 'svelte/attachments';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { fade, fly } from 'svelte/transition';
 	import type { Reactions } from '$lib/api/types';
-	import { FREE_REACTION_IDS, PLUS_REACTION_IDS, REACTIONS } from '$lib/config/reactions';
+	import { REACTIONS } from '$lib/config/reactions';
 	import { reducedMotion } from '$lib/motion';
+	import { appear, disappear } from '$lib/themes/appear';
 	import { formatNumber } from '../format';
+	import { reactionAsset } from '$lib/reactionCatalog.svelte';
+	import ReactionIcon from './ReactionIcon.svelte';
+	import ReactionPicker from './ReactionPicker.svelte';
+	import { horizontalWheel } from './reactionScroll';
 
 	let {
 		reactions,
@@ -18,15 +22,16 @@
 		/** Без обработчика реакции только показываются */
 		onreact?: (id: number) => void;
 		onopenchange?: (open: boolean) => void;
-		/** Вариант для комментария */
+		/** Плотный ряд в комментариях и результатах поиска */
 		compact?: boolean;
 	} = $props();
 
-	// Реакции без картинки в config/reactions.ts пропускаем
-	let visible = $derived(reactions?.counters.filter((c) => c.count > 0 && REACTIONS[c.id]) ?? []);
+	let visible = $derived(reactions?.counters.filter((c) => c.count > 0) ?? []);
 
 	let picking = $state(false);
 	let root = $state<HTMLElement>();
+	let row = $state<HTMLElement>();
+	let addButton = $state<HTMLButtonElement>();
 
 	/** Длительность перехода; при «уменьшить движение» в системе анимации нет */
 	const ms = (n: number) => (reducedMotion() ? 0 : n);
@@ -42,16 +47,28 @@
 		onreact?.(id);
 	}
 
-	/** Колесо мыши листает реакции по горизонтали — но только если есть куда листать */
-	const horizontalWheel: Attachment<HTMLElement> = (node) => {
-		const onWheel = (e: WheelEvent) => {
-			if (e.deltaY === 0 || node.scrollWidth <= node.clientWidth) return;
-			e.preventDefault();
-			node.scrollLeft += e.deltaY;
+	function positionPicker(panel: HTMLElement) {
+		const container = root;
+		const strip = row;
+		const trigger = addButton;
+		if (!container || !strip || !trigger) return;
+
+		const place = () => {
+			const offset = trigger.offsetLeft - strip.scrollLeft;
+			const left = Math.max(0, Math.min(offset, container.clientWidth - panel.offsetWidth));
+			const origin = Math.max(0, Math.min(panel.offsetWidth, offset + trigger.offsetWidth / 2 - left));
+			panel.style.left = `${left}px`;
+			panel.style.transformOrigin = `${origin}px top`;
 		};
-		node.addEventListener('wheel', onWheel, { passive: false });
-		return () => node.removeEventListener('wheel', onWheel);
-	};
+		place();
+		const resize = new ResizeObserver(place);
+		resize.observe(container);
+		strip.addEventListener('scroll', place, { passive: true });
+		return () => {
+			resize.disconnect();
+			strip.removeEventListener('scroll', place);
+		};
+	}
 
 	// Слушатели на window ставим только при открытом пикере, чтобы не плодить тысячи обработчиков в списке комментариев
 	$effect(() => {
@@ -76,25 +93,20 @@
 </script>
 
 <div class={['post-reactions', { 'post-reactions--compact': compact, 'post-reactions--open': picking }]} bind:this={root}>
-	<div class="post-reactions__scroll" {@attach horizontalWheel}>
+	<div class="post-reactions__scroll" bind:this={row} {@attach horizontalWheel}>
 		{#each visible as reaction (reaction.id)}
 			{@const isActive = reactions?.reactionId === reaction.id}
 			<button
 				class={['post-reaction', { 'post-reaction--active': isActive }]}
-				title={REACTIONS[reaction.id].name}
+				title={reactionAsset(reaction.id)?.name ?? `Реакция #${reaction.id}`}
 				aria-pressed={isActive}
-				onclick={() => onreact?.(reaction.id)}
+				aria-disabled={!onreact || !REACTIONS[reaction.id]}
+				onclick={() => { if (REACTIONS[reaction.id]) onreact?.(reaction.id); }}
 				animate:flip={{ duration: ms(200) }}
 				in:fade={{ duration: ms(200) }}
 				out:fade={{ duration: ms(140) }}
 			>
-				<img
-					src={REACTIONS[reaction.id].url}
-					width="20"
-					height="20"
-					alt=""
-					class="post-reaction__icon"
-				/>
+				<ReactionIcon id={reaction.id} size={20} />
 				<!-- Число сменилось: новое выезжает снизу при добавлении реакции и сверху при снятии -->
 				{#key reaction.count}
 					<span class="post-reaction__count" in:fly={{ y: isActive ? 8 : -8, duration: ms(180), easing: cubicOut }}>
@@ -109,6 +121,7 @@
 				title="Добавить реакцию"
 				aria-label="Добавить реакцию"
 				aria-expanded={picking}
+				bind:this={addButton}
 				onclick={() => setPicking(!picking)}
 			>
 				<svg height="16" width="16" class="icon" aria-hidden="true">
@@ -121,35 +134,13 @@
 	{#if picking && onreact}
 		<div
 			class="post-reactions__picker"
-			role="menu"
-			in:fade={{ duration: ms(150) }}
-			out:fade={{ duration: ms(100) }}
+			role="group"
+			aria-label="Реакции"
+			{@attach positionPicker}
+			{@attach appear('popoverIn')}
+			out:disappear|global={'popoverOut'}
 		>
-			{#each FREE_REACTION_IDS as id (id)}
-				{@const reaction = REACTIONS[id]}
-				<button
-					class={['post-reactions__pick', { 'post-reactions__pick--active': reactions?.reactionId === id }]}
-					role="menuitem"
-					aria-label={reaction.name}
-					title={reaction.name}
-					onclick={() => pick(id)}
-				>
-					<img src={reaction.url} width="24" height="24" alt="" />
-				</button>
-			{/each}
-			<div class="post-reactions__picker-divider" role="separator" aria-orientation="horizontal"></div>
-			{#each PLUS_REACTION_IDS as id (id)}
-				{@const reaction = REACTIONS[id]}
-				<button
-					class={['post-reactions__pick', { 'post-reactions__pick--active': reactions?.reactionId === id }]}
-					role="menuitem"
-					aria-label={reaction.name}
-					title={reaction.name}
-					onclick={() => pick(id)}
-				>
-					<img src={reaction.url} width="24" height="24" alt="" />
-				</button>
-			{/each}
+			<ReactionPicker active={reactions?.reactionId} onpick={pick} />
 		</div>
 	{/if}
 </div>
@@ -178,6 +169,7 @@
 		align-items: center;
 		gap: 8px;
 		overflow-x: auto;
+		overscroll-behavior-x: contain;
 		white-space: nowrap;
 		/* место под проседание таблетки при нажатии, иначе её обрежет overflow */
 		padding: 3px 4px;
@@ -228,14 +220,6 @@
 		color: #fff;
 	}
 
-	.post-reaction__icon {
-		display: block;
-		width: 20px;
-		height: 20px;
-		object-fit: contain;
-		pointer-events: none;
-	}
-
 	.post-reaction__count {
 		font-weight: 500;
 		line-height: 22px;
@@ -273,37 +257,12 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 4px;
-		width: max-content;
-		max-width: min(320px, 100%);
+		box-sizing: border-box;
+		width: min(320px, 100%);
 		padding: 8px;
 		border-radius: 16px;
 		background-color: var(--bg-card);
 		box-shadow: var(--shadow-picker);
-	}
-
-	.post-reactions__picker-divider {
-		flex-basis: 100%;
-		height: 1px;
-		margin: 4px 0;
-		background-color: var(--border-subtle-2, rgba(0, 0, 0, 0.08));
-	}
-
-	.post-reactions__pick {
-		display: flex;
-		padding: 4px;
-		border-radius: 50%;
-		cursor: pointer;
-		transition: background-color 0.15s;
-	}
-
-	.post-reactions__pick--active {
-		background-color: var(--bg-reaction-active);
-	}
-
-	@media (hover: hover) {
-		.post-reactions__pick:hover {
-			background-color: var(--bg-card-hover-2);
-		}
 	}
 
 	/* Расширенная зона нажатия реакций на мобильных / тач-экранах */
@@ -325,10 +284,6 @@
 			transform: translate(-50%, -50%);
 			min-width: max(100%, 44px);
 			min-height: 44px;
-		}
-
-		.post-reactions__pick {
-			padding: 6px;
 		}
 	}
 </style>

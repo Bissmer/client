@@ -1,13 +1,15 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import type { Reactions } from '$lib/api/types';
-	import { FREE_REACTION_IDS, PLUS_REACTION_IDS, REACTIONS } from '$lib/config/reactions';
+	import { REACTIONS } from '$lib/config/reactions';
 	import { formatNumber } from '../format';
 	import { on } from 'svelte/events';
-	import { fade } from 'svelte/transition';
-	import { reducedMotion } from '$lib/motion';
+	import { appear, disappear } from '$lib/themes/appear';
 	import { haptics } from '$lib/haptics';
 	import { claimTouch } from '$lib/contextMenu.svelte';
+	import { reactionAsset, reactionCatalog } from '$lib/reactionCatalog.svelte';
+	import ReactionIcon from './ReactionIcon.svelte';
+	import ReactionPicker from './ReactionPicker.svelte';
 
 	let {
 		reactions,
@@ -26,41 +28,45 @@
 	let right = $state(false);
 	let picking = $state(false);
 	let anchor = $state<HTMLElement>();
+	let addButton = $state<HTMLButtonElement>();
 
 	let touchTimer: ReturnType<typeof setTimeout> | undefined;
 	let touchStart: { x: number; y: number } | undefined;
 	let longPressed = false;
 	let detachTouch: (() => void) | undefined;
 
-	const ms = (n: number) => (reducedMotion() ? 0 : n);
-
 	let visibleCounters = $derived(
-		reactions?.counters.filter((c) => c.count > 0 && REACTIONS[c.id]) ?? []
+		reactions?.counters.filter((c) => c.count > 0) ?? []
 	);
+
+	$effect(() => {
+		const id = reactions?.reactionId;
+		if (id && !REACTIONS[id]) void reactionCatalog.load();
+	});
 
 	function updatePosition() {
 		if (!anchor?.isConnected) return;
 		const rect = anchor.getBoundingClientRect();
-		up = window.innerHeight - rect.bottom < (picking ? 300 : 200) && rect.top > 160;
+		up = window.innerHeight - rect.bottom < (picking ? 340 : 200) && rect.top > 160;
 		right = rect.left > window.innerWidth / 2;
 	}
 
-	function setOpen(next: boolean) {
-		if (open === next) return;
-		open = next;
-		onopenchange?.(next);
+	function reportPicker() {
+		const notify = untrack(() => onopenchange);
+		untrack(() => notify?.(true));
+		return () => notify?.(false);
 	}
 
 	function show() {
 		if (!anchor?.isConnected) return;
+		if (!open) picking = false;
 		updatePosition();
-		setOpen(true);
+		open = true;
 	}
 
 	function close() {
 		cancelTouch();
-		setOpen(false);
-		picking = false;
+		open = false;
 	}
 
 	function pick(id: number) {
@@ -71,6 +77,12 @@
 	function togglePicking() {
 		picking = !picking;
 		updatePosition();
+	}
+
+	function positionCatalog(panel: HTMLElement) {
+		if (!addButton) return;
+		const origin = addButton.offsetLeft + addButton.offsetWidth / 2 - panel.offsetLeft;
+		panel.style.transformOrigin = `${origin}px top`;
 	}
 
 	function cancelTouch() {
@@ -145,10 +157,7 @@
 		if (open && !(e.target as Element)?.closest?.('.reactions-popup')) close();
 	}
 
-	$effect(() => () => {
-		cancelTouch();
-		if (open) onopenchange?.(false);
-	});
+	$effect(() => cancelTouch);
 
 	// Слушатели на window ставим только при открытом пикере, чтобы не плодить тысячи обработчиков в списке комментариев
 	$effect(() => {
@@ -188,44 +197,29 @@
 					'post-reactions__picker reactions-popup',
 					{ 'reactions-popup--up': up, 'reactions-popup--right': right }
 				]}
-				role="menu"
+				role="group"
 				aria-label="Реакции"
-				in:fade={{ duration: ms(150) }}
-				out:fade={{ duration: ms(100) }}
+				{@attach reportPicker}
+				{@attach appear('popoverIn')}
+				out:disappear|global={'popoverOut'}
 			>
-				{#snippet picks(ids: readonly number[])}
-					{#each ids as id (id)}
-						{@const r = REACTIONS[id]}
-						<button
-							type="button"
-							class={['reactions-popup__pick', { 'reactions-popup__pick--active': reactions?.reactionId === id }]}
-							role="menuitem"
-							aria-label={r.name}
-							title={r.name}
-							onclick={() => pick(id)}
-						>
-							<img src={r.url} width="24" height="24" alt="" />
-						</button>
-					{/each}
-				{/snippet}
-
 				{#if visibleCounters.length}
 					{#each visibleCounters as item (item.id)}
 						{@const isActive = reactions?.reactionId === item.id}
-						{@const r = REACTIONS[item.id]}
 						<button
 							type="button"
 							class={['reaction-pill', { 'reaction-pill--active': isActive }]}
-							title={r.name}
+							title={reactionAsset(item.id)?.name ?? `Реакция #${item.id}`}
 							aria-pressed={isActive}
-							onclick={() => pick(item.id)}
+							aria-disabled={!REACTIONS[item.id]}
+							onclick={() => { if (REACTIONS[item.id]) pick(item.id); }}
 						>
-							<img src={r.url} width="18" height="18" alt="" />
+							<ReactionIcon id={item.id} size={18} />
 							<span class="reaction-pill__count">{formatNumber(item.count)}</span>
 						</button>
 					{/each}
 				{:else}
-					{@render picks(FREE_REACTION_IDS)}
+					<ReactionPicker active={reactions?.reactionId} onpick={pick} showCatalog={false} />
 				{/if}
 
 				<button
@@ -234,6 +228,7 @@
 					title={picking ? 'Скрыть выбор' : visibleCounters.length ? 'Добавить реакцию' : 'Все реакции'}
 					aria-label={picking ? 'Скрыть выбор' : visibleCounters.length ? 'Добавить реакцию' : 'Все реакции'}
 					aria-expanded={picking}
+					bind:this={addButton}
 					onclick={togglePicking}
 				>
 					<svg height="16" width="16" class="icon" aria-hidden="true">
@@ -242,12 +237,13 @@
 				</button>
 
 				{#if picking}
-					{#if visibleCounters.length}
-						<div class="reactions-popup__divider" role="separator"></div>
-						{@render picks(FREE_REACTION_IDS)}
-					{/if}
-					<div class="reactions-popup__divider" role="separator"></div>
-					{@render picks(PLUS_REACTION_IDS)}
+					<div class="reactions-popup__catalog" {@attach positionCatalog} {@attach appear('popoverIn')}
+						out:disappear={'popoverOut'}>
+						{#if visibleCounters.length}
+							<div class="reactions-popup__divider" role="separator"></div>
+						{/if}
+						<ReactionPicker active={reactions?.reactionId} onpick={pick} showFree={visibleCounters.length > 0} />
+					</div>
 				{/if}
 			</div>
 		{/if}
@@ -281,15 +277,18 @@
 		border-radius: 16px;
 		background-color: var(--bg-card);
 		box-shadow: var(--shadow-picker);
+		transform-origin: var(--reaction-origin-x, left) var(--reaction-origin-y, top);
 		user-select: none;
 	}
 
 	.reactions-popup--up {
+		--reaction-origin-y: bottom;
 		top: auto;
 		bottom: calc(100% + 6px);
 	}
 
 	.reactions-popup--right {
+		--reaction-origin-x: right;
 		left: auto;
 		right: 0;
 	}
@@ -320,13 +319,6 @@
 		color: #fff;
 	}
 
-	.reaction-pill img,
-	.reactions-popup__pick img {
-		display: block;
-		object-fit: contain;
-		pointer-events: none;
-	}
-
 	.reaction-pill__count {
 		font-weight: 500;
 		line-height: 20px;
@@ -354,29 +346,14 @@
 		transform: rotate(135deg);
 	}
 
-	.reactions-popup__pick {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		padding: 4px;
-		border-radius: 50%;
-		cursor: pointer;
-		transition: background-color 0.15s, transform 0.12s;
-	}
-
-	.reactions-popup__pick:hover {
-		background-color: var(--bg-card-hover-2);
-		transform: scale(1.15);
-	}
-
-	.reactions-popup__pick--active {
-		background-color: var(--bg-reaction-active);
-	}
-
 	.reactions-popup__divider {
-		flex-basis: 100%;
 		height: 1px;
-		margin: 2px 0;
+		margin: 2px 0 6px;
 		background-color: var(--border-subtle-2, rgba(0, 0, 0, 0.08));
+	}
+
+	.reactions-popup__catalog {
+		width: 100%;
+		min-width: 0;
 	}
 </style>

@@ -45,7 +45,7 @@
 	let isFiltered = $derived(!!filterMatch && !revealed);
 
 	let menuOpen = $state(false);
-	let pickerOpen = $state(false);
+	let openPickers = $state(0);
 	let complaining = $state(false);
 	let showBadgeModal = $state(false);
 
@@ -75,7 +75,7 @@
 	const thumbEls: Record<string, HTMLImageElement | undefined> = {};
 	let score = $derived(votesOf(item));
 	let onreact = $derived(item.sourceId === 'dtf' ? (id: number) => toggleCommentReaction(item, id, onpatch) : undefined);
-	const onopenchange = (open: boolean) => (pickerOpen = open);
+	const onopenchange = (open: boolean) => { openPickers += open ? 1 : -1; };
 
 	let menuItems = $derived([
 		...(hasPost ? [{ value: 'copy' as const, label: 'Копировать ссылку', icon: 'v_link' }] : []),
@@ -127,7 +127,7 @@
 		</article>
 	{/if}
 {:else}
-	<article class={['comment-card', { 'comment-card--elevated': menuOpen || pickerOpen }]}>
+	<article class={['comment-card', { 'comment-card--elevated': menuOpen || openPickers > 0 }]}>
 		{#if postPath && item.postTitle}
 			<a class="comment-card__post-title" href={postPath} onclick={(e) => openPost(e, post)} use:preloadIntent={post}>{item.postTitle}</a>
 		{/if}

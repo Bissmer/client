@@ -1,6 +1,6 @@
 import type { Likes, Reactions } from '$lib/api/types';
 import { ruleOf, voteReaction } from '$lib/storage/reactions.svelte';
-import { REACTIONS } from '$lib/config/reactions';
+import { reactionAsset } from '$lib/reactionCatalog.svelte';
 
 /*
  * Лайков и дизлайков на DTF больше нет, только реакции. «Оценка» поста или комментария строится из них
@@ -85,7 +85,7 @@ export function nextVoteReactionId(reactions: Reactions | undefined, sign: 1 | -
 /** Иконка реакции, если поставлена отличная от основной (лайк/дизлайк) */
 export function customVoteIconOf(reactions: Reactions | undefined, sign: 1 | -1) {
 	const id = nextVoteReactionId(reactions, sign);
-	return id !== voteReaction(sign) ? REACTIONS[id] : undefined;
+	return id !== voteReaction(sign) ? reactionAsset(id) : undefined;
 }
 
 /**

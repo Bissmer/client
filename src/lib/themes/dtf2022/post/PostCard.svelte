@@ -64,7 +64,8 @@
 	let onreact = $derived(post.sourceId === 'dtf' ? (id: number) => reactToPost(post, id) : undefined);
 	let showReposts = $state(false);
 	let headerOverlay = $state(false);
-	let pickerOpen = $state(false);
+	let openPickers = $state(0);
+	const onopenchange = (open: boolean) => { openPickers += open ? 1 : -1; };
 	let embedOverlay = $state(false);
 	// Карточка далеко от экрана: картинки и видео сняты, заглушка держит место
 	let near = $state(true);
@@ -99,7 +100,7 @@
 {/snippet}
 
 <article
-	class={['feed-item', { 'feed-item--embed': embed, 'feed-item--elevated': !embed && (headerOverlay || pickerOpen || embedOverlay || showReposts) }]}
+	class={['feed-item', { 'feed-item--embed': embed, 'feed-item--elevated': !embed && (headerOverlay || openPickers > 0 || embedOverlay || showReposts) }]}
 	{@attach embed ? undefined : nearViewport((value) => (near = value))}
 >
 	<div class={['post-card', { 'post-card--embed': embed }]}>
@@ -144,7 +145,7 @@
 		{#if !embed}
 			{#if votes === 'reactions'}
 				<div class={['post-block', { 'post-inactive': draft }]} inert={draft}>
-					<Reactions reactions={post.reactions} {onreact} onopenchange={(v) => (pickerOpen = v)} />
+					<Reactions reactions={post.reactions} {onreact} {onopenchange} />
 				</div>
 			{/if}
 
@@ -158,7 +159,7 @@
 							active={score.myVote === 1}
 							reactions={post.reactions}
 							{onreact}
-							onopenchange={(v) => (pickerOpen = v)}
+							{onopenchange}
 							onclick={() => votePost(post, 1)}
 						/>
 					{/if}
@@ -200,7 +201,7 @@
 							reactions={post.reactions}
 							onvote={(sign) => votePost(post, sign)}
 							{onreact}
-							onopenchange={(v) => (pickerOpen = v)}
+							{onopenchange}
 						/>
 					</div>
 				{/if}

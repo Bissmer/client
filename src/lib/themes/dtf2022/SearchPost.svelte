@@ -17,7 +17,7 @@
 
 	let { post: rawPost }: { post: Post } = $props();
 
-	let elevated = $state(false);
+	let openPickers = $state(0);
 	let votes = $derived(themeSettings.votes);
 	let arrows = $derived(votes === 'rating');
 	let arrowsLeft = $derived(arrows && themeSettings.arrowsSide === 'left');
@@ -30,7 +30,7 @@
 	let commentsPath = $derived(resolve(getPostPath(post, 'comments') as any));
 	let onreact = $derived(post.sourceId === 'dtf' ? (id: number) => reactToPost(post, id) : undefined);
 	const onopenchange = (open: boolean) => {
-		elevated = open;
+		openPickers += open ? 1 : -1;
 	};
 
 	/** Картинка первого медиа-блока записи для превью справа */
@@ -56,7 +56,7 @@
 	{/if}
 {/snippet}
 
-<article class={['search-simple', { 'search-simple--elevated': elevated }]}>
+<article class={['search-simple', { 'search-simple--elevated': openPickers > 0 }]}>
 	<a
 		class="search-simple__link"
 		href={postPath}

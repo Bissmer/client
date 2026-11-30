@@ -143,7 +143,8 @@
 
 	// Меню комментария: что можно править, сервер говорит при открытии
 	let menuOpen = $state(false);
-	let pickerOpen = $state(false);
+	let openPickers = $state(0);
+	const onopenchange = (open: boolean) => { openPickers += open ? 1 : -1; };
 	let canEdit = $state(false);
 	let menuItems = $derived([
 		{ value: 'copy' as const, label: 'Копировать ссылку', icon: 'v_link', group: 'content' },
@@ -219,7 +220,7 @@
 			reactions={comment.reactions}
 			onvote={rate}
 			onreact={react}
-			onopenchange={(v) => (pickerOpen = v)}
+			{onopenchange}
 		/>
 	</div>
 {/snippet}
@@ -262,7 +263,7 @@
 		{
 			'comment-item--reply': row.level > 1,
 			'comment-item--pinned': comment.isPinned && themeSettings.pinnedBackground,
-			'comment-item--elevated': replying || menuOpen || pickerOpen
+			'comment-item--elevated': replying || menuOpen || openPickers > 0
 		}
 	]}
 	style:--level={row.level}
@@ -584,7 +585,7 @@
 			<!-- Реакции принимаются у замороженных и скрытых баном, у удалённых сервер отвечает 404 -->
 			{#if !comment.isRemoved}
 				{#if votes === 'reactions'}
-					<Reactions compact reactions={comment.reactions} onreact={react} onopenchange={(v) => (pickerOpen = v)} />
+					<Reactions compact reactions={comment.reactions} onreact={react} {onopenchange} />
 				{:else if votes === 'likes'}
 					<PostButton
 						kind="like"
@@ -593,7 +594,7 @@
 						active={score.myVote === 1}
 						reactions={comment.reactions}
 						onreact={react}
-						onopenchange={(v) => (pickerOpen = v)}
+						{onopenchange}
 						onclick={() => rate(1)}
 					/>
 				{/if}

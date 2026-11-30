@@ -3,13 +3,13 @@
 	import { api } from '$lib/api/index.svelte';
 	import type { Comment } from '$lib/api/types';
 	import { getLeonardoUrl } from '$lib/api/utils';
-	import { REACTIONS } from '$lib/config/reactions';
 	import { openTop } from '$lib/navigation';
 	import { votesOf } from '$lib/reactions';
 	import { isUserHidden, matchCommentFilter } from '$lib/storage/filter.svelte';
 	import { parseCommentText } from '../../dtf2022/comments/commentText';
 	import { formatDonation } from '../../dtf2022/comments/donation';
 	import { formatNumber } from '../../dtf2022/format';
+	import ReactionIcon from '../../dtf2022/post/ReactionIcon.svelte';
 	import { themeSettings } from '../themeSettings.svelte';
 	import BlogRow from './BlogRow.svelte';
 	import LiveWidget from './LiveWidget.svelte';
@@ -149,12 +149,12 @@
 {#snippet score(comment: Comment)}
 	{@const votes = votesOf(comment)}
 	{#if themeSettings.votes === 'reactions'}
-		{@const reactions = (comment.reactions?.counters ?? []).filter((counter) => counter.count > 0 && REACTIONS[counter.id]).toSorted((a, b) => b.count - a.count)}
+		{@const reactions = (comment.reactions?.counters ?? []).filter((counter) => counter.count > 0).toSorted((a, b) => b.count - a.count)}
 		{@const total = reactions.reduce((sum, counter) => sum + counter.count, 0)}
 		{#if total}
 			<span class="right-bar__score">
 				{#each reactions.slice(0, 3) as counter (counter.id)}
-					<img src={REACTIONS[counter.id].url} alt={REACTIONS[counter.id].name} width="16" height="16" />
+					<span class="right-bar__reaction"><ReactionIcon id={counter.id} size={16} labeled /></span>
 				{/each}
 				{formatNumber(total)}
 			</span>
@@ -223,7 +223,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	.right-bar__score img:last-of-type {
+	.right-bar__reaction:last-of-type {
 		margin-right: 2px;
 	}
 
