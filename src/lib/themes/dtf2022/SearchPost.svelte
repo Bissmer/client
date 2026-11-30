@@ -87,7 +87,7 @@
 		{/if}
 		<div class={['search-simple__footer', { 'search-simple__footer--arrows': arrows, 'search-simple__footer--arrows-left': arrowsLeft }]}>
 			{#if votes === 'reactions'}
-				<Reactions compact reactions={post.reactions} {onreact} {onopenchange} />
+				<Reactions compact collapseOverflow reactions={post.reactions} {onreact} {onopenchange} />
 				{@render commentsButton()}
 			{:else if votes === 'likes'}
 				<PostButton

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { fade, fly } from 'svelte/transition';
@@ -7,6 +8,7 @@
 	import { reducedMotion } from '$lib/motion';
 	import { appear, disappear } from '$lib/themes/appear';
 	import { formatNumber } from '../format';
+	import { themeSettings } from '../themeSettings.svelte';
 	import { reactionAsset } from '$lib/reactionCatalog.svelte';
 	import ReactionIcon from './ReactionIcon.svelte';
 	import ReactionPicker from './ReactionPicker.svelte';
@@ -16,7 +18,8 @@
 		reactions,
 		onreact,
 		onopenchange,
-		compact = false
+		compact = false,
+		collapseOverflow = !compact
 	}: {
 		reactions?: Reactions;
 		/** Без обработчика реакции только показываются */
@@ -24,11 +27,18 @@
 		onopenchange?: (open: boolean) => void;
 		/** Плотный ряд в комментариях и результатах поиска */
 		compact?: boolean;
+		collapseOverflow?: boolean;
 	} = $props();
 
+	const REACTION_LIMIT = 8;
+	let expanded = $state(false);
+	let wrap = $derived(collapseOverflow && themeSettings.collapsePostReactions);
 	let visible = $derived(reactions?.counters.filter((c) => c.count > 0) ?? []);
+	let overflow = $derived(wrap ? Math.max(0, visible.length - REACTION_LIMIT) : 0);
+	let shown = $derived(overflow && !expanded ? visible.slice(0, REACTION_LIMIT) : visible);
 
 	let picking = $state(false);
+	let pickerPanel = $state<HTMLElement>();
 	let root = $state<HTMLElement>();
 	let row = $state<HTMLElement>();
 	let addButton = $state<HTMLButtonElement>();
@@ -36,14 +46,15 @@
 	/** Длительность перехода; при «уменьшить движение» в системе анимации нет */
 	const ms = (n: number) => (reducedMotion() ? 0 : n);
 
-	function setPicking(next: boolean) {
-		if (picking === next) return;
-		picking = next;
-		onopenchange?.(next);
+	// Карточка остаётся над соседями до удаления панели после анимации.
+	function reportPicker() {
+		const notify = untrack(() => onopenchange);
+		untrack(() => notify?.(true));
+		return () => notify?.(false);
 	}
 
 	function pick(id: number) {
-		setPicking(false);
+		picking = false;
 		onreact?.(id);
 	}
 
@@ -74,10 +85,10 @@
 	$effect(() => {
 		if (!picking) return;
 		const onOutsideClick = (e: MouseEvent) => {
-			if (!root?.contains(e.target as Node)) setPicking(false);
+			if (!root?.contains(e.target as Node)) picking = false;
 		};
 		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') setPicking(false);
+			if (e.key === 'Escape') picking = false;
 		};
 		window.addEventListener('click', onOutsideClick);
 		window.addEventListener('keydown', onKeyDown);
@@ -86,35 +97,41 @@
 			window.removeEventListener('keydown', onKeyDown);
 		};
 	});
-
-	$effect(() => () => {
-		if (picking) onopenchange?.(false);
-	});
 </script>
 
-<div class={['post-reactions', { 'post-reactions--compact': compact, 'post-reactions--open': picking }]} bind:this={root}>
-	<div class="post-reactions__scroll" bind:this={row} {@attach horizontalWheel}>
-		{#each visible as reaction (reaction.id)}
+<div class={['post-reactions', { 'post-reactions--compact': compact, 'post-reactions--open': pickerPanel }]} bind:this={root}>
+	<div class={['post-reactions__scroll', { 'post-reactions__scroll--wrap': wrap }]} bind:this={row} {@attach horizontalWheel}>
+		{#each shown as reaction (reaction.id)}
 			{@const isActive = reactions?.reactionId === reaction.id}
-			<button
-				class={['post-reaction', { 'post-reaction--active': isActive }]}
-				title={reactionAsset(reaction.id)?.name ?? `Реакция #${reaction.id}`}
-				aria-pressed={isActive}
-				aria-disabled={!onreact || !REACTIONS[reaction.id]}
-				onclick={() => { if (REACTIONS[reaction.id]) onreact?.(reaction.id); }}
+			<div
+				class="post-reaction__item"
 				animate:flip={{ duration: ms(200) }}
-				in:fade={{ duration: ms(200) }}
 				out:fade={{ duration: ms(140) }}
 			>
-				<ReactionIcon id={reaction.id} size={20} />
-				<!-- Число сменилось: новое выезжает снизу при добавлении реакции и сверху при снятии -->
-				{#key reaction.count}
-					<span class="post-reaction__count" in:fly={{ y: isActive ? 8 : -8, duration: ms(180), easing: cubicOut }}>
-						{formatNumber(reaction.count)}
-					</span>
-				{/key}
-			</button>
+				<button
+					class={['post-reaction', { 'post-reaction--active': isActive }]}
+					title={reactionAsset(reaction.id)?.name ?? `Реакция #${reaction.id}`}
+					aria-pressed={isActive}
+					aria-disabled={!onreact || !REACTIONS[reaction.id]}
+					onclick={() => { if (REACTIONS[reaction.id]) onreact?.(reaction.id); }}
+					in:fade={{ duration: ms(200) }}
+				>
+					<ReactionIcon id={reaction.id} size={20} />
+					<!-- Число сменилось: новое выезжает снизу при добавлении реакции и сверху при снятии -->
+					{#key reaction.count}
+						<span class="post-reaction__count" in:fly={{ y: isActive ? 8 : -8, duration: ms(180), easing: cubicOut }}>
+							{formatNumber(reaction.count)}
+						</span>
+					{/key}
+				</button>
+			</div>
 		{/each}
+		{#if overflow}
+			<button type="button" class="post-reaction post-reaction--more" aria-expanded={expanded}
+				onclick={() => (expanded = !expanded)}>
+				{expanded ? 'Свернуть' : `Ещё ${formatNumber(overflow)}`}
+			</button>
+		{/if}
 		{#if onreact}
 			<button
 				class={['post-reaction', 'post-reaction--add', { 'post-reaction--open': picking }]}
@@ -122,7 +139,7 @@
 				aria-label="Добавить реакцию"
 				aria-expanded={picking}
 				bind:this={addButton}
-				onclick={() => setPicking(!picking)}
+				onclick={() => (picking = !picking)}
 			>
 				<svg height="16" width="16" class="icon" aria-hidden="true">
 					<use href="#v_plus"></use>
@@ -136,6 +153,8 @@
 			class="post-reactions__picker"
 			role="group"
 			aria-label="Реакции"
+			bind:this={pickerPanel}
+			{@attach reportPicker}
 			{@attach positionPicker}
 			{@attach appear('popoverIn')}
 			out:disappear|global={'popoverOut'}
@@ -180,6 +199,19 @@
 
 	.post-reactions__scroll::-webkit-scrollbar {
 		display: none;
+	}
+
+	.post-reactions__scroll--wrap {
+		flex-wrap: wrap;
+		overflow: visible;
+	}
+
+	/* Svelte фиксирует позицию при уходе. Начало координат должно оставаться на месте при смене высоты ряда. */
+	.post-reaction__item {
+		display: flex;
+		flex: none;
+		top: 0;
+		left: 0;
 	}
 
 	/* Реакция — таблетка: иконка и число на светлой подложке; поставленная залита синим с белым числом */
@@ -227,6 +259,10 @@
 		position: relative;
 		top: 0.5px;
 		font-variant-numeric: tabular-nums;
+	}
+
+	.post-reaction--more {
+		padding-inline: 11px;
 	}
 
 	/* Кнопка «добавить»: круглая, плюс поворачивается в крестик, пока открыта панель */

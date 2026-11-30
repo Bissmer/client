@@ -13,6 +13,9 @@ export const themeSettings = {
 	get votes(): VotesStyle {
 		return activeThemeSettings().value.votes as VotesStyle;
 	},
+	get collapsePostReactions(): boolean {
+		return activeThemeSettings().value.reactionOverflow === 'more';
+	},
 	/** Сторона стрелок оценки: в футере поста и в строке действий комментария */
 	get arrowsSide(): 'left' | 'right' {
 		return activeThemeSettings().value.arrowsSide as 'left' | 'right';

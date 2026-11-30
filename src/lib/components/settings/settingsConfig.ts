@@ -518,7 +518,7 @@ const THEME_GROUP_KEYS = {
 	rightBar: new Set(['rightBar', 'rightBarTopBlogs', 'rightBarPopularComments', 'liveEnabled', 'liveContent', 'liveCollapsed']),
 	mobileBar: new Set(['mobileBarBlur', 'mobileBarFloating']),
 	content: new Set(['centeredLayout', 'floatingContent','floatingActions', 'contentWidth', 'postMediaWidth', 'repostsView']),
-	votes: new Set(['votes', 'arrowsSide', 'arrowsOrder']),
+	votes: new Set(['votes', 'arrowsSide', 'arrowsOrder', 'reactionOverflow']),
 	editor: new Set(['editorFullscreen']),
 	comment: new Set(['pinnedBackground', 'swipeColumn']),
 	app: new Set(['transparencyEffects']),

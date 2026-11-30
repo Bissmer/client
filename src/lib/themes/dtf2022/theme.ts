@@ -25,6 +25,18 @@ export default defineTheme({
 			]
 		},
 		{
+			key: 'reactionOverflow',
+			type: 'radio',
+			title: 'Много реакций на посте',
+			description: 'Как показывать длинный ряд реакций под постом.',
+			default: 'scroll',
+			dependsOn: { key: 'votes', value: 'reactions' },
+			options: [
+				{ value: 'scroll', title: 'Все с прокруткой' },
+				{ value: 'more', title: 'Сворачивать в «Ещё»' }
+			]
+		},
+		{
 			key: 'arrowsSide',
 			type: 'radio',
 			title: 'Стрелки оценки',
