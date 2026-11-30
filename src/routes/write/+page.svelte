@@ -1,14 +1,7 @@
-<script>
-	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
-	import { openOverlay } from '$lib/navigation';
-
-	// Редактор — оверлей поверх ленты. По прямой ссылке /write сначала открываем ленту, потом редактор
-	onMount(async () => {
-		await goto(resolve('/'), { replace: true });
-		openOverlay({ type: 'editor' });
-	});
+<script lang="ts">
+	import LinkedModal from '$lib/components/overlays/LinkedModal.svelte';
+	import type { PageProps } from './$types';
+	let { data }: PageProps = $props();
 </script>
 
-<p>Загрузка редактора...</p>
+<LinkedModal modal={data.linkedModal} />

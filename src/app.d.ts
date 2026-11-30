@@ -6,7 +6,10 @@ declare global {
 	namespace App {
 		// interface Error {}
 		// interface Locals {}
-		// interface PageData {}
+		interface PageData {
+			/** Окно, которое маршрут по прямой ссылке открывает поверх ленты */
+			linkedModal?: OverlayData;
+		}
 
 		/**
 		 * Оверлей поверх ленты. Что открыть и с какими данными. Новый тип оверлея описывается здесь,

@@ -1,12 +1,7 @@
-<script>
-	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
-	import { openOverlay } from '$lib/navigation';
-
-	// Окно поддержки — оверлей поверх ленты. По прямой ссылке /support сначала открываем ленту, потом окно
-	onMount(async () => {
-		await goto(resolve('/'), { replace: true });
-		openOverlay({ type: 'support' });
-	});
+<script lang="ts">
+	import LinkedModal from '$lib/components/overlays/LinkedModal.svelte';
+	import type { PageProps } from './$types';
+	let { data }: PageProps = $props();
 </script>
+
+<LinkedModal modal={data.linkedModal} />

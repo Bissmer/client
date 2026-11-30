@@ -61,6 +61,9 @@
 	let SettingsComp = $state<typeof import('$lib/components/SettingsOverlay.svelte').default>();
 	const loadSettings = () => loadSettingsOverlay().then((m) => void (SettingsComp = m.default));
 
+	const startupModal = untrack(() => page.data.linkedModal?.type);
+	const { promise: startupModalReady, resolve: markStartupModalReady } = Promise.withResolvers<void>();
+
 	// Компонент темы, который окно должно загрузить до показа (иначе оно мелькает спиннером)
 	const MODAL_COMPONENT: Partial<Record<App.OverlayData['type'], keyof ThemeComponents>> = {
 		login: 'LoginModal',
@@ -523,9 +526,11 @@
 		const welcomeImport = setupCompleted.value ? undefined : import('$lib/components/Welcome.svelte');
 		(async () => {
 			if (welcomeImport) await introDone();
-			// Под заставкой должна быть готовая лента, а не спиннеры; пока она грузится, заставка играет индикатор загрузки.
-			// Окно смены прокси лежит под заставкой, а лента может ждать выбора в нём: тогда ленту не ждём
-			await holdSplash(page.route.id === '/' && !proxyChangeNotice.items ? pageReady() : nextPaint());
+			// Если нужен выбор прокси, сначала показываем его: запросы приложения могут ждать ответа.
+			const ready = proxyChangeNotice.items ? nextPaint()
+				: startupModal ? startupModalReady.then(nextPaint)
+				: page.route.id === '/' ? pageReady() : nextPaint();
+			await holdSplash(ready);
 			if (!welcomeImport) {
 				await hideSplash();
 				return onLaunched();
@@ -640,7 +645,12 @@
 
 	{#each overlays as overlay, index (overlay.id)}
 		{#if overlay.presentation === 'modal'}
-			<ModalShell {index} preload={MODAL_COMPONENT[overlay.type]} load={overlay.type === 'settings' ? loadSettings : undefined}>
+			<ModalShell
+				{index}
+				preload={MODAL_COMPONENT[overlay.type]}
+				load={overlay.type === 'settings' ? loadSettings : undefined}
+				onready={overlay.type === startupModal ? markStartupModalReady : undefined}
+			>
 				{@render overlayContent(overlay, 0)}
 			</ModalShell>
 		{:else if overlay.presentation === 'fullscreen'}

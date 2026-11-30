@@ -14,7 +14,13 @@
 	 * Если окно не готово за SPINNER_DELAY, на подложке появляется спиннер.
 	 * Анимации окна берутся из motion активной темы (см. docs/architecture/motion.md).
 	 */
-	let { index, preload, load, children }: { index: number; preload?: keyof ThemeComponents; load?: () => Promise<unknown>; children: Snippet } = $props();
+	let { index, preload, load, onready, children }: {
+		index: number;
+		preload?: keyof ThemeComponents;
+		load?: () => Promise<unknown>;
+		onready?: () => void;
+		children: Snippet;
+	} = $props();
 
 	const SPINNER_DELAY = 300;
 
@@ -33,6 +39,7 @@
 			ready = true;
 			await tick();
 			if (body) modalShow(body);
+			onready?.();
 		})();
 		return () => clearTimeout(timer);
 	});

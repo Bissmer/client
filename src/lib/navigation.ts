@@ -200,6 +200,12 @@ export function getSidebarActive(): { feed?: FeedName; profileId?: string } {
 	return {};
 }
 
+/** Заменить временную страницу лентой и открыть окно поверх неё */
+export async function openLinkedModal(overlay: App.OverlayData) {
+	await goto(resolve('/'), { replace: true });
+	return openOverlay(overlay);
+}
+
 /** Открыть оверлей поверх текущего экрана */
 export function openOverlay(overlay: App.OverlayData, origin?: EventTarget | null) {
 	if (overlay.type === 'post') {
