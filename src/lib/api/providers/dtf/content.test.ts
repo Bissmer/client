@@ -17,6 +17,30 @@ const session: Session = {
 	refreshExpTimestamp: Math.floor(Date.now() / 1000) + 7200
 };
 
+it('загружает бейджи и реакции одним запросом к v2.12 и повторяет его после ошибки', async () => {
+	const request = vi.mocked(fetchWithAuth);
+	request.mockClear().mockRejectedValueOnce(new Error('Сетевая ошибка')).mockResolvedValueOnce(Response.json({
+		result: {
+			badges: [{ id: 'badge', type: 'plus', staticUuid: 'badge-image' }],
+			reactions: [
+				{
+					id: 410, staticUuid: '00000000-0000-0000-0000-000000000001',
+					meta: { category: { id: 'cats', title: 'Коты' }, tags: ['кот'], usageIndex: 7 }
+				},
+				{ id: 411, staticUuid: 'https://example.com/image' }
+			]
+		}
+	}));
+	await expect(dtfApiProvider.getReactionCatalog()).rejects.toThrow('Сетевая ошибка');
+	const [badges, reactions] = await Promise.all([dtfApiProvider.getBadges(), dtfApiProvider.getReactionCatalog()]);
+	expect(badges.map(({ id }) => id)).toEqual(['badge']);
+	expect(reactions).toEqual([{
+		id: 410, url: 'https://leonardo.osnova.io/00000000-0000-0000-0000-000000000001/-/scale_crop/64x64/-/format/webp/',
+		category: { id: 'cats', title: 'Коты' }, tags: ['кот'], usageIndex: 7
+	}]);
+	expect(request.mock.calls).toEqual([['https://api.dtf.ru/v2.12/assets'], ['https://api.dtf.ru/v2.12/assets']]);
+});
+
 describe('deletePost', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();

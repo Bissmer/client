@@ -1,4 +1,4 @@
-import type { Badge, Checkmark, Comment, CommentEditorState, CommentMedia, CurrentUser, DonationAccount, IgnoredSubsite, Likes, LiveComment, LiveMedia, LiveMediaType, MentionUser, Notification, NotificationPart, Post, Profile, ProfileListItem, QuizResult, Reactions, SearchSubsite, User, TopBlog } from '../../types';
+import type { Badge, Checkmark, Comment, CommentEditorState, CommentMedia, CurrentUser, DonationAccount, IgnoredSubsite, Likes, LiveComment, LiveMedia, LiveMediaType, MentionUser, Notification, NotificationPart, Post, Profile, ProfileListItem, QuizResult, ReactionAsset, Reactions, SearchSubsite, User, TopBlog } from '../../types';
 import { communityOf, getLeonardoUrl, isAnimatedMedia } from '../../utils';
 import { embedToPost } from '../../embed';
 import { extractWatermark } from '$lib/watermark';
@@ -55,6 +55,26 @@ export function mapBadges(raw: any): Badge[] {
 	return (Array.isArray(raw) ? raw : [])
 		.filter((badge) => badge?.id && badge.staticUuid && BADGE_TYPES.includes(badge.type))
 		.map((badge) => ({ id: badge.id, type: badge.type, url: getLeonardoUrl(badge.staticUuid, { width: 64 }) }));
+}
+
+export function mapReactionCatalog(raw: unknown): ReactionAsset[] {
+	if (!Array.isArray(raw)) return [];
+	const assets = new Map<number, ReactionAsset>();
+	for (const item of raw) {
+		if (!Number.isSafeInteger(item?.id) || item.id <= 0 || typeof item.staticUuid !== 'string'
+			|| !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(item.staticUuid)) continue;
+		const { category, tags, usageIndex } = item.meta ?? {};
+		assets.set(item.id, {
+			id: item.id,
+			url: getLeonardoUrl(item.staticUuid, { scale_crop: '64x64' }),
+			category: typeof category?.id === 'string' && typeof category?.title === 'string'
+				? { id: category.id, title: category.title }
+				: undefined,
+			tags: Array.isArray(tags) ? tags.filter((tag: unknown) => typeof tag === 'string' && tag.trim()) : [],
+			usageIndex: Number.isFinite(usageIndex) ? usageIndex : 0
+		});
+	}
+	return [...assets.values()];
 }
 
 export function mapProfileListItem(subsite: any): ProfileListItem {

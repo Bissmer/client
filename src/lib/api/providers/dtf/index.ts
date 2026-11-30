@@ -25,6 +25,7 @@ import type {
 	ProfileListItem,
 	ProfileSorting,
 	QuizResult,
+	ReactionAsset,
 	Reactions,
 	RealtimeCommentEvent,
 	RealtimeLiveEvent,
@@ -50,7 +51,7 @@ import { authStorage } from '$lib/storage/auth.svelte';
 import { addWatermark } from '$lib/watermark';
 import { settings } from '$lib/storage/settings.svelte';
 import { login, loginByToken } from './auth';
-import { mapBadges, mapComment, mapCurrentUser, mapDonationAccount, mapEntryToPost, mapIgnoredSubsite, mapLiveComment, mapMentionUser, mapNotification, mapProfile, mapProfileListItem, mapQuizResult, mapReactions, mapSearchSnippet, mapSearchSubsite, mapTopBlog } from './mappers';
+import { mapBadges, mapComment, mapCurrentUser, mapDonationAccount, mapEntryToPost, mapIgnoredSubsite, mapLiveComment, mapMentionUser, mapNotification, mapProfile, mapProfileListItem, mapQuizResult, mapReactionCatalog, mapReactions, mapSearchSnippet, mapSearchSubsite, mapTopBlog } from './mappers';
 import { parseNotificationRealtimeEvent, subscribeChannel, subscribeDtfComments, subscribeDtfLive } from './realtime';
 
 /**
@@ -100,6 +101,23 @@ async function resultOf(response: Response, fallback: string): Promise<any> {
 	const json = await response.json();
 	if (json.error) throw new Error(json.message?.text || json.message || fallback);
 	return json.result;
+}
+
+let assetsRequest: Promise<{ badges: Badge[]; reactions: ReactionAsset[] }> | undefined;
+
+/** Бейджи и реакции приходят одним публичным каталогом; запрос общий на сессию. */
+function getAssets() {
+	return assetsRequest ??= (async () => {
+		const response = await fetchWithAuth(`${apiV('2.12')}/assets`);
+		const result = await resultOf(response, 'Не удалось загрузить каталог DTF');
+		if (!result || !Array.isArray(result.badges) || !Array.isArray(result.reactions)) {
+			throw new Error('Некорректный каталог DTF');
+		}
+		return { badges: mapBadges(result.badges), reactions: mapReactionCatalog(result.reactions) };
+	})().catch((error) => {
+		assetsRequest = undefined;
+		throw error;
+	});
 }
 
 /** Вложение комментария в виде, который ждёт DTF: те же поля, что у media комментария; файлам — плюс служебные */
@@ -544,8 +562,11 @@ export const dtfApiProvider = {
 	},
 
 	async getBadges(): Promise<Badge[]> {
-		const response = await fetchWithAuth(`${apiV('2.9')}/assets`);
-		return mapBadges((await resultOf(response, 'Не удалось загрузить бейджи')).badges);
+		return (await getAssets()).badges;
+	},
+
+	async getReactionCatalog(): Promise<ReactionAsset[]> {
+		return (await getAssets()).reactions;
 	},
 
 	/**

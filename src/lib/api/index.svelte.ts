@@ -359,6 +359,7 @@ export const api = {
 	voteQuiz: dtfApiProvider.voteQuiz,
 	getCommentControls: dtfApiProvider.getCommentControls,
 	getBadges: dtfApiProvider.getBadges,
+	getReactionCatalog: dtfApiProvider.getReactionCatalog,
 	complain: dtfApiProvider.complain,
 	createDonation: dtfApiProvider.createDonation,
 	setCommentsSubscription: dtfApiProvider.setCommentsSubscription,

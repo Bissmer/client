@@ -164,6 +164,14 @@ export interface Reactions {
 	reactionId: number;
 }
 
+export interface ReactionAsset {
+	id: number;
+	url: string;
+	tags: string[];
+	category?: { id: string; title: string };
+	usageIndex: number;
+}
+
 /** Результат опроса (блок quiz); ключи items — id вариантов из данных блока */
 export interface QuizResult {
 	items: Record<string, { count: number; total: number; percentage: number; isWinner: boolean }>;
@@ -640,6 +648,7 @@ export interface ApiProvider {
 	getCommentControls?(commentId: number): Promise<CommentControls>;
 	/** Каталог бейджей DTF; публичный, не зависит от входа */
 	getBadges?(): Promise<Badge[]>;
+	getReactionCatalog?(): Promise<ReactionAsset[]>;
 	complain?(kind: 'post' | 'comment', id: number, reasonId: number): Promise<void>;
 	/** Комментарий с донатом появляется после оплаты; отвечает ссылкой на оплату */
 	createDonation?(postId: number, text: string, replyTo: number | undefined, media: CommentMedia[], amount: number): Promise<string>;

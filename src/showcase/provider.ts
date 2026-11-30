@@ -25,6 +25,7 @@ const methods: Partial<typeof dtfApiProvider> = {
 		return { ...user, sourceId: 'dtf' };
 	},
 	getBadges: async () => [],
+	getReactionCatalog: async () => [],
 	getNotifications: async () => [],
 	getNotificationsUnreadCount: async () => 0,
 	getRecommendations: async () => page([]),
