@@ -39,10 +39,12 @@ export const BLUEPRINTS = {
 		variant: 'В ленте',
 		component: 'PostCardPreview',
 		callouts: [
-			{ key: 'contentWidth', side: 'left' },
+			{ key: 'plusBadges', side: 'left' },
 			{ key: 'remarkView', side: 'left' },
+			{ key: 'postMediaWidth', side: 'left' },
 			{ key: 'feedMediaClick', side: 'left' },
 			{ key: 'repostsView', side: 'left' },
+			{ key: 'contentWidth', side: 'right' },
 			{ key: 'votes', side: 'right' },
 			{ key: 'arrowsSide', side: 'right' },
 			{ key: 'arrowsOrder', side: 'right' }
@@ -53,10 +55,11 @@ export const BLUEPRINTS = {
 		variant: 'В посте',
 		component: 'PostPagePreview',
 		callouts: [
-			{ key: 'contentWidth', side: 'left' },
 			{ key: 'floatingContent', side: 'left' },
+			{ key: 'plusBadges', side: 'left' },
 			{ key: 'postMediaWidth', side: 'left' },
 			{ key: 'repostsView', side: 'left' },
+			{ key: 'contentWidth', side: 'right' },
 			{ key: 'votes', side: 'right' },
 			{ key: 'arrowsSide', side: 'right' },
 			{ key: 'arrowsOrder', side: 'right' },
@@ -67,6 +70,7 @@ export const BLUEPRINTS = {
 		title: 'Комментарии',
 		component: 'CommentPreview',
 		callouts: [
+			{ key: 'pinnedBackground', side: 'left' },
 			{ key: 'clientBadges', side: 'left' },
 			{ key: 'animatedAvatars', side: 'left' },
 			{ key: 'plusBadges', side: 'left' },

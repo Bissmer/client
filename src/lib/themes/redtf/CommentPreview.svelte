@@ -43,6 +43,8 @@
 		['autoUpvoteComments', [VOTES]],
 		// Свайп сдвигает строку комментария целиком
 		['swipeColumn', [`${ROOT} .comment-item__content`, ROOT]],
+		// Подложка рисуется только у закреплённого: метим значок закрепа, он виден при любом значении
+		['pinnedBackground', [`${ROOT} .comment-item__pin`]],
 		['clientBadges', [`${ROOT} .comment-item__badge`, `${ROOT} .comment-item__author`]],
 		['mobileBadgesPosition', [`${REPLY} :is(.comment-item__time-badge, .comment-item__badge--android)`, `${REPLY} .comment-item__time`]],
 		['plusBadges', [`${REPLY} .comment-item__plus`]],

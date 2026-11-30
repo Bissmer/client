@@ -11,7 +11,9 @@
 	const parts = blueprintParts([
 		// Ширина меняет всю карточку: обводка вокруг неё, мелкие части лежат поверх
 		['contentWidth', ['.post-card']],
+		['plusBadges', ['.post-header__badge']],
 		['remarkView', ['.post-header .remark', '.post-header-author__name']],
+		['postMediaWidth', ['.media-figure', '.post-block--media .media-frame']],
 		['feedMediaClick', ['.post-content .media-figure', '.post-content']],
 		['repostsView', ['.post-footer .post-button--repost']],
 		['votes', [VOTES]],

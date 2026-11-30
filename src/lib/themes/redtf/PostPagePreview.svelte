@@ -20,7 +20,8 @@
 		// Ширина меняет всю страницу: обводка вокруг неё, мелкие части лежат поверх
 		['contentWidth', ['.post-page']],
 		['floatingContent', ['.post-page']],
-		['postMediaWidth', ['.media-figure']],
+		['plusBadges', ['.post-header__badge']],
+		['postMediaWidth', ['.media-figure', '.post-block--media .media-frame']],
 		['repostsView', ['.post-footer .post-button--repost']],
 		['votes', [VOTES]],
 		['arrowsSide', ['.post-footer__rating']],

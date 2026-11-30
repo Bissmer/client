@@ -85,7 +85,7 @@
 	let longNames = $state(false);
 	let samplePalette = $state<string>();
 	let comments = $derived(sampleComments(currentUser.value, badges.plusSample, { own, longNames }));
-	let post = $derived(samplePost({ longNames }));
+	let post = $derived(samplePost(badges.plusSample, { longNames }));
 	let paletteEntry = $derived(byKey.get('palette'));
 	let palettes = $derived(paletteEntry?.field.type === 'radio' ? paletteEntry.field.options.filter((option) => option.value !== 'auto') : []);
 
