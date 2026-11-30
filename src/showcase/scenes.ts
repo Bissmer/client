@@ -1,4 +1,4 @@
-import type { Scene } from './types';
+import type { Scene, Step } from './types';
 
 /*
  * Сцены витрины. Имя — имя снимка на сайте с историей версий (поле `media` функции). Селекторы — CSS; `селектор >> текст`
@@ -11,7 +11,8 @@ const author = (id: number) => `${comment(id)} .comment-item__author`;
 const ADD_REMARK = '.context-menu__item, .context-menu-sheet__action >> Добавить заметку';
 
 /** Пост с комментариями, прокрученный к ним */
-const comments: Scene = { path: '/post/-1', ready: comment(-11), setup: [{ do: 'scroll', target: '#comments' }] };
+const toComments: Step = { do: 'scroll', target: '#comments' };
+const comments: Scene = { path: '/post/-1', ready: comment(-11), setup: [toComments] };
 
 /** Редактор настроек на образце комментариев */
 const editor: Scene = {
@@ -21,7 +22,6 @@ const editor: Scene = {
 		{ do: 'click', target: '.nav__item >> Интерфейс' },
 		// Вход один — в подменю «Интерфейс»; открывается на первом элементе, дальше вкладка (на телефоне — свой ряд)
 		{ do: 'click', target: '[data-blueprint-entry]' },
-		{ do: 'wait', ms: 800 },
 		{ do: 'click', target: '.bp-tab, .bp-chips__tab >> Комментарии' }
 	],
 	anchors: { 'editor-card': '.bp-card', 'editor-line': '.bp-wire', 'editor-before': '[aria-label^="Как было"]' }
@@ -38,7 +38,7 @@ export const scenes: Record<string, Scene> = {
 	'remarks-page': comments,
 	'remarks-menu': {
 		...comments,
-		setup: [...comments.setup!, { do: 'longpress', target: author(-14) }],
+		setup: [toComments, { do: 'longpress', target: author(-14) }],
 		anchors: { 'remark-item': ADD_REMARK, 'remark-whom': '.context-menu-sheet__title' }
 	},
 	'remarks-add': {
@@ -91,7 +91,7 @@ export const scenes: Record<string, Scene> = {
 	'user-menu': {
 		...comments,
 		setup: [
-			...comments.setup!,
+			toComments,
 			{ do: 'scroll', target: comment(-14) },
 			{ do: 'rightclick', target: author(-14) }
 		],

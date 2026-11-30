@@ -4,7 +4,7 @@ import { blueprintConsent } from '$lib/components/settings/blueprintConsent.svel
 import { assetsReady } from '$lib/ready';
 import { preview } from '$lib/storage/persisted.svelte';
 import { remarks as remarkStore } from '$lib/storage/remarks.svelte';
-import { settings } from '$lib/storage/settings.svelte';
+import { DEFAULT_THEME, settings } from '$lib/storage/settings.svelte';
 import { getThemeSettings } from '$lib/themes/settings.svelte';
 import { remarks } from './data';
 import { scenes } from './scenes';
@@ -23,12 +23,13 @@ const CHANNEL = 'showcase';
  * флаг не переводится в предпросмотр, его ставит скрипт съёмки в своём чистом браузере
  */
 export function apply(id: string, variant: number): Scene | undefined {
+	if (!Object.hasOwn(scenes, id)) return;
 	const scene = scenes[id];
-	if (!scene) return undefined;
-	const theme = scene.theme ?? settings.value.theme;
+	const theme = scene.theme ?? DEFAULT_THEME;
+	const frame = scene.stack?.[variant];
 	preview(CHANNEL, () => {
-		settings.patch({ theme, ...scene.settings, ...scene.stack?.[variant]?.settings });
-		getThemeSettings(theme).patch({ ...scene.themeSettings, ...scene.stack?.[variant]?.themeSettings });
+		settings.patch({ ...scene.settings, ...frame?.settings, theme });
+		getThemeSettings(theme).patch({ ...scene.themeSettings, ...frame?.themeSettings });
 		remarkStore.patch(remarks);
 		blueprintConsent.accept();
 	});
@@ -37,9 +38,10 @@ export function apply(id: string, variant: number): Scene | undefined {
 
 /** Открывает путь сцены и ждёт, пока страница загрузится и перестанет меняться */
 export async function show(scene: Scene) {
-	(window as unknown as { showcase: unknown }).showcase = { scene, mark: () => mark(scene) };
+	delete document.documentElement.dataset.showcaseReady;
+	Object.assign(window, { showcase: { scene, mark: () => mark(scene) } });
 	await goto(resolve(scene.path as '/'), { replace: true });
-	await until(() => !!find(scene.ready));
+	await waitFor(scene.ready);
 	await assetsReady(document.body);
 	await quiet();
 	mark(scene);
@@ -54,17 +56,18 @@ function mark(scene: Scene) {
 }
 
 /** `селектор >> текст`: первый элемент по селектору, в тексте которого есть строка. Так же понимает скрипт съёмки */
-function find(selector: string): Element | undefined {
+function find(selector: string) {
 	const [css, text] = selector.split(' >> ');
-	return [...document.querySelectorAll(css)].find((el) => !text || el.textContent?.includes(text));
+	if (!text) return document.querySelector(css);
+	return [...document.querySelectorAll(css)].find((el) => el.textContent?.includes(text));
 }
 
-function until(check: () => boolean, timeout = 10_000) {
+function waitFor(selector: string) {
 	return new Promise<void>((done, fail) => {
 		const started = performance.now();
 		const poll = () => {
-			if (check()) done();
-			else if (performance.now() - started > timeout) fail(new Error('Сцена не загрузилась'));
+			if (find(selector)) done();
+			else if (performance.now() - started > 10_000) fail(new Error(`Сцена не загрузилась: нет элемента «${selector}»`));
 			else setTimeout(poll, 50);
 		};
 		poll();
