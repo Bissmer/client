@@ -137,6 +137,7 @@ describe('settingsSearch', () => {
 		expect(searchSettings(tabletIndex, 'любимые реакции')).toHaveLength(1);
 		expect(searchSettings(tabletIndex, 'вибрация').some((m) => m.item.id === 'app:haptics')).toBe(true);
 		expect(searchSettings(tabletIndex, 'predictive')).toHaveLength(0);
+		expect(searchSettings(tabletIndex, 'прокси').some((m) => m.item.pageId === 'network')).toBe(true);
 
 		const mobileDevIndex = createIndex({
 			visibility: { device: 'mobile', touch: true, platform: 'android', native: true },
@@ -150,6 +151,7 @@ describe('settingsSearch', () => {
 		expect(searchSettings(mobileDevIndex, 'ota')).toHaveLength(1);
 		expect(searchSettings(mobileDevIndex, 'вибрация').some((m) => m.item.id === 'app:haptics')).toBe(true);
 		expect(searchSettings(mobileDevIndex, 'predictive')).toHaveLength(1);
+		expect(searchSettings(mobileDevIndex, 'прокси').some((m) => m.item.pageId === 'network')).toBe(false);
 
 		const iosIndex = createIndex({
 			visibility: { device: 'mobile', touch: true, platform: 'ios', native: true },

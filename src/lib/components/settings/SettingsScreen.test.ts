@@ -296,6 +296,7 @@ describe('SettingsScreen', () => {
 
 		expect(androidWeb).toContain('Тактильный отклик (вибрация)');
 		expect(androidWeb).not.toContain('Поддержка Predictive Gesture');
+		expect(androidWeb).toContain('Сеть и прокси');
 
 		const androidNative = render(SettingsScreen, {
 			props: {
@@ -309,6 +310,7 @@ describe('SettingsScreen', () => {
 		expect(androidNative).toContain('Тактильный отклик (вибрация)');
 		expect(androidNative).toContain('Поддержка Predictive Gesture');
 		expect(androidNative).not.toContain('(для Android)');
+		expect(androidNative).not.toContain('Сеть и прокси');
 
 		const iosNative = render(SettingsScreen, {
 			props: {

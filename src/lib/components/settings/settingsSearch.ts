@@ -390,6 +390,7 @@ const CUSTOM_SEARCH_ITEMS: SettingsSearchItem[] = [
 		id: 'network:proxies',
 		pageId: 'network',
 		icon: 'network',
+		native: false,
 		path: 'Данные › Сеть и прокси',
 		title: 'CORS-прокси и очередь failover',
 		subtitle: 'Выбор, проверка доступности и добавление своего прокси-сервера',

@@ -108,7 +108,7 @@ const BASE_ROOT_NAVIGATION: RootNavSection[] = [
 	{
 		title: 'Данные',
 		items: [
-			{ id: 'network', type: 'page', title: 'Сеть и прокси', icon: 'network' },
+			{ id: 'network', type: 'page', title: 'Сеть и прокси', icon: 'network', native: false },
 			{ id: 'stats', type: 'page', title: 'Моя статистика', icon: 'stats' },
 			{ id: 'backup', type: 'page', title: backupPageTitle(), icon: 'backup' }
 		]
