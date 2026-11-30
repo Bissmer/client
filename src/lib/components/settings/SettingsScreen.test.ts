@@ -209,9 +209,8 @@ describe('SettingsScreen', () => {
 		for (const text of ['Вид верхней панели', 'Блюр верхней панели', 'Заголовок поста в верхней панели', 'Скрывать верхнюю панель при прокрутке']) {
 			expect(mobile).toContain(text);
 		}
-		// Вид панели и блюр есть на образце шапки: они свёрнуты в группу редактора, их варианты не раскрыты
-		expect(mobile).toContain('В визуальном редакторе');
-		expect(mobile).not.toContain('Как на сайте');
+		// Настройки, которые есть и в визуальном редакторе, на странице на виду вместе с вариантами
+		expect(mobile).toContain('Как на сайте');
 
 		const desktop = render(SettingsScreen, { props: { ...props, device: 'desktop' } }).body;
 		expect(desktop).toContain('Блюр верхней панели');
@@ -432,9 +431,8 @@ describe('SettingsScreen', () => {
 			}
 		});
 
-		// Голос за себя стоит на образце комментариев: на странице он в свёрнутой группе редактора, без пояснения
 		expect(desktopBody).toContain('Голос за себя при публикации');
-		expect(desktopBody).not.toContain('как на Reddit');
+		expect(desktopBody).toContain('как на Reddit');
 		expect(desktopBody).toContain('Вложенные комментарии');
 		expect(desktopBody).toContain('Виртуализация комментариев');
 		expect(desktopBody).toContain('Подпись reDTF');
@@ -449,6 +447,16 @@ describe('SettingsScreen', () => {
 			}
 		});
 		expect(tabletBody).toContain('Действия свайпа по комментарию');
+	});
+
+	it('пускает в визуальный редактор только из подменю «Интерфейс»', () => {
+		const { body } = render(SettingsScreen, {
+			props: { onclose: () => {}, section: 'interface', page: 'interface-comments', device: 'desktop' }
+		});
+
+		expect(body.match(/Визуальный редактор/g)).toHaveLength(1);
+		expect(body).toContain('data-blueprint-entry');
+		expect(body).toContain('эксперимент');
 	});
 
 	it('рендерит настройку типографики на странице Редактор', () => {

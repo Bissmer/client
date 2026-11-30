@@ -36,13 +36,7 @@
 	 * под вкладками. Значения «как было» и история правок общие для всех. Тактильный отклик — как в остальном приложении:
 	 * тик на выборе и смене элемента, натяжение и щелчок у свайпа, мягкий отклик у отмены
 	 */
-	let {
-		ids,
-		id,
-		entries,
-		focus,
-		onclose
-	}: { ids: BlueprintId[]; id?: BlueprintId; entries: DeclarativeFieldEntry[]; focus?: string; onclose: () => void } = $props();
+	let { ids, entries, onclose }: { ids: BlueprintId[]; entries: DeclarativeFieldEntry[]; onclose: () => void } = $props();
 
 	type Side = CalloutSide;
 	type Rect = { x: number; y: number; w: number; h: number };
@@ -63,7 +57,7 @@
 	// Вкладки элементов в панели не помещаются между «Готово» и инструментами: на среднем окне вместо них выпадающий список
 	const compactQuery = new MediaQuery('max-width: 1023px');
 
-	const start = untrack(() => [id, lastId].find((each) => each && ids.includes(each as BlueprintId)) as BlueprintId | undefined) ?? untrack(() => ids[0]);
+	const start = untrack(() => ids.find((each) => each === lastId) ?? ids[0]);
 	let current = $state(start);
 	lastId = start;
 	let config = $derived(BLUEPRINTS[current]);
@@ -158,7 +152,6 @@
 	// --- Замеры: на холсте в координатах сцены (масштаб 1), на узком экране — относительно окна редактора ---
 
 	let frame = 0;
-	let focused = false;
 	const schedule = () => (frame ||= requestAnimationFrame(measure));
 
 	function measure() {
@@ -183,12 +176,6 @@
 		if (!subjectBox.w) return;
 		if (!narrow && !moved) cam = fitted();
 		ready = true;
-		// Пришли из обычной страницы по «Показать на образце»: один раз ведём к этой настройке
-		if (focus && !focused && anchors.length) {
-			focused = true;
-			const key = focus;
-			requestAnimationFrame(() => reveal(key));
-		}
 	}
 
 	// Образец перестраивается от настроек (и при загрузке темы), карточки меняют высоту, лист и образец прокручиваются:
@@ -349,19 +336,6 @@
 		if (target && !narrow) centerOn(target, 1);
 		haptics.tick();
 		flash = bump(flash, key);
-	}
-
-	/** Настройка целиком: часть образца и её карточка в одном кадре */
-	function reveal(key: string) {
-		const card = cards.find((c) => c.key === key);
-		if (!card) return;
-		flash = bump(flash, key);
-		pulse = bump(pulse, key);
-		if (narrow) return scrollSheet(key);
-		const target = targetOf(key, card.side);
-		if (!cardBoxes[key]) return;
-		moved = true;
-		flyTo(framing(union(target ? [target, cardBoxes[key]] : [cardBoxes[key]]), 48));
 	}
 
 	/** Клавиатурный фокус ушёл на карточку за краем холста: подвозим её, не меняя масштаб */

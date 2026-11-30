@@ -1,7 +1,5 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
-	import { slide as unfold } from 'svelte/transition';
-	import { reducedMotion } from '$lib/motion';
 	import { progressSwipe, swipe, translate } from '$lib/swipe';
 	import AboutSettings from './AboutSettings.svelte';
 	import AccountSettings from './AccountSettings.svelte';
@@ -18,7 +16,9 @@
 	import { sourceUpdates } from '$lib/api/sources/updates.svelte';
 	import { activeTheme } from '$lib/themes/index.svelte';
 	import { hasThemeComponent, preloadThemeComponent } from '$lib/themes/ThemeLoader.svelte';
-	import { BLUEPRINT_IDS, BLUEPRINTS, blueprintOf, shortTitle, type BlueprintId } from './blueprint/config';
+	import { BLUEPRINT_IDS, BLUEPRINTS } from './blueprint/config';
+	import BlueprintNotice from './BlueprintNotice.svelte';
+	import { blueprintConsent } from './blueprintConsent.svelte';
 	import { themeSettingsSchema } from '$lib/themes/registry';
 	import { activeThemeSettings } from '$lib/themes/settings.svelte';
 	import { settings } from '$lib/storage/settings.svelte';
@@ -144,9 +144,10 @@
 	let windowEl = $state<HTMLElement>();
 	let gestures = $derived(activeTheme.gestures && currentDevice === 'mobile');
 
-	// Открытый визуальный редактор: окно расширяется, страницы под ним гаснут. `id` — с какого элемента начать
-	// (без него — с последнего открытого), `focus` — к какой настройке сразу подвести
-	let blueprint = $state<{ id?: BlueprintId; focus?: string } | null>(null);
+	// Визуальный редактор: окно расширяется, страницы под ним гаснут. Вход один — пункт в разделе «Интерфейс».
+	// Редактор экспериментальный: пока предупреждение не принято, перед открытием показываем его
+	let blueprint = $state(false);
+	let blueprintWarning = $state(false);
 	let blueprintEntries = $derived(declarativePages.flatMap((p) => p.entries));
 	// Элементы редактора: образец есть у темы, и хотя бы одна настройка вокруг него есть на этом устройстве
 	let blueprintIds = $derived.by(() => {
@@ -157,11 +158,21 @@
 	});
 	const loadBlueprint = () => import('./blueprint/Blueprint.svelte');
 
-	function openBlueprint(id?: BlueprintId, focus?: string) {
+	function openBlueprint() {
+		if (!blueprintConsent.accepted) {
+			blueprintWarning = true;
+			return;
+		}
 		void loadBlueprint();
 		for (const each of blueprintIds) void preloadThemeComponent(activeTheme.chain, BLUEPRINTS[each].component);
-		blueprint = { id, focus };
-		pushSubstate(() => (blueprint = null));
+		blueprint = true;
+		pushSubstate(() => (blueprint = false));
+	}
+
+	function acceptBlueprintWarning() {
+		blueprintConsent.accept();
+		blueprintWarning = false;
+		openBlueprint();
 	}
 
 	let scroller = $state<HTMLElement>();
@@ -176,28 +187,6 @@
 	let activeDeclarativePage = $derived(
 		selectedPageId ? declarativePages.find((p) => p.pageId === selectedPageId) : undefined
 	);
-	// Элемент редактора у страницы и у отдельной настройки, если он есть у темы
-	const canBlueprint = (id: BlueprintId | undefined) => (id && blueprintIds.includes(id) ? id : undefined);
-	const coveredBy = (key: string) => blueprintOf(key, (id) => blueprintIds.includes(id));
-	let pageBlueprint = $derived(canBlueprint(activeDeclarativePage?.blueprint));
-	// Настройки, которые есть в визуальном редакторе, на странице свёрнуты в одну группу под остальными: свои видны сразу
-	let pageEntries = $derived.by(() => {
-		const all = activeDeclarativePage?.entries ?? [];
-		const covered = all.filter((entry) => coveredBy(entry.field.key));
-		return { own: all.filter((entry) => !covered.includes(entry)), covered };
-	});
-	let coveredOpenPage = $state<string | null>(null);
-	let coveredOpen = $derived(coveredOpenPage !== null && coveredOpenPage === selectedPageId);
-
-	/** Текущее значение настройки словами: для строки-сводки свёрнутой группы */
-	function valueText(entry: DeclarativeFieldEntry): string {
-		const { field } = entry;
-		const value = entry.getValue();
-		if (field.type === 'toggle') return value ? 'вкл.' : 'выкл.';
-		if (field.type === 'slider') return `${value}${field.unit ?? ''}`;
-		return shortTitle(field.options.find((option) => option.value === value)?.title ?? String(value));
-	}
-
 	let searchIndex = $derived(
 		buildSettingsSearchIndex({
 			navPages: buildNavSearchPages(rootNavigation).filter((nav) => !emptyPageIds.has(nav.pageId)),
@@ -265,8 +254,6 @@
 		resetSolo();
 		setFolder(item.folderId ?? null);
 		selectedPageId = item.pageId;
-		// Найденная настройка может лежать в свёрнутой группе «В визуальном редакторе»
-		if (item.settingKey && coveredBy(item.settingKey)) coveredOpenPage = item.pageId;
 		openedByUser = true;
 		if (currentDevice === 'mobile') {
 			pushSubstate(performMobileBack);
@@ -318,7 +305,7 @@
 		scroller?.scrollTo({ top: 0 });
 	}
 
-	const backSteps = { solo: performReturnFromSolo, page: performMobileBack, folder: performBackToRoot, blueprint: () => (blueprint = null) };
+	const backSteps = { solo: performReturnFromSolo, page: performMobileBack, folder: performBackToRoot, blueprint: () => (blueprint = false) };
 
 	function goBack(step: keyof typeof backSteps) {
 		if (!popSubstate()) backSteps[step]();
@@ -400,13 +387,7 @@
 
 {#snippet fieldEntries(entries: DeclarativeFieldEntry[])}
 	{#each entries as entry (entry.field.key)}
-		{@const bp = coveredBy(entry.field.key)}
-		<FieldControl
-			field={entry.field}
-			value={entry.getValue()}
-			onchange={entry.setValue}
-			onlocate={bp ? () => openBlueprint(bp, entry.field.key) : undefined}
-		/>
+		<FieldControl field={entry.field} value={entry.getValue()} onchange={entry.setValue} />
 	{/each}
 {/snippet}
 
@@ -554,13 +535,16 @@
 				>
 					{#if folderSeen}
 					<div class="nav">
-						<!-- Общий вход в визуальный редактор: открывает его на последнем элементе, остальные переключаются в нём -->
+						<!-- Единственный вход в визуальный редактор: открывает его на последнем элементе, остальные переключаются в нём -->
 						{#if blueprintIds.length}
 							<section class="nav__section">
 								<div class="nav__list">
-									<button class="nav__item" type="button" onclick={() => openBlueprint()}>
+									<button class="nav__item" type="button" data-blueprint-entry onclick={openBlueprint}>
 										<SettingsIcon name="blueprint" />
-										<span class="nav__title">Визуальный редактор</span>
+										<span class="nav__title">
+											Визуальный редактор
+											<span class="nav__tag">эксперимент</span>
+										</span>
 									</button>
 								</div>
 							</section>
@@ -697,62 +681,10 @@
 								<Page />
 							{/await}
 						{:else if activeDeclarativePage}
-							{#if pageBlueprint}
-								{@const id = pageBlueprint}
-								<button class="blueprint-entry" type="button" onclick={() => openBlueprint(id)}>
-									<svg class="blueprint-entry__art" viewBox="0 0 72 48" width="72" height="48" fill="none" aria-hidden="true">
-										<rect x="22" y="12" width="28" height="24" rx="3" stroke="currentColor" stroke-width="1.4" />
-										<path d="M27 19h12M27 24h18M27 29h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity="0.6" />
-										<path d="M4 8h10v10h8M68 40h-10V31h-8" stroke="currentColor" stroke-width="1" opacity="0.8" />
-										<circle cx="4" cy="8" r="2" fill="currentColor" />
-										<circle cx="68" cy="40" r="2" fill="currentColor" />
-									</svg>
-									<span class="blueprint-entry__body">
-										<span class="blueprint-entry__title">Визуальный редактор</span>
-										<span class="blueprint-entry__text">Настройки вокруг живого образца: видно, что меняет каждая</span>
-									</span>
-									<svg class="blueprint-entry__arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-										<path d="M6 3l5 5-5 5" />
-									</svg>
-								</button>
-							{/if}
-							{#if pageEntries.own.length > 0}
-								{@render pageFields(pageEntries.own)}
-							{:else if activeDeclarativePage.emptyHint && !pageEntries.covered.length}
+							{#if activeDeclarativePage.entries.length > 0}
+								{@render pageFields(activeDeclarativePage.entries)}
+							{:else if activeDeclarativePage.emptyHint}
 								<p class="section-hint">{activeDeclarativePage.emptyHint}</p>
-							{/if}
-
-							{#if pageEntries.covered.length > 0}
-								{@const covered = pageEntries.covered}
-								{@const bp = coveredBy(covered[0].field.key)}
-								{@const pageId = selectedPageId}
-								<section class="covered">
-									<header class="covered__head">
-										<h3 class="covered__title">В визуальном редакторе</h3>
-										{#if bp && bp !== pageBlueprint}
-											<button class="covered__open" type="button" onclick={() => openBlueprint(bp)}>Открыть редактор</button>
-										{/if}
-									</header>
-									<button
-										class="covered__toggle"
-										type="button"
-										aria-expanded={coveredOpen}
-										onclick={() => (coveredOpenPage = coveredOpen ? null : pageId)}
-									>
-										<span class="covered__body">
-											<span class="covered__label">{coveredOpen ? 'Скрыть' : 'Показать здесь'} · {covered.length}</span>
-											<span class="covered__summary">{covered.map((entry) => `${entry.field.title}: ${valueText(entry)}`).join(' · ')}</span>
-										</span>
-										<svg class="covered__chevron" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-											<path d="M4 6l4 4 4-4" />
-										</svg>
-									</button>
-									{#if coveredOpen}
-										<div class="covered__fields" transition:unfold={{ duration: reducedMotion() ? 0 : 240 }}>
-											{@render pageFields(covered)}
-										</div>
-									{/if}
-								</section>
 							{/if}
 
 							{#if activeDeclarativePage.soloLink}
@@ -785,8 +717,12 @@
 
 	{#if blueprint}
 		{#await loadBlueprint() then { default: Blueprint }}
-			<Blueprint ids={blueprintIds} id={blueprint.id} focus={blueprint.focus} entries={blueprintEntries} onclose={() => goBack('blueprint')} />
+			<Blueprint ids={blueprintIds} entries={blueprintEntries} onclose={() => goBack('blueprint')} />
 		{/await}
+	{/if}
+
+	{#if blueprintWarning}
+		<BlueprintNotice onaccept={acceptBlueprintWarning} onclose={() => (blueprintWarning = false)} />
 	{/if}
 
 	<!-- Кнопка скрытия окна (fade/peek) -->
@@ -1194,6 +1130,13 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	.nav__tag {
+		display: block;
+		color: var(--st-warn);
+		font-size: 12px;
+		line-height: 16px;
 	}
 
 	.nav__dot {
@@ -1691,178 +1634,6 @@
 	}
 
 	/* Свёрнутая группа настроек, которые есть в визуальном редакторе: строка-сводка, по нажатию раскрывается */
-	.covered {
-		margin-top: 36px;
-	}
-
-	.covered:first-child {
-		margin-top: 0;
-	}
-
-	.covered__head {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		margin: 0 4px 6px;
-	}
-
-	.covered__title {
-		flex: 1;
-		font-size: 17px;
-		font-weight: 500;
-		line-height: 24px;
-	}
-
-	.covered__open {
-		margin: -2px -6px -2px 0;
-		padding: 4px 10px;
-		border-radius: 14px;
-		color: var(--st-accent);
-		font-size: 13px;
-		font-weight: 500;
-		cursor: pointer;
-		transition: background-color var(--duration-base);
-	}
-
-	.covered__open:hover {
-		background: var(--st-hover);
-	}
-
-	.covered__toggle {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		width: 100%;
-		padding: 12px 14px;
-		border-radius: 12px;
-		background: var(--st-card);
-		box-shadow: var(--st-card-shadow-soft);
-		color: var(--st-text);
-		text-align: left;
-		cursor: pointer;
-		transition: background-color var(--duration-base);
-	}
-
-	.covered__toggle:hover {
-		background: color-mix(in srgb, var(--st-card), var(--st-text) 4%);
-	}
-
-	.covered__toggle:focus-visible,
-	.covered__open:focus-visible {
-		outline: 2px solid var(--st-accent);
-		outline-offset: 2px;
-	}
-
-	.covered__body {
-		display: flex;
-		flex: 1;
-		flex-direction: column;
-		gap: 2px;
-		min-width: 0;
-	}
-
-	.covered__label {
-		font-size: 15px;
-		line-height: 20px;
-	}
-
-	.covered__summary {
-		display: -webkit-box;
-		overflow: hidden;
-		color: var(--st-muted);
-		font-size: 13px;
-		line-height: 18px;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-	}
-
-	.covered__chevron {
-		flex: none;
-		color: var(--st-muted);
-		transition: transform var(--duration-base);
-	}
-
-	.covered__toggle[aria-expanded='true'] .covered__chevron {
-		transform: rotate(180deg);
-	}
-
-	.covered__fields {
-		padding-top: 24px;
-	}
-
-	/* Вход в визуальный редактор: строка-карточка с миниатюрой холста */
-	.blueprint-entry {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		width: 100%;
-		margin-bottom: 24px;
-		padding: 10px 14px 10px 10px;
-		border-radius: 12px;
-		background: var(--st-card);
-		box-shadow: var(--st-card-shadow-soft);
-		color: var(--st-text);
-		text-align: left;
-		cursor: pointer;
-		transition: background-color var(--duration-base);
-	}
-
-	.blueprint-entry:hover {
-		background: color-mix(in srgb, var(--st-card), var(--st-text) 4%);
-	}
-
-	.blueprint-entry:active {
-		background: color-mix(in srgb, var(--st-card), var(--st-text) 8%);
-	}
-
-	.blueprint-entry:focus-visible {
-		outline: 2px solid var(--st-accent);
-		outline-offset: 2px;
-	}
-
-	.blueprint-entry__art {
-		flex: none;
-		border-radius: 8px;
-		background:
-			radial-gradient(circle, rgba(255, 255, 255, 0.12) 0.8px, transparent 1.3px) 0 0 / 8px 8px,
-			#1c1c1f;
-		color: #78aeed;
-	}
-
-	/* Миниатюра в цветах холста: у светлой палитры он бумажный */
-	:global(:root[data-theme-mode='light']) .blueprint-entry__art {
-		background:
-			radial-gradient(circle, rgba(0, 0, 0, 0.14) 0.8px, transparent 1.3px) 0 0 / 8px 8px,
-			#ebebed;
-		color: #3584e4;
-	}
-
-	.blueprint-entry__body {
-		display: flex;
-		flex: 1;
-		flex-direction: column;
-		gap: 2px;
-		min-width: 0;
-	}
-
-	.blueprint-entry__title {
-		font-size: 15px;
-		font-weight: 500;
-		line-height: 20px;
-	}
-
-	.blueprint-entry__text {
-		color: var(--st-muted);
-		font-size: 13px;
-		line-height: 18px;
-	}
-
-	.blueprint-entry__arrow {
-		flex: none;
-		color: var(--st-muted);
-	}
-
 	.window[data-fade='peek'] {
 		background-color: color-mix(in srgb, var(--st-bg) 35%, transparent);
 		box-shadow: 0 1px 3px 1px rgba(0, 0, 0, 0.02), 0 6px 24px rgba(0, 0, 0, 0.06);

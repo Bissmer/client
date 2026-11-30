@@ -5,25 +5,19 @@
 	 * Группа настроек в духе libadwaita: заголовок, пояснение и белая карточка со строками на мягкой тени.
 	 * Цвета берутся из переменных окна (SettingsScreen).
 	 */
-	let { id, settingKey, title, note, description, layout = 'card', action, children }: {
+	let { id, settingKey, title, note, description, layout = 'card', children }: {
 		id?: string;
 		settingKey?: string;
 		title?: string;
 		note?: string;
 		description?: string;
 		layout?: 'card' | 'subgroups' | 'subgroup';
-		/** Кнопка справа от заголовка */
-		action?: Snippet;
 		children: Snippet;
 	} = $props();
 </script>
 
 <section {id} data-setting-key={settingKey} class={['group', { 'group--subgroup': layout === 'subgroup' }]}>
 	{#if title}
-		<!-- Кнопка стоит перед заголовком и обтекается им справа: в название заголовка её текст не попадает -->
-		{#if action}
-			<span class="group__action">{@render action()}</span>
-		{/if}
 		<svelte:element this={layout === 'subgroup' ? 'h4' : 'h3'} class="group__title">
 			{title}
 			{#if note}
@@ -67,11 +61,6 @@
 		color: var(--st-warn);
 		font-size: 13px;
 		font-weight: 400;
-	}
-
-	.group__action {
-		float: right;
-		margin-right: 4px;
 	}
 
 	.group__title {

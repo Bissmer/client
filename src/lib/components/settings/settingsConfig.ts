@@ -18,7 +18,6 @@ import {
 	type RecommendationsMode
 } from '$lib/storage/settings.svelte';
 import { backupPageTitle, type DeclarativeFieldGroup, type SettingsNavPageMeta } from './settingsSearch';
-import type { BlueprintId } from './blueprint/config';
 
 export interface RootNavItem extends SettingVisibility {
 	id: string;
@@ -74,8 +73,6 @@ export interface DeclarativePageConfig {
 	emptyHint?: string;
 	entries: DeclarativeFieldEntry[];
 	soloLink?: DeclarativeSoloLink;
-	/** Визуальный редактор этой страницы (`blueprint/config.ts`): карточка входа над настройками */
-	blueprint?: BlueprintId;
 }
 
 // --- Навигация и алиасы ---
@@ -638,7 +635,6 @@ export function buildDeclarativePages(
 		{
 			pageId: 'interface-top-bar',
 			folderId: 'interface',
-			blueprint: 'header',
 			icon: 'top-bar',
 			searchPath: 'Интерфейс › Верхняя панель',
 			cardsLayout: true,
@@ -657,7 +653,6 @@ export function buildDeclarativePages(
 		{
 			pageId: 'interface-mobile-bar',
 			folderId: 'interface',
-			blueprint: 'mobileBar',
 			icon: 'mobile-bar',
 			searchPath: 'Интерфейс › Мобильная панель',
 			cardsLayout: true,
@@ -666,7 +661,6 @@ export function buildDeclarativePages(
 		{
 			pageId: 'interface-content',
 			folderId: 'interface',
-			blueprint: 'feedPost',
 			icon: 'content',
 			searchPath: 'Интерфейс › Лента и контент',
 			cardsLayout: true,
@@ -731,7 +725,6 @@ export function buildDeclarativePages(
 		{
 			pageId: 'interface-votes',
 			folderId: 'interface',
-			blueprint: 'post',
 			icon: 'votes',
 			searchPath: 'Интерфейс › Оценки',
 			cardsLayout: false,
@@ -753,7 +746,6 @@ export function buildDeclarativePages(
 			icon: 'comments',
 			searchPath: 'Интерфейс › Комментарии',
 			cardsLayout: true,
-			blueprint: 'comments',
 			entries: [
 				{
 					field: autoUpvoteCommentsField,

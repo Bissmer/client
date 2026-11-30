@@ -19,9 +19,10 @@ const editor: Scene = {
 	ready: '.nav__item',
 	setup: [
 		{ do: 'click', target: '.nav__item >> Интерфейс' },
-		{ do: 'click', target: '.nav__item >> Комментарии' },
-		// Вход со страницы раздела открывает редактор сразу на его образце: на телефоне вкладок элементов нет
-		{ do: 'click', target: '.blueprint-entry' }
+		// Вход один — в подменю «Интерфейс»; открывается на первом элементе, дальше вкладка (на телефоне — свой ряд)
+		{ do: 'click', target: '[data-blueprint-entry]' },
+		{ do: 'wait', ms: 800 },
+		{ do: 'click', target: '.bp-tab, .bp-chips__tab >> Комментарии' }
 	],
 	anchors: { 'editor-card': '.bp-card', 'editor-line': '.bp-wire', 'editor-before': '[aria-label^="Как было"]' }
 };

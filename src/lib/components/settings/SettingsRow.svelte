@@ -3,9 +3,9 @@
 
 	/*
 	 * Строка группы: слева заголовок и пояснение, справа то, что передали (переключатель, значение, кнопка).
-	 * tag="label" делает кликабельной всю строку; если в строке есть `action`, нужен `for`, иначе метка нажимала бы кнопку.
+	 * tag="label" делает кликабельной всю строку; `for` называет поле, которое она включает.
 	 */
-	let { title, subtitle, note, tag = 'div', for: htmlFor, prefix, action, children }: {
+	let { title, subtitle, note, tag = 'div', for: htmlFor, prefix, children }: {
 		title: string;
 		subtitle?: string;
 		/** Жёлтая пометка рядом с заголовком */
@@ -14,8 +14,6 @@
 		/** id поля, которое включает строка-метка */
 		for?: string;
 		prefix?: Snippet;
-		/** Кнопка рядом с заголовком */
-		action?: Snippet;
 		children?: Snippet;
 	} = $props();
 </script>
@@ -28,7 +26,6 @@
 			{#if note}
 				<span class="row__note">{note}</span>
 			{/if}
-			{@render action?.()}
 		</span>
 		{#if subtitle}
 			<span class="row__subtitle">{subtitle}</span>

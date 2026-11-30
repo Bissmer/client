@@ -34,6 +34,7 @@
 | `redtf:secrets:native-push` | secrets | запись устройства в реестре пушей приложения: `id`, `secret`, аккаунт, токен, время регистрации | `nativePush.svelte.ts` |
 | `redtf:secrets:native-push-delete` | secrets | записи, удаление которых не дошло до реестра (выход без сети) | `nativePush.svelte.ts` |
 | `redtf:data:sources` | data | подключённые источники: манифесты, разрешения, включён ли | `storage/sources.svelte.ts` |
+| `redtf:data:blueprint-notice` | data | принято ли предупреждение об экспериментальном визуальном редакторе; не синхронизируется | `components/settings/blueprintConsent.svelte.ts` |
 | `redtf:data:bio-cleanup` | data | отложенная очистка «О себе» после проверки владения аккаунтом | `storage/sources.svelte.ts` |
 | `redtf:data:feedNotice` | data | когда начали пользоваться, отложена ли и отключена ли плашка поддержки в ленте | `feedNotice.svelte.ts` |
 | `redtf:data:hidden-posts` | data | журнал постов, скрытых через «Скрыть пост»: у DTF списка скрытых постов нет | `storage/hiddenPosts.svelte.ts` |

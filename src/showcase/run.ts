@@ -1,5 +1,6 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
+import { blueprintConsent } from '$lib/components/settings/blueprintConsent.svelte';
 import { assetsReady } from '$lib/ready';
 import { preview } from '$lib/storage/persisted.svelte';
 import { remarks as remarkStore } from '$lib/storage/remarks.svelte';
@@ -29,6 +30,7 @@ export function apply(id: string, variant: number): Scene | undefined {
 		settings.patch({ theme, ...scene.settings, ...scene.stack?.[variant]?.settings });
 		getThemeSettings(theme).patch({ ...scene.themeSettings, ...scene.stack?.[variant]?.themeSettings });
 		remarkStore.patch(remarks);
+		blueprintConsent.accept();
 	});
 	return scene;
 }
