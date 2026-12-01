@@ -22,12 +22,6 @@
 	const ROADMAP_URL = `${CHANGELOG_URL}/roadmap/`;
 	const DOCS_URL = `${ORG_URL}/.github/blob/main`;
 
-	const PRINCIPLES = [
-		{ title: 'Без сервера', text: 'Работает прямо в браузере и говорит с DTF напрямую', path: 'M5 12.5l4.5 4.5L19 7.5', tint: '#1f8a3b' },
-		{ title: 'Открытый код', text: 'Собирается на Github Actions, можно проверить и форкнуть', path: 'M8 7l-5 5 5 5M16 7l5 5-5 5', tint: '#1693e5' },
-		{ title: 'Без слежки', text: 'Ни аналитики, ни сбора данных: всё хранится у вас', path: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3', tint: '#8e4ec6' }
-	];
-
 	const CLICKS_TO_ACTIVATE = 10;
 	let devClicks = $state(0);
 	let clickTimer: ReturnType<typeof setTimeout> | null = null;
@@ -95,7 +89,7 @@
 	<svg class="icon hero__logo" width="123" height="50" aria-label="reDTF"><use href="#redtf_logo"></use></svg>
 	<p class="hero__tagline">Переосмысление клиентского опыта для DTF</p>
 	<p class="hero__description">
-		Лёгкий, быстрый и настраиваемый неофициальный клиент. Без нежеланных редизайнов и шпионских метрик.
+		Лёгкий, быстрый и настраиваемый неофициальный клиент с открытым исходным кодом.
 	</p>
 	<button
 		type="button"
@@ -108,16 +102,6 @@
 		<span class="hero__hint" role="status">{devFeedback}</span>
 	{/if}
 </section>
-
-<ul class="principles">
-	{#each PRINCIPLES as item (item.title)}
-		<li class="principle">
-			<SettingsTile path={item.path} tint={item.tint} />
-			<h3 class="principle__title">{item.title}</h3>
-			<p class="principle__text">{item.text}</p>
-		</li>
-	{/each}
-</ul>
 
 <SettingsGroup title="Обновления">
 	{#if isNative()}
@@ -231,7 +215,7 @@
 		{#snippet prefix()}{@render icon('M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 7v10M12 7v5M16 7v7')}{/snippet}
 		<span class="action"><SettingsButton href={ROADMAP_URL}>Открыть</SettingsButton></span>
 	</SettingsRow>
-	<SettingsRow title="Организация на Github" subtitle="Все репозитории проекта: клиент, прокси, документы">
+	<SettingsRow title="Организация на Github" subtitle="Все репозитории и описание проекта">
 		{#snippet prefix()}{@render icon('M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM21 19v-1a4 4 0 0 0-3-3.9M15 4.1a3 3 0 0 1 0 5.8')}{/snippet}
 		<span class="action"><SettingsButton href={ORG_URL}>Открыть</SettingsButton></span>
 	</SettingsRow>
@@ -250,9 +234,13 @@
 		{#snippet prefix()}{@render icon('M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5', '#d99a00')}{/snippet}
 		<span class="action"><SettingsButton href="{DOCS_URL}/TERMS.md">Читать</SettingsButton></span>
 	</SettingsRow>
-	<SettingsRow title="Политика конфиденциальности" subtitle="Мы не собираем и не передаём ваши данные">
+	<SettingsRow title="Политика конфиденциальности" subtitle="Что хранится локально и что передаётся сервисам">
 		{#snippet prefix()}{@render icon('M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z', '#d99a00')}{/snippet}
 		<span class="action"><SettingsButton href="{DOCS_URL}/PRIVACY.md">Читать</SettingsButton></span>
+	</SettingsRow>
+	<SettingsRow title="Безопасность и архитектура" subtitle="Как устроены прокси, вход, синхронизация и пуши">
+		{#snippet prefix()}{@render icon('M7 11h10v9H7zM9 11V8a3 3 0 0 1 6 0v3', '#d99a00')}{/snippet}
+		<span class="action"><SettingsButton href="{DOCS_URL}/SAFETY.md">Читать</SettingsButton></span>
 	</SettingsRow>
 	<SettingsRow title="Лицензия" subtitle="PolyForm Noncommercial 1.0.0: свободно для некоммерческого использования">
 		{#snippet prefix()}{@render icon('M12 4v16M6 20h12M5 8h14M5 8l-2.5 6a3 3 0 0 0 5 0zM19 8l-2.5 6a3 3 0 0 0 5 0z', '#d99a00')}{/snippet}
@@ -336,35 +324,6 @@
 		text-align: center;
 	}
 
-	.principles {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 12px;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.principle {
-		padding: 16px;
-		border-radius: 14px;
-		background: var(--st-card);
-		box-shadow: var(--st-card-shadow);
-	}
-
-	.principle__title {
-		margin-top: 12px;
-		font-size: 15px;
-		font-weight: 500;
-		line-height: 22px;
-	}
-
-	.principle__text {
-		color: var(--st-muted);
-		font-size: 13px;
-		line-height: 18px;
-	}
-
 	.action {
 		flex: none;
 	}
@@ -379,10 +338,6 @@
 
 	/* Узкое окно: карточки принципов в столбик, кнопки строк на всю ширину под текстом */
 	@container (max-width: 719px) {
-		.principles {
-			grid-template-columns: 1fr;
-		}
-
 		.action {
 			flex: 1 1 100%;
 		}
