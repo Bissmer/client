@@ -161,6 +161,39 @@ const dropNote = (d: Device, id: number) => {
 };
 
 const GROUPS = ['app', 'remarks', 'stats'] as const;
+const FILTERS = 'redtf:settings:filter';
+const SEEN = 'redtf:data:seen-posts';
+const HIDDEN = 'redtf:data:hidden-posts';
+const SOURCES = 'redtf:data:sources';
+const LAST_RUN = 'redtf:cache:sync-auto';
+
+const source = (id: string) => ({
+	manifestUrl: `https://m.test/${id}.json`,
+	manifest: {
+		manifestVersion: 1,
+		id,
+		name: id,
+		description: '',
+		version: '1.0.0',
+		author: { name: 'a' },
+		api: { baseUrl: 'https://api.test' },
+		auth: { type: 'none' },
+		permissions: [],
+		endpoints: {},
+		responseFormat: 'redtf-native',
+		responseMapping: null
+	},
+	enabled: false,
+	grantedPermissions: [],
+	addedAt: 1,
+	lastUpdated: 2,
+	isBuiltin: false
+});
+
+async function runScheduled(d: Device) {
+	d.persisted.writeRaw(LAST_RUN, { v: 1, d: 0 });
+	await d.sync.auto();
+}
 
 async function connect(d: Device, options: { actions?: Record<string, 'merge' | 'server' | 'local'>; create?: { encrypted: boolean; secrets: boolean }; takeSecrets?: boolean } = {}) {
 	signIn(d);
@@ -217,7 +250,7 @@ describe('синхронизация двух устройств', { timeout: 60
 		expect(notes(a)).toEqual(['с телефона']);
 	});
 
-	it('автоматический прогон возит только статистику и не стирает базу остальных групп', async () => {
+	it('сброс статистики отправляет только статистику и не стирает базу остальных групп', async () => {
 		let a = await open('a');
 		addNote(a, 1, 'старая');
 		await connect(a);
@@ -232,17 +265,63 @@ describe('синхронизация двух устройств', { timeout: 60
 		addNote(b, 2, 'новая, ещё не отправленная');
 		b.stats.tick({ area: 'feed', theme: 't' });
 		const asked = b.sync.config.lastSync;
-		await b.sync.auto(true);
-		// Настройки сами не ездят ни в одну сторону, а «последняя синхронизация» — про прогон по кнопке
+		b.persisted.writeRaw(LAST_RUN, { v: 1, d: 0 });
+		await b.sync.flushStats();
+		// Ремарки дождутся обычного прогона, а время ручной синхронизации не меняется
 		expect(notes(b)).toEqual(['новая, ещё не отправленная', 'старая']);
 		expect(b.sync.config.lastSync).toEqual(asked);
 
-		await b.sync.now();
+		await b.sync.auto();
 		expect(notes(b)).toEqual(['новая, ещё не отправленная']);
 		a = await open('a');
 		await a.sync.now();
 		expect(notes(a)).toEqual(['новая, ещё не отправленная']);
 		expect(a.stats.statsStore.value.seconds).toBe(1);
+	});
+
+	it('по расписанию объединяет прочитанное, скрытые посты, заметки и фильтры даже без статистики', async () => {
+		const options = { actions: { seen: 'merge', hidden: 'merge', remarks: 'merge', filters: 'merge', sources: 'merge' } as const };
+		let a = await open('a');
+		addNote(a, 1, 'старая');
+		await connect(a, options);
+		let b = await open('b');
+		await connect(b, options);
+
+		a = await open('a');
+		dropNote(a, 1);
+		addNote(a, 2, 'с компьютера');
+		a.persisted.writeRaw(SEEN, { v: 1, d: ['dtf_1', 'dtf_2'] });
+		a.persisted.writeRaw(HIDDEN, { v: 1, d: [{ id: 1, hiddenAt: '2026-01-01T00:00:00.000Z' }] });
+		a.persisted.writeRaw(FILTERS, { v: 1, d: { tags: ['игры'], keywords: ['розыгрыш'], users: [{ id: 1, name: 'А' }] } });
+		a.persisted.writeRaw(SOURCES, { v: 1, d: [source('s1')] });
+		const lastManual = a.sync.config.lastSync;
+		await runScheduled(a);
+		expect(a.sync.config.lastSync).toEqual(lastManual);
+
+		b = await open('b');
+		addNote(b, 3, 'с телефона');
+		b.persisted.writeRaw(SEEN, { v: 1, d: ['dtf_2', 'dtf_3'] });
+		b.persisted.writeRaw(HIDDEN, { v: 1, d: [{ id: 2, hiddenAt: '2026-01-02T00:00:00.000Z' }] });
+		b.persisted.writeRaw(FILTERS, { v: 1, d: { tags: ['кино'], keywords: ['анонс'], users: [{ id: 2, name: 'Б' }] } });
+		await runScheduled(b);
+		expect(notes(b)).toEqual(['с компьютера', 'с телефона']);
+		expect(b.persisted.readRaw(SEEN)?.d).toEqual(['dtf_2', 'dtf_3', 'dtf_1']);
+		expect(b.persisted.readRaw(HIDDEN)?.d).toEqual([
+			{ id: 2, hiddenAt: '2026-01-02T00:00:00.000Z' },
+			{ id: 1, hiddenAt: '2026-01-01T00:00:00.000Z' }
+		]);
+		expect(b.persisted.readRaw(FILTERS)?.d).toMatchObject({
+			tags: ['кино', 'игры'], keywords: ['анонс', 'розыгрыш'], users: [{ id: 2, name: 'Б' }, { id: 1, name: 'А' }]
+		});
+		expect(b.persisted.readRaw(SOURCES)?.d ?? []).toEqual([]);
+
+		a = await open('a');
+		await runScheduled(a);
+		expect(notes(a)).toEqual(notes(b));
+		await a.sync.now();
+		b = await open('b');
+		await b.sync.now();
+		expect((b.persisted.readRaw(SOURCES)?.d as { manifest: { id: string } }[]).map((s) => s.manifest.id)).toEqual(['s1']);
 	});
 
 	it('не принимает старый снимок и подмену под тем же номером', async () => {
@@ -278,13 +357,13 @@ describe('синхронизация двух устройств', { timeout: 60
 		await a.sync.now();
 
 		b = await open('b');
-		expect(await b.sync.now()).toBe(false);
+		await runScheduled(b);
 		expect(b.sync.status).toBe('mass-delete');
 		expect(b.sync.problem?.removals).toEqual([{ group: 'remarks', count: 30, total: 30 }]);
 		expect(notes(b)).toHaveLength(30);
 		// Пока вопрос не решён, сама синхронизация ничего не делает
 		const before = server.requests.length;
-		await b.sync.auto(true);
+		await runScheduled(b);
 		expect(server.requests.length).toBe(before);
 
 		expect(await b.sync.allow()).toBe(true);
@@ -295,6 +374,32 @@ describe('синхронизация двух устройств', { timeout: 60
 		// Отмена вернула и базу: следующий прогон снова спрашивает, а не отправляет «восстановленное» как удаление
 		expect(await b.sync.now()).toBe(false);
 		expect(b.sync.status).toBe('mass-delete');
+	});
+
+	it('подтверждение фонового удаления не разрешает удаление в ручной группе', async () => {
+		const options = { actions: { remarks: 'merge', sources: 'merge' } as const };
+		let a = await open('a');
+		for (let id = 1; id <= 30; id++) addNote(a, id, `з${id}`);
+		a.persisted.writeRaw(SOURCES, { v: 1, d: Array.from({ length: 30 }, (_, id) => source(`s${id + 1}`)) });
+		await connect(a, options);
+		let b = await open('b');
+		await connect(b, options);
+
+		a = await open('a');
+		a.remarks.value = {};
+		a.persisted.writeRaw(SOURCES, { v: 1, d: [] });
+		await a.sync.now();
+
+		b = await open('b');
+		await runScheduled(b);
+		expect(b.sync.problem?.removals?.map((r) => r.group)).toEqual(['remarks']);
+		expect(await b.sync.allow()).toBe(false);
+		expect(notes(b)).toHaveLength(30);
+		expect(b.persisted.readRaw(SOURCES)?.d).toHaveLength(30);
+		expect(b.sync.problem?.removals?.map((r) => r.group)).toEqual(['remarks', 'sources']);
+		expect(await b.sync.allow()).toBe(true);
+		expect(notes(b)).toHaveLength(0);
+		expect(b.persisted.readRaw(SOURCES)?.d).toHaveLength(0);
 	});
 
 	it('прогон, остановленный вопросом об удалении, не обнуляет и статистику', async () => {
@@ -334,14 +439,59 @@ describe('синхронизация двух устройств', { timeout: 60
 
 		a = await open('a');
 		await a.sync.now();
+		await runScheduled(a);
+		expect(a.sync.canUndo).toBe(true);
 		addNote(a, 3, 'после прогона');
 		setTags(a, ['было', 'после прогона']);
-		// Прогон по расписанию отмену не отбирает
-		await a.sync.auto(true);
 		a.sync.undo();
 
 		expect(notes(a)).toEqual(['после прогона', 'своя']);
 		expect(tags(a)).toEqual(['было', 'после прогона']);
+	});
+
+	it('не возвращает старую базу отменой после фоновой отправки новых данных', async () => {
+		let a = await open('a');
+		await connect(a);
+		const b = await open('b');
+		await connect(b);
+		addNote(b, 1, 'с телефона');
+		await b.sync.now();
+
+		a = await open('a');
+		await a.sync.now();
+		expect(a.sync.canUndo).toBe(true);
+		addNote(a, 2, 'с компьютера');
+		await runScheduled(a);
+		expect(a.sync.canUndo).toBe(false);
+		a.sync.undo();
+		expect(notes(a)).toEqual(['с компьютера', 'с телефона']);
+	});
+
+	it('сбрасывает отмену при фоновом получении данных, даже если отправка оборвалась', async () => {
+		let a = await open('a');
+		await connect(a);
+		let b = await open('b');
+		await connect(b);
+		addNote(b, 1, 'первая с телефона');
+		await b.sync.now();
+
+		a = await open('a');
+		await a.sync.now();
+		expect(a.sync.canUndo).toBe(true);
+
+		b = await open('b');
+		addNote(b, 2, 'вторая с телефона');
+		await b.sync.now();
+
+		// Возвращаемся к тому же запуску устройства A, не сбрасывая его отмену в памяти
+		disk.data = disks.get('a')!;
+		expect(a.sync.canUndo).toBe(true);
+		addNote(a, 3, 'своя с компьютера');
+		server.stalls = (method) => method === 'PUT';
+		await runScheduled(a);
+		expect(a.sync.canUndo).toBe(false);
+		a.sync.undo();
+		expect(notes(a)).toEqual(['вторая с телефона', 'первая с телефона', 'своя с компьютера']);
 	});
 
 	it('отвергнутый при подключении токен забывается: окно предложит войти заново', async () => {
@@ -375,7 +525,7 @@ describe('синхронизация двух устройств', { timeout: 60
 		expect(a.sync.status).toBe('idle');
 	});
 
-	it('после конфликта записи сливает свежий снимок и повторяет', async () => {
+	it('фоновый прогон после конфликта записи сливает свежий снимок и повторяет', async () => {
 		let a = await open('a');
 		await connect(a);
 		let b = await open('b');
@@ -394,7 +544,8 @@ describe('синхронизация двух устройств', { timeout: 60
 			// Кто-то записал снимок между чтением и записью
 			server.rev = winner.rev + 5;
 		};
-		expect(await a.sync.now()).toBe(true);
+		await runScheduled(a);
+		expect(a.sync.status).toBe('idle');
 		expect(notes(a)).toEqual(['пока A отправлял', 'своя']);
 		expect(server.rev).toBe(winner.rev + 6);
 	});
@@ -529,7 +680,7 @@ describe('синхронизация двух устройств', { timeout: 60
 		await a.sync.auto();
 
 		expect(server.requests).toEqual([]);
-		await a.sync.auto(true);
+		await runScheduled(a);
 		expect(server.requests).not.toEqual([]);
 	});
 
@@ -554,7 +705,7 @@ describe('синхронизация двух устройств', { timeout: 60
 
 		expect(await a.sync.now()).toBe(false);
 		expect(a.sync.status).toBe('consent');
-		await a.sync.auto(true);
+		await a.sync.flushStats();
 		expect(server.requests.some((r) => r.includes('mirror.test'))).toBe(false);
 
 		expect(await a.sync.allow()).toBe(true);
@@ -641,8 +792,8 @@ describe('крупный снимок и замирающий основной �
 
 		expect(await a.sync.now()).toBe(false);
 		expect(a.sync.status).toBe('consent');
-		// Прогон по расписанию мелкий и может пройти по основному, но вопрос о согласии не снимает
-		await a.sync.auto(true);
+		// Прогон статистики мелкий и может пройти по основному, но вопрос о согласии не снимает
+		await a.sync.flushStats();
 		expect(a.sync.status).toBe('consent');
 		expect(mirror()).toEqual([]);
 		expect(server.rev).toBe(rev);
@@ -1039,15 +1190,15 @@ describe('сброс статистики при синхронизации', { 
 		a = await open('a');
 		await a.sync.now();
 		a.stats.statsStore.reset(true);
-		await a.sync.auto(true);
+		await a.sync.flushStats();
 		expect(seconds(a)).toBe(0);
 
 		b = await open('b');
 		watch(b, 2);
-		await b.sync.auto(true);
+		await b.sync.flushStats();
 		expect(seconds(b)).toBe(0);
 		watch(b, 4);
-		await b.sync.auto(true);
+		await b.sync.flushStats();
 		expect(seconds(b)).toBe(4);
 
 		// Новый телефон с накопленным не стирается из-за давнего сброса
@@ -1057,7 +1208,7 @@ describe('сброс статистики при синхронизации', { 
 		expect(seconds(c)).toBe(14);
 
 		a = await open('a');
-		await a.sync.auto(true);
+		await a.sync.flushStats();
 		expect(seconds(a)).toBe(14);
 	});
 
@@ -1075,7 +1226,7 @@ describe('сброс статистики при синхронизации', { 
 		expect(seconds(b)).toBe(7);
 
 		a = await open('a');
-		await a.sync.auto(true);
+		await a.sync.flushStats();
 		expect(seconds(a)).toBe(7);
 	});
 });

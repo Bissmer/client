@@ -28,11 +28,12 @@ import {
 } from './client';
 import { createKey, openKey, parseMeta, SyncCryptoError, type DataKey, type Meta } from './crypto';
 import { levelOf, metaOf, openRemote, OPEN, runCycle, SyncStop, type CycleInput, type CycleResult, type GroupAction, type Level, type Protection, type Removal, type RemoteData, type StopReason, type SyncBase } from './cycle';
-import { GROUP_IDS, GROUPS, type GroupId } from './groups';
+import { AUTO_GROUPS, GROUP_IDS, GROUPS, type GroupId } from './groups';
 import { forgetKey, loadKey, saveKey } from './keyStore';
+import { same } from './merge';
 import { heldCount, type SecretsBase } from './secrets';
 
-/** Сама синхронизируется только статистика, и не чаще этого. Небольшая погрешность не важна */
+/** Интервал между прогонами по расписанию */
 const AUTO_INTERVAL_MS = 30 * 60_000;
 
 export interface SyncConfig {
@@ -78,7 +79,7 @@ const MESSAGES: Record<Exclude<StopReason, 'session' | 'reconnect'>, string> = {
 
 let busy = $state(false);
 let problem = $state.raw<Problem | null>(null);
-let undo = $state.raw<(() => void) | null>(null);
+let undo = $state.raw<{ after: SyncBase; apply: () => void } | null>(null);
 let updated = $state.raw<string[]>([]);
 /** Ключ данных в памяти. Запомненный подгружается из IndexedDB */
 let key: DataKey | undefined;
@@ -180,16 +181,14 @@ function titlesOf(changed: CycleResult['changed']): string[] {
 
 /**
  * Записать итог прогона. Прогон по кнопке отмечает время. Всё, о чём просил пользователь (и смена защиты), называет
- * изменившееся и даёт отмену вместо прежней: старая вернула бы базу, которой больше нет. Прогон по расписанию
- * прежнюю отмену не трогает
+ * изменившееся и даёт отмену вместо прежней. Отмена действительна, пока база прогона остаётся актуальной
  */
 function remember(result: CycleResult, route: Route, kind: RunKind) {
 	const previous = { base: base.value, secretsBase: secretsBase.value };
-	base.value = result.base;
+	if (kind !== 'auto' || !undo || !same(previous.base, result.base)) base.value = result.base;
 	if (result.secretsBase !== undefined) secretsBase.value = result.secretsBase && { ...result.secretsBase, userId: result.base.userId };
 	config.patch({ protection: result.protection, ...(kind === 'manual' && { lastSync: { at: Date.now(), route } }) });
-	// Прогон по расписанию мелкий и проходит там, где замерла полная синхронизация: вопрос о согласии он не снимает,
-	// иначе «Разрешить» ничего бы не разрешило
+	// Прогон части групп может пройти там, где замер полный, поэтому вопрос о согласии остаётся
 	if (kind === 'manual' || problem?.reason !== 'consent') problem = null;
 	if (kind === 'auto') return;
 	updated = titlesOf(result.changed);
@@ -197,10 +196,13 @@ function remember(result: CycleResult, route: Route, kind: RunKind) {
 	// Вместе с данными возвращается прежняя база: иначе следующий прогон принял бы отмену за удаление и разнёс её.
 	// После подключения прежней базы нет, и синхронизация снова ждёт окна подключения
 	undo = revert
-		? () => {
-				revert();
-				base.value = previous.base;
-				secretsBase.value = previous.secretsBase;
+		? {
+				after: result.base,
+				apply() {
+					revert();
+					base.value = previous.base;
+					secretsBase.value = previous.secretsBase;
+				}
 			}
 		: null;
 }
@@ -210,15 +212,30 @@ interface RunOptions {
 	/** Что пользователь меняет в защите: включает шифрование или перенос ключей, меняет фразу */
 	change?: Partial<Protection>;
 	newKey?: DataKey;
-	allowMassDelete?: boolean;
+	acceptedRemovals?: readonly Removal[];
 	takeSecrets?: boolean;
+	statsOnly?: boolean;
 }
 
+const ASKS_USER: ProblemReason[] = ['needs-reconnect', 'rollback', 'deleted', 'weaker', 'password', 'mass-delete'];
+
 /** `true` — прогон прошёл. Причина неудачи остаётся в `problem` */
-function run({ kind, change, newKey, allowMassDelete, takeSecrets }: RunOptions): Promise<boolean> {
+function run({ kind, change, newKey, acceptedRemovals, takeSecrets, statsOnly }: RunOptions): Promise<boolean> {
 	return locked(async () => {
 		const { enabled, userId, groups, protection } = config.value;
 		if (!enabled || !authStorage.isAuthenticated) return false;
+		const enabledNow = enabledGroups(groups);
+		const automatic: readonly GroupId[] = statsOnly ? ['stats'] : AUTO_GROUPS;
+		const selected = kind === 'manual' ? enabledNow : kind === 'auto' ? automatic.filter((id) => groups[id]) : [];
+		if (kind === 'auto') {
+			if (!selected.length || (problem && ASKS_USER.includes(problem.reason))) return false;
+			if (!statsOnly) {
+				const at = Date.now();
+				// Модуль разности: часы могли перевести назад
+				if (Math.abs(at - lastRun.value) < AUTO_INTERVAL_MS) return false;
+				lastRun.value = at;
+			}
+		}
 		const generation = authStorage.generation;
 		const current = () => authStorage.generation === generation && config.value.enabled && config.value.userId === userId;
 		busy = true;
@@ -230,14 +247,13 @@ function run({ kind, change, newKey, allowMassDelete, takeSecrets }: RunOptions)
 			const keys = [...(await keysFor(userId)), ...(newKey ? [newKey] : [])];
 			const via = consentedRoute(protection, ...(change ? [{ ...protection, ...change }] : []));
 			const state = await via.call((route) => getSnapshot(route, token));
-			const enabledNow = enabledGroups(groups);
 			const secrets = secretsBase.value?.userId === userId ? secretsBase.value : undefined;
 			const result = await runCycle({
 				userId,
 				device: deviceLabel(),
 				first: state,
 				put: (upload) => via.call((route) => putSnapshot(route, token, upload)),
-				groups: kind === 'manual' ? enabledNow : kind === 'auto' ? enabledNow.filter((id) => id === 'stats') : [],
+				groups: selected,
 				enabled: enabledNow,
 				expected: protection,
 				change,
@@ -245,7 +261,8 @@ function run({ kind, change, newKey, allowMassDelete, takeSecrets }: RunOptions)
 				base: last,
 				secretsBase: secrets,
 				secrets: takeSecrets ? 'take' : kind === 'auto' ? 'pass' : 'merge',
-				allowMassDelete,
+				acceptedRemovals,
+				onLocalChange: kind === 'auto' ? () => (undo = null) : undefined,
 				current
 			});
 			if (!current()) return false;
@@ -266,17 +283,10 @@ const now = (options: Omit<RunOptions, 'kind'> = {}) => {
 	return run({ kind: 'manual', ...options });
 };
 
-const ASKS_USER: ProblemReason[] = ['needs-reconnect', 'rollback', 'deleted', 'weaker', 'password', 'mass-delete'];
-
-/** Автоматический прогон: только статистика, и только когда не надо ничего спрашивать. `force` — не ждать интервала */
-async function auto(force = false): Promise<void> {
-	// Без входа прогон не состоится и не должен отодвигать следующий
-	if (!syncAvailable() || !config.value.enabled || !config.value.groups.stats || !authStorage.isAuthenticated) return;
-	// Модуль разности: часы могли перевести назад
-	if (!force && Math.abs(Date.now() - lastRun.value) < AUTO_INTERVAL_MS) return;
-	if (busy || (problem && ASKS_USER.includes(problem.reason))) return;
-	lastRun.value = Date.now();
-	await run({ kind: 'auto' });
+/** После явного сброса отправляется только статистика, без ожидания расписания */
+async function auto(statsOnly = false): Promise<void> {
+	if (!syncAvailable() || (busy && !statsOnly)) return;
+	await run({ kind: 'auto', statsOnly });
 }
 
 /** Разрешить то, из-за чего синхронизация ждёт: согласие, ослабление защиты или массовое удаление */
@@ -290,7 +300,7 @@ async function allow(): Promise<boolean> {
 	}
 	if (waiting.reason === 'consent') consentMirror();
 	problem = null;
-	return now({ allowMassDelete: waiting.reason === 'mass-delete' });
+	return now({ acceptedRemovals: waiting.removals });
 }
 
 /** Открыть данные фразой: её сменили на другом устройстве или на этом не запоминали. Неверная фраза бросает ошибку */
@@ -561,7 +571,7 @@ export const sync = {
 		return updated;
 	},
 	get canUndo() {
-		return !!undo;
+		return !!undo && undo.after === base.value;
 	},
 	/** Сколько токенов и ключей на сервере отличаются от здешних или отсутствуют здесь */
 	get held() {
@@ -576,7 +586,8 @@ export const sync = {
 		config.patch({ groups: { ...config.value.groups, [id]: on } });
 	},
 	now,
-	auto,
+	auto: () => auto(),
+	flushStats: () => auto(true),
 	allow,
 	/** Согласие, данное в окне подключения: прогон по прежней базе из него пойдёт и запасным адресом */
 	consentMirror,
@@ -586,7 +597,7 @@ export const sync = {
 	takeSecrets: () => now({ takeSecrets: true }),
 	/** Вернуть на устройстве то, что изменил последний прогон по кнопке */
 	undo() {
-		undo?.();
+		if (undo && undo.after === base.value) undo.apply();
 		undo = null;
 		updated = [];
 	},

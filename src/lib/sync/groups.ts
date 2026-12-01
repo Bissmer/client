@@ -28,6 +28,7 @@ export type GroupId = (typeof GROUPS)[number]['id'];
 
 export const GROUP_IDS: readonly GroupId[] = GROUPS.map((group) => group.id);
 export const groupTitle = (id: GroupId): string => GROUPS.find((group) => group.id === id)!.title;
+export const AUTO_GROUPS: readonly GroupId[] = ['stats', 'seen', 'hidden', 'remarks', 'filters'];
 
 /** Единственный ключ, который делится между группами по полям */
 export const SETTINGS_KEY = 'redtf:settings';

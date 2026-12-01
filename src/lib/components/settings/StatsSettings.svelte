@@ -78,7 +78,7 @@
 			run: () => {
 				statsStore.reset(everywhere);
 				// Сброс уходит сразу, а не по расписанию
-				if (everywhere) void sync.auto(true);
+				if (everywhere) void sync.flushStats();
 			}
 		};
 	}

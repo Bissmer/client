@@ -14,7 +14,7 @@ const syncEnabled = () => (readRaw(SYNC_CONFIG_KEY)?.d as { enabled?: unknown } 
 
 const engine = () => import('./sync.svelte');
 
-/** Автоматический прогон статистики; клиент сам решает, не рано ли */
+/** Прогон по расписанию; клиент сам решает, не рано ли */
 export function autoSync() {
 	if (syncEnabled()) void engine().then(({ sync }) => sync.auto()).catch((e) => console.warn('[sync]', e));
 }

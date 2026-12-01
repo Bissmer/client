@@ -15,7 +15,7 @@
 	import { authStorage } from '$lib/storage/auth.svelte';
 	import { syncHost } from '$lib/sync/client';
 	import { levelOf } from '$lib/sync/cycle';
-	import { groupTitle } from '$lib/sync/groups';
+	import { AUTO_GROUPS, groupTitle } from '$lib/sync/groups';
 	import { sync, type SyncStatus } from '$lib/sync/sync.svelte';
 	import ConsentText from './ConsentText.svelte';
 	import { localTiles } from './describe';
@@ -37,10 +37,11 @@
 	let config = $derived(sync.config);
 
 	let refreshed = $state(0);
-	// Записи считаются заново после прогона и после загрузки копии, а не на каждое изменение статистики
+	// Записи считаются заново при смене состояния прогона и после загрузки копии
 	let tiles = $derived.by(() => {
 		void version;
 		void refreshed;
+		void status;
 		return untrack(localTiles);
 	});
 
@@ -117,12 +118,14 @@
 				return { tone: 'busy', title: 'Синхронизируем…', text: 'Скачиваем, объединяем и отправляем.' };
 			case 'idle': {
 				const last = config.lastSync;
+				const automatic = AUTO_GROUPS.filter((id) => config.groups[id]).map((id) => groupTitle(id).toLowerCase());
+				const schedule = automatic.length
+					? `По расписанию: ${automatic.join(', ')}. По кнопке — сразу всё выбранное.`
+					: 'Выбранные группы синхронизируются по кнопке.';
 				return {
 					tone: 'ok',
-					title: last ? `Синхронизировано ${formatDate(new Date(last.at).toISOString())}` : 'Синхронизация включена',
-					text:
-						(config.groups.stats ? 'Статистика синхронизируется сама, остальное — по кнопке.' : 'Данные синхронизируются только по кнопке.') +
-						(last?.route === 'ru' ? ' Последний раз — через запасной адрес.' : '')
+					title: last ? `Вручную синхронизировано ${formatDate(new Date(last.at).toISOString())}` : 'Синхронизация включена',
+					text: schedule + (last?.route === 'ru' ? ' Ручная синхронизация прошла через запасной адрес.' : '')
 				};
 			}
 			case 'paused': {

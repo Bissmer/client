@@ -235,7 +235,10 @@ export interface CycleInput {
 	secrets: 'pass' | 'merge' | 'take';
 	/** Задано — это первое подключение: базы нет, группы сливаются по выбору пользователя */
 	actions?: Partial<Record<GroupId, GroupAction>>;
-	allowMassDelete?: boolean;
+	/** Удаления, показанные пользователю и подтверждённые им */
+	acceptedRemovals?: readonly Removal[];
+	/** Устройство уже приняло изменения, даже если позже не удастся отправить снимок */
+	onLocalChange?: () => void;
 	/** `false` — за время прогона сменился аккаунт, писать ничего нельзя */
 	current: () => boolean;
 }
@@ -320,9 +323,11 @@ export async function runCycle(input: CycleInput): Promise<CycleResult> {
 		try {
 			applied = apply(merged, groups, local);
 			// Считается по тому, что осталось после проверок `apply`: негодные записи под прежними id — тоже потеря
-			if (!actions && !input.allowMassDelete) {
+			if (!actions) {
 				const removals = massRemovals(local, readSnapshot(groups), groups);
-				if (removals.length) throw new SyncStop('mass-delete', { removals });
+				if (removals.some((removal) => !input.acceptedRemovals?.some((accepted) => same(accepted, removal)))) {
+					throw new SyncStop('mass-delete', { removals });
+				}
 			}
 			if (mine && secretsMerge) applySecrets(mine, secretsMerge.local);
 		} catch (e) {
@@ -335,6 +340,7 @@ export async function runCycle(input: CycleInput): Promise<CycleResult> {
 			return same(was, now) ? [] : partsOf(key, was, now);
 		});
 		if (parts.length) {
+			input.onLocalChange?.();
 			parts.forEach((part) => changed.add(part));
 			undos.unshift(kept.seal());
 		}
