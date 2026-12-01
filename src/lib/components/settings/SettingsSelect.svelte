@@ -1,4 +1,8 @@
 <script lang="ts" generics="T extends string | number">
+	import { tick } from 'svelte';
+	import { fromAction } from 'svelte/attachments';
+	import { clickOutside } from '$lib/actions/clickOutside';
+
 	/*
 	 * Выпадающий список в духе libadwaita (AdwComboRow):
 	 * кнопка-пилюля с текстом и шевроном, при клике открывает меню-поповер со списком и галочкой.
@@ -7,6 +11,7 @@
 		options,
 		value = $bindable(),
 		disabled = false,
+		searchable = false,
 		label,
 		id,
 		onchange
@@ -14,36 +19,52 @@
 		options: { value: T; title: string }[];
 		value: T;
 		disabled?: boolean;
+		searchable?: boolean;
 		label?: string;
 		id?: string;
 		onchange?: (value: T) => void;
 	} = $props();
 
 	const listboxId = $props.id();
+	const popoverId = `${listboxId}-popover`;
 
 	let open = $state(false);
 	let openUpwards = $state(false);
-	let rootEl = $state<HTMLElement>();
 	let triggerEl = $state<HTMLButtonElement>();
+	let searchEl = $state<HTMLInputElement>();
+	let listEl = $state<HTMLDivElement>();
+	let query = $state('');
 	let focusedIndex = $state(-1);
 
 	let selected = $derived(options.find((opt) => opt.value === value) ?? options[0]);
+	let visibleOptions = $derived.by(() => {
+		const needle = query.trim().toLowerCase();
+		return needle
+			? options.filter((opt) => opt.title.toLowerCase().includes(needle) || String(opt.value).toLowerCase().includes(needle))
+			: options;
+	});
+	let activeOptionId = $derived(open && visibleOptions[focusedIndex] ? `${listboxId}-${focusedIndex}` : undefined);
 
-	function toggle() {
-		if (disabled) return;
-		if (!open && triggerEl) {
-			const rect = triggerEl.getBoundingClientRect();
-			// Если снизу мало места (меньше 180px), но сверху хватает — открываем вверх
-			openUpwards = window.innerHeight - rect.bottom < 180 && rect.top > 180;
-			focusedIndex = options.findIndex((opt) => opt.value === value);
-		}
-		open = !open;
+	async function toggle() {
+		if (open) return close();
+		if (disabled || !triggerEl) return;
+		const { top, bottom } = triggerEl.getBoundingClientRect();
+		const below = window.innerHeight - bottom;
+		openUpwards = searchable ? below < 260 && top > below : below < 180 && top > 180;
+		focusedIndex = options.findIndex((opt) => opt.value === value);
+		open = true;
+		await tick();
+		searchEl?.focus({ preventScroll: true });
+		revealFocusedOption();
 	}
 
 	function close() {
 		open = false;
+		query = '';
 		focusedIndex = -1;
 	}
+
+	const dismissOnClickOutside = fromAction(clickOutside, () => close);
 
 	function select(val: T) {
 		value = val;
@@ -52,13 +73,15 @@
 		triggerEl?.focus();
 	}
 
-	function handleWindowClick(e: MouseEvent) {
-		if (open && rootEl && !rootEl.contains(e.target as Node)) {
-			close();
-		}
+	function revealFocusedOption() {
+		const item = listEl?.children[focusedIndex];
+		if (!(item instanceof HTMLElement) || !listEl) return;
+		const top = item.offsetTop - listEl.scrollTop;
+		listEl.scrollTop += top < 0 ? top : Math.max(0, top + item.offsetHeight - listEl.clientHeight);
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
+		if (e.isComposing) return;
 		if (!open) {
 			if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === ' ' || e.key === 'Enter') {
 				e.preventDefault();
@@ -69,45 +92,48 @@
 
 		if (e.key === 'Escape') {
 			e.preventDefault();
+			e.stopPropagation();
 			close();
 			triggerEl?.focus();
-		} else if (e.key === 'ArrowDown') {
+		} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 			e.preventDefault();
-			focusedIndex = (focusedIndex + 1) % options.length;
-		} else if (e.key === 'ArrowUp') {
+			const count = visibleOptions.length;
+			if (!count) return;
+			const index = focusedIndex < count ? focusedIndex : -1;
+			focusedIndex = e.key === 'ArrowDown' ? (index + 1) % count : (Math.max(0, index) + count - 1) % count;
+			revealFocusedOption();
+		} else if (e.key === 'Enter' || (e.key === ' ' && e.currentTarget === triggerEl)) {
 			e.preventDefault();
-			focusedIndex = (focusedIndex - 1 + options.length) % options.length;
-		} else if (e.key === 'Enter' || e.key === ' ') {
-			e.preventDefault();
-			if (focusedIndex >= 0 && focusedIndex < options.length) {
-				select(options[focusedIndex].value);
-			} else {
-				close();
-			}
-		} else if (e.key === 'Tab') {
-			close();
+			const option = visibleOptions[focusedIndex] ?? (searchable && visibleOptions.length === 1 ? visibleOptions[0] : undefined);
+			if (option) select(option.value);
+			else if (!searchable) close();
 		}
 	}
 </script>
 
-<svelte:window onclick={handleWindowClick} />
-
-<div class={['select-wrap', { 'select-wrap--open': open }]} bind:this={rootEl}>
+<div
+	class={['select-wrap', { 'select-wrap--open': open, 'select-wrap--searchable': searchable }]}
+	{@attach open ? dismissOnClickOutside : undefined}
+	onfocusout={(e) => {
+		if (open && e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) close();
+	}}
+>
 	<button
 		{id}
 		bind:this={triggerEl}
 		class={['select-btn', { 'select-btn--open': open }]}
 		type="button"
-		role="combobox"
-		aria-haspopup="listbox"
+		role={searchable ? undefined : 'combobox'}
+		aria-haspopup={searchable ? 'dialog' : 'listbox'}
 		aria-expanded={open}
-		aria-controls={listboxId}
-		aria-label={label}
+		aria-controls={open ? (searchable ? popoverId : listboxId) : undefined}
+		aria-activedescendant={searchable ? undefined : activeOptionId}
+		aria-label={searchable && label && selected ? `${label}: ${selected.title}` : label}
 		{disabled}
 		onclick={toggle}
 		onkeydown={handleKeydown}
 	>
-		<span class="select-btn__text">{selected ? selected.title : ''}</span>
+		<span class="select-btn__text" title={searchable ? selected?.title : undefined}>{selected?.title ?? ''}</span>
 		<svg class={['chevron', { 'chevron--open': open }]} viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
 			<path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
 		</svg>
@@ -115,31 +141,60 @@
 
 	{#if open}
 		<div
-			id={listboxId}
+			id={popoverId}
 			class={['popover', { 'popover--up': openUpwards }]}
-			role="listbox"
-			aria-label={label}
-			tabindex="-1"
+			role={searchable ? 'dialog' : undefined}
+			aria-label={searchable ? label ?? 'Выбор значения' : undefined}
 		>
-			{#each options as option, i (option.value)}
-				{@const isSelected = option.value === value}
-				{@const isFocused = i === focusedIndex}
-				<button
-					type="button"
-					class={['item', { 'item--selected': isSelected, 'item--focused': isFocused }]}
-					role="option"
-					aria-selected={isSelected}
-					onclick={() => select(option.value)}
-					onmouseenter={() => (focusedIndex = i)}
-				>
-					<span class="item__title">{option.title}</span>
-					{#if isSelected}
-						<svg class="item__check" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-							<path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-						</svg>
-					{/if}
-				</button>
-			{/each}
+			{#if searchable}
+				<input
+					bind:this={searchEl}
+					class="search"
+					type="search"
+					role="combobox"
+					aria-label="Поиск по списку"
+					aria-autocomplete="list"
+					aria-expanded="true"
+					aria-controls={listboxId}
+					aria-activedescendant={activeOptionId}
+					placeholder="Поиск"
+					autocomplete="off"
+					autocapitalize="none"
+					spellcheck="false"
+					value={query}
+					oninput={(e) => {
+						query = e.currentTarget.value;
+						focusedIndex = -1;
+						if (listEl) listEl.scrollTop = 0;
+					}}
+					onkeydown={handleKeydown}
+				/>
+			{/if}
+			<div id={listboxId} class="list" role="listbox" aria-label={label ?? 'Варианты'} tabindex="-1" bind:this={listEl}>
+				{#each visibleOptions as option, i (option.value)}
+					{@const isSelected = option.value === value}
+					<button
+						id={`${listboxId}-${i}`}
+						type="button"
+						class={['item', { 'item--selected': isSelected, 'item--focused': i === focusedIndex }]}
+						role="option"
+						aria-selected={isSelected}
+						tabindex="-1"
+						onclick={() => select(option.value)}
+						onmouseenter={() => (focusedIndex = i)}
+					>
+						<span class="item__title">{option.title}</span>
+						{#if isSelected}
+							<svg class="item__check" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+								<path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+							</svg>
+						{/if}
+					</button>
+				{/each}
+			</div>
+			{#if searchable}
+				<div class="empty" role="status">{visibleOptions.length ? '' : 'Ничего не найдено'}</div>
+			{/if}
 		</div>
 	{/if}
 </div>
@@ -154,6 +209,10 @@
 
 	.select-wrap--open {
 		z-index: 50;
+	}
+
+	.select-wrap--searchable {
+		width: min(100%, 280px);
 	}
 
 	.select-btn {
@@ -181,6 +240,11 @@
 	.select-btn:hover:not(:disabled),
 	.select-btn--open {
 		background: var(--st-button-hover);
+	}
+
+	.select-wrap--searchable .select-btn {
+		width: 100%;
+		min-width: 0;
 	}
 
 	.select-btn:disabled {
@@ -216,14 +280,14 @@
 
 	.popover {
 		position: absolute;
+		display: flex;
+		flex-direction: column;
 		top: calc(100% + 6px);
 		right: 0;
 		z-index: 100;
 		min-width: max(100%, 180px);
 		max-width: 320px;
 		max-height: 260px;
-		overflow-y: auto;
-		overscroll-behavior: contain;
 		padding: 6px;
 		border-radius: 12px;
 		background: var(--st-card);
@@ -233,6 +297,42 @@
 			0 12px 32px rgba(0, 0, 0, 0.08);
 		transform-origin: top right;
 		animation: adw-popover-in var(--duration-base) cubic-bezier(0, 0, 0.2, 1);
+	}
+
+	.select-wrap--searchable .popover {
+		width: 100%;
+		min-width: 0;
+	}
+
+	.list {
+		position: relative;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+
+	.search {
+		flex: none;
+		width: 100%;
+		min-height: 36px;
+		margin-bottom: 6px;
+		padding: 0 12px;
+		border: 0;
+		border-radius: 8px;
+		background: var(--st-button);
+		color: inherit;
+		font: inherit;
+		font-size: 16px;
+	}
+
+	.search:focus {
+		outline: 2px solid var(--st-accent);
+		outline-offset: -2px;
+	}
+
+	.empty:not(:empty) {
+		padding: 7px 12px;
+		color: var(--st-muted);
+		font-size: 14px;
 	}
 
 	.popover--up {
@@ -288,6 +388,11 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	.select-wrap--searchable .item__title {
+		overflow-wrap: anywhere;
+		white-space: normal;
 	}
 
 	.item__check {

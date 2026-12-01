@@ -334,8 +334,8 @@ const CUSTOM_SEARCH_ITEMS: SettingsSearchItem[] = [
 		icon: 'intelligence',
 		path: 'Контент › Generative Intelligence',
 		title: 'Модели нейросети',
-		subtitle: 'Текст, решения и векторы',
-		keywords: 'модель llm decision embeddings эмбеддинги векторы gemma gemini',
+		subtitle: 'Выбор модели провайдера',
+		keywords: 'модель текст llm gemma gemini',
 		settingKey: 'intelligence-models'
 	},
 

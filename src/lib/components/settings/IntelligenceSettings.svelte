@@ -13,11 +13,12 @@
 	import { listModels, type ModelInfo } from '$lib/intelligence';
 
 	const OTHER = '__other__';
-	const ROLE_ROWS: { role: Role; title: string; subtitle: string }[] = [
-		{ role: 'llm', title: 'Текст', subtitle: 'Краткое содержание постов и другие ответы' },
-		{ role: 'decision', title: 'Решения', subtitle: 'Классификация и оценки. Модель возвращает вероятности.' },
-		{ role: 'embedding', title: 'Векторы', subtitle: 'Сравнение постов по смыслу. Мультимодальные модели учитывают и картинки.' }
-	];
+	const VISIBLE_MODEL_ROLES: Role[] = ['llm'];
+	const ROLE_ROWS: Record<Role, { title: string; subtitle: string }> = {
+		llm: { title: 'Текст', subtitle: 'Краткое содержание постов и другие ответы' },
+		decision: { title: 'Решения', subtitle: 'Классификация и оценки. Модель возвращает вероятности.' },
+		embedding: { title: 'Векторы', subtitle: 'Сравнение постов по смыслу. Мультимодальные модели учитывают и картинки.' }
+	};
 
 	let provider = $derived(intelligence.provider);
 	let endpoint = $derived(intelligence.endpoint);
@@ -168,12 +169,13 @@
 		</SettingsGroup>
 
 		<SettingsGroup settingKey="intelligence-models" title="Модели" description="Список загружается после проверки подключения">
-			{#each ROLE_ROWS as { role, title, subtitle } (role)}
+			{#each VISIBLE_MODEL_ROLES as role (role)}
+				{@const { title, subtitle } = ROLE_ROWS[role]}
 				{#if role === 'decision' && !provider.decisions}
 					<SettingsRow {title} subtitle="У {provider.name} нет decision-моделей. Они есть у Google Gemini и OpenRouter" />
 				{:else}
 					<SettingsRow {title} {subtitle}>
-						<SettingsSelect label="Модель: {title}" options={modelOptions(role)} value={selectedModel(role)} onchange={(v) => pickModel(role, v)} />
+						<SettingsSelect searchable label="Модель: {title}" options={modelOptions(role)} value={selectedModel(role)} onchange={(v) => pickModel(role, v)} />
 					</SettingsRow>
 				{/if}
 				{#if typing[role]}
