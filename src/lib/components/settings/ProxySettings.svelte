@@ -350,7 +350,7 @@
 			<form class="add-form" onsubmit={handleAddSubmit}>
 				<div class="add-form__title">Добавление прокси-сервера</div>
 				<p class="add-form__hint">
-					Вы можете развернуть собственный CORS-прокси бесплатно на Cloudflare Workers или Val Town:
+					Вы можете развернуть собственный CORS-прокси бесплатно на Yandex Cloud или Cloudflare Workers:
 					<a
 						href="https://github.com/re-dtf/proxy"
 						target="_blank"

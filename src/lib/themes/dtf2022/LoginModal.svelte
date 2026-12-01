@@ -418,7 +418,7 @@
 						<form onsubmit={handleSaveCustomProxy} class="auth__proxy-custom-form">
 							{#if Boolean(DEFAULT_VALTOWN_PROXY_URL)}
 								<p class="auth__hint">
-									Укажите адрес вашего CORS-прокси (например, на Val Town или Cloudflare Workers). Свой можно развернуть по инструкции <a href="https://github.com/re-dtf/proxy" target="_blank" rel="noreferrer">re-dtf/proxy</a>:
+									Укажите адрес вашего CORS-прокси (например, на Yandex Cloud или Cloudflare Workers). Свой можно развернуть по инструкции <a href="https://github.com/re-dtf/proxy" target="_blank" rel="noreferrer">re-dtf/proxy</a>:
 								</p>
 							{:else}
 								<p class="auth__hint">
