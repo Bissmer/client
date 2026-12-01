@@ -594,6 +594,14 @@ class ShellUpdater {
 		this.availableVersion = info.version;
 		this.availableBuild = info.build;
 		this.availableApk = info;
+		const releaseTag = typeof release?.tag_name === 'string' && release.tag_name.trim()
+			? release.tag_name.trim()
+			: typeof release?.name === 'string' && release.name.trim()
+				? release.name.trim()
+				: null;
+		if (!pwa.newVersion && releaseTag) {
+			pwa.newVersion = releaseTag;
+		}
 	}
 
 	async downloadApk(): Promise<void> {

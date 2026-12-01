@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { pwa } from '$lib/pwa.svelte';
 import {
 	extractChecksumFromDigest,
 	isAllowedReleaseAssetUrl,
@@ -262,6 +263,22 @@ b620dad35acc74f65f1fea74cfa4ad646c8b98ecf2381c108c969fa6617535c9  bundle.zip
 			shellUpdater.availableBuild = 2;
 			expect(shellUpdater.statusTitle).toBe('Доступно обновление приложения');
 			expect(shellUpdater.statusSubtitle).toContain('Сборка 2');
+		});
+
+		it('передаёт тег релиза в pwa.newVersion для ссылки на changelog при обновлении оболочки', () => {
+			pwa.newVersion = null;
+			shellUpdater.processRelease({
+				tag_name: 'v1.0.0-beta.6',
+				assets: [
+					{
+						name: 'redtf-v1.0.0-beta.6-b2.apk',
+						browser_download_url: 'https://github.com/re-dtf/client/releases/download/v1.0.0-beta.6/redtf-v1.0.0-beta.6-b2.apk'
+					}
+				]
+			});
+			expect(shellUpdater.hasUpdate).toBe(true);
+			expect(pwa.newVersion).toBe('v1.0.0-beta.6');
+			expect(pwa.changelogUrl).toBe('https://changelog.redtf.org/v/1.0.0-beta.6/');
 		});
 	});
 });

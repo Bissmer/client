@@ -115,4 +115,24 @@ describe('pwa manager', () => {
 		pwa.newVersion = '1.0.0-alpha.1';
 		expect(pwa.changesUrl).toBe('https://github.com/re-dtf/client/releases/tag/v1.0.0-alpha.1');
 	});
+
+	it('формирует ссылку на changelog.redtf.org только для релизных версий', () => {
+		pwa.newVersion = null;
+		expect(pwa.changelogUrl).toBeNull();
+
+		pwa.newVersion = '1.0.0-beta.6';
+		expect(pwa.changelogUrl).toBe('https://changelog.redtf.org/v/1.0.0-beta.6/');
+
+		pwa.newVersion = 'v1.0.0-beta.6';
+		expect(pwa.changelogUrl).toBe('https://changelog.redtf.org/v/1.0.0-beta.6/');
+
+		pwa.newVersion = '1.0.0';
+		expect(pwa.changelogUrl).toBe('https://changelog.redtf.org/v/1.0.0/');
+
+		pwa.newVersion = '0.0.1-dev';
+		expect(pwa.changelogUrl).toBeNull();
+
+		pwa.newVersion = '0.0.1-abc1234';
+		expect(pwa.changelogUrl).toBeNull();
+	});
 });

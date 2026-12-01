@@ -2,32 +2,41 @@ import { browser, dev, version } from '$app/env';
 import { resolve } from '$app/paths';
 import { isNative } from '$lib/capacitor';
 
+const CHANGELOG_BASE_URL = 'https://changelog.redtf.org';
+
+function extractVersionRef(v: string): string {
+	if (!v) return '';
+	const trimmed = v.trim();
+	if (trimmed === 'dev' || trimmed.endsWith('-dev')) return 'dev';
+
+	// SemVer prereleases (e.g. 0.1.0-alpha.6) contain hyphens, but represent Git tags (v0.1.0-alpha.6), not commit hashes
+	const commitMatch = trimmed.match(/^(?:.*-)?([0-9a-f]{7,40})$/i);
+	if (commitMatch && !/alpha|beta|rc|nightly|preview/i.test(trimmed)) {
+		return commitMatch[1];
+	}
+
+	return trimmed.startsWith('v') ? trimmed : `v${trimmed}`;
+}
+
 class PwaManager {
 	needRefresh = $state(false);
 	offlineReady = $state(false);
 	newVersion = $state<string | null>(null);
 	currentVersion = $state<string>(version);
 
+	get changelogUrl(): string | null {
+		if (!this.newVersion) return null;
+		const ref = extractVersionRef(this.newVersion);
+		if (!/^v\d+\.\d+/i.test(ref)) return null;
+		return `${CHANGELOG_BASE_URL}/v/${encodeURIComponent(ref.slice(1))}/`;
+	}
+
 	get changesUrl(): string {
 		const repo = 'https://github.com/re-dtf/client';
 		if (!this.newVersion) return `${repo}/commits/dev`;
 
-		const extractRef = (v: string) => {
-			if (!v) return '';
-			const trimmed = v.trim();
-			if (trimmed === 'dev' || trimmed.endsWith('-dev')) return 'dev';
-
-			// SemVer prereleases (e.g. 0.1.0-alpha.6) contain hyphens, but represent Git tags (v0.1.0-alpha.6), not commit hashes
-			const commitMatch = trimmed.match(/^(?:.*-)?([0-9a-f]{7,40})$/i);
-			if (commitMatch && !/alpha|beta|rc|nightly|preview/i.test(trimmed)) {
-				return commitMatch[1];
-			}
-
-			return trimmed.startsWith('v') ? trimmed : `v${trimmed}`;
-		};
-
-		const fromRef = extractRef(this.currentVersion);
-		const toRef = extractRef(this.newVersion);
+		const fromRef = extractVersionRef(this.currentVersion);
+		const toRef = extractVersionRef(this.newVersion);
 
 		if (fromRef && toRef && fromRef !== toRef) {
 			return `${repo}/compare/${fromRef}...${toRef}`;

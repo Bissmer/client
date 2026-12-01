@@ -53,6 +53,17 @@
 					aria-label="Загрузка обновления"
 				></progress>
 			{/if}
+			{#if pwa.changelogUrl}
+				<a
+					href={pwa.changelogUrl}
+					target="_blank"
+					rel="noopener noreferrer"
+					class="pwa-prompt__link"
+					onclick={(e) => handleLinkClick(e, pwa.changelogUrl!)}
+				>
+					Список изменений &nearr;
+				</a>
+			{/if}
 			<a
 				href={TELEGRAM_URL}
 				target="_blank"
