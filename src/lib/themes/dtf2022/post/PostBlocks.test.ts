@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import PostBlocks from './PostBlocks.svelte';
 import { activeTheme } from '../../index.svelte';
@@ -9,6 +10,18 @@ import { getThemeSettings } from '../../settings.svelte';
 import { settings } from '$lib/storage/settings.svelte';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+it('выводит содержимое под заголовком перед предупреждением и лидом', () => {
+	const { body } = render(PostBlocks, { props: {
+		variant: 'page',
+		title: 'Заголовок поста',
+		afterTitle: createRawSnippet(() => ({ render: () => '<section>Краткое содержание</section>' })),
+		warning: { title: 'Предупреждение редакции', text: '' },
+		blocks: [{ type: 'text', data: { text: '' }, cover: true }]
+	} });
+
+	expect(body).toMatch(/Заголовок поста[\s\S]*Краткое содержание[\s\S]*Предупреждение редакции[\s\S]*post-block--text/);
+});
 
 it('собирает один медиаблок в галерею с пятью плитками и сохраняет отдельное фото', () => {
 	const items = Array.from({ length: 7 }, (_, i) => ({ image: { data: { uuid: `photo-${i}` } } }));

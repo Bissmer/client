@@ -134,11 +134,13 @@
 		<div class="post-content">
 			{#if docked}<div aria-hidden="true"></div>{/if}
 
-			<PostBlocks title={post.title} editorial={post.isEditorial} warning={post.warning} blocks={blocks.slice(0, leadEnd)} variant="page" postId={post.id} sourceId={post.sourceId} {evictMedia} />
-
-			{#if summaryOpen && intelligence.enabled}
-				<PostSummary {post} onclose={() => (summaryOpen = false)} />
-			{/if}
+			<PostBlocks title={post.title} editorial={post.isEditorial} warning={post.warning} blocks={blocks.slice(0, leadEnd)} variant="page" postId={post.id} sourceId={post.sourceId} {evictMedia}>
+				{#snippet afterTitle()}
+					{#if summaryOpen && intelligence.enabled}
+						<PostSummary {post} onclose={() => (summaryOpen = false)} />
+					{/if}
+				{/snippet}
+			</PostBlocks>
 
 			{#if showActions}
 				<div class={['post-actions', { 'post-actions--arrows': arrows, 'post-inactive': draft }]} inert={draft}>

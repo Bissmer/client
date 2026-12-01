@@ -34,6 +34,7 @@
 		blocks,
 		title,
 		editorial = false,
+		afterTitle,
 		warning,
 		updating = false,
 		variant,
@@ -48,6 +49,8 @@
 		title?: string;
 		/** Материал редакции: галочка после заголовка */
 		editorial?: boolean;
+		/** Дополнительное содержимое перед предупреждением и блоками поста */
+		afterTitle?: Snippet;
 		/** Плашка редакции после заголовка («Обновление») */
 		warning?: { title: string; text: string };
 		/** Материал дополняется: пометка «Дополняется» после последнего блока */
@@ -385,6 +388,8 @@
 			{/if}
 		</div>
 	{/if}
+
+	{@render afterTitle?.()}
 
 	{#if warning}
 		<div class="post-block post-block--warning">
