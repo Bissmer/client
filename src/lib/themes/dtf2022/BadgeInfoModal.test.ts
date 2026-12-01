@@ -1,8 +1,13 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render } from 'svelte/server';
+import * as capacitor from '$lib/capacitor';
 import BadgeInfoModal from './BadgeInfoModal.svelte';
 
 describe('BadgeInfoModal', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
 	it('рендерит информацию для reDTF бейджа', () => {
 		const { body } = render(BadgeInfoModal, {
 			props: {
@@ -32,6 +37,23 @@ describe('BadgeInfoModal', () => {
 		expect(body).toContain('Кстати, у re:DTF тоже есть мобильное приложение для Android.');
 		expect(body).toContain('https://github.com/re-dtf/client/releases');
 		expect(body).toContain('Загрузить приложение');
+	});
+
+	it('в нативном приложении скрывает загрузку и меняет текст для Android бейджа', () => {
+		vi.spyOn(capacitor, 'isNative').mockReturnValue(true);
+
+		const { body } = render(BadgeInfoModal, {
+			props: {
+				badge: { type: 'android', label: 'Android', title: 'Отправлено из приложения для Android', icon: 'v_android' },
+				onclose: vi.fn()
+			}
+		});
+
+		expect(body).toContain('Этот комментарий написан с использованием Android приложения DTF.');
+		expect(body).not.toContain('Кстати, у re:DTF тоже есть мобильное приложение для Android.');
+		expect(body).not.toContain('Загрузить приложение');
+		expect(body).not.toContain('https://github.com/re-dtf/client/releases');
+		expect(body).toContain('Закрыть');
 	});
 
 	it('рендерит информацию для iOS бейджа', () => {

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { isNative } from '$lib/capacitor';
 	import { feed, openFeedTab, type FeedName } from '$lib/feed.svelte';
 	import { getProfilePath, getSidebarActive, openFeed, openPost, openProfile, openSettings, openSupport } from '$lib/navigation';
 	import { pinnedSubsites } from '$lib/storage/pinnedSubsites.svelte';
@@ -110,7 +111,9 @@
 				<div class="sidebar-footer__links">
 					<a href={resolve('/settings')} onclick={openSettings}>Настройки</a>
 					<a href="{resolve('/settings')}?page=about" onclick={(e) => openSettings(e, 'about')}>О проекте</a>
-					<a href="https://github.com/re-dtf/client/releases/latest" target="_blank" rel="noreferrer">Скачать приложение</a>
+					{#if !isNative()}
+						<a href="https://github.com/re-dtf/client/releases/latest" target="_blank" rel="noreferrer">Скачать приложение</a>
+					{/if}
 					<a href={resolve('/support')} onclick={openSupport}>Поддержать развитие</a>
 					<a href={resolve('/post/57431' as any)} onclick={(e) => openPost(e, { id: 57431, sourceId: 'dtf' })}>Правила DTF</a>
 					<a href="{resolve('/settings')}?page=about&section=documents" onclick={(e) => openSettings(e, 'about', 'documents')}>Правовая информация</a>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { isNative } from '$lib/capacitor';
 	import { feed, openFeedTab, type FeedName } from '$lib/feed.svelte';
 	import { prefetchFeed } from '$lib/feedCache';
 	import { closeDrawerNow, drawerSwipe, provideDrawer } from '$lib/drawerSwipe';
@@ -155,7 +156,9 @@
 					<div class="sidebar-footer__links">
 						<a href={resolve('/settings')} onclick={openSettings} data-opens-modal>Настройки</a>
 						<a href="{resolve('/settings')}?page=about" onclick={(e) => openSettings(e, 'about')} data-opens-modal>О проекте</a>
-						<a href="https://github.com/re-dtf/client/releases/latest" target="_blank" rel="noreferrer">Скачать приложение</a>
+						{#if !isNative()}
+							<a href="https://github.com/re-dtf/client/releases/latest" target="_blank" rel="noreferrer">Скачать приложение</a>
+						{/if}
 						<a href={resolve('/support')} onclick={openSupport} data-opens-modal>Поддержать развитие</a>
 						<a href={resolve('/post/57431' as any)} onclick={(e) => openPost(e, { id: 57431, sourceId: 'dtf' })}>Правила DTF</a>
 						<a href="{resolve('/settings')}?page=about&section=documents" onclick={(e) => openSettings(e, 'about', 'documents')} data-opens-modal>Правовая информация</a>

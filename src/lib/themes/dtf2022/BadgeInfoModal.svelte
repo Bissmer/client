@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { isNative } from '$lib/capacitor';
 	import Dialog from '$lib/components/Dialog.svelte';
 	import type { ClientBadge } from '$lib/clientBadge';
 	import { notify } from './ui/notify.svelte';
@@ -98,7 +99,9 @@
 				<p>Кстати, вы можете сделать, чтобы таких комментариев было больше — просто поделитесь ссылкой с друзьями, комментаторами, или своими подписчиками. Мы очень благодарны за любую поддержку</p>
 			{:else if badge.type === 'android'}
 				<p>Этот комментарий написан с использованием Android приложения DTF.</p>
-				<p>Кстати, у re:DTF тоже есть мобильное приложение для Android.</p>
+				{#if !isNative()}
+					<p>Кстати, у re:DTF тоже есть мобильное приложение для Android.</p>
+				{/if}
 			{:else if badge.type === 'ios'}
 				<p>Этот комментарий написан с использованием iOS приложения DTF.</p>
 			{:else if badge.type === 'plus'}
@@ -115,7 +118,7 @@
 				<button type="button" class="btn secondary" onclick={onclose}>
 					Закрыть
 				</button>
-			{:else if badge.type === 'android'}
+			{:else if badge.type === 'android' && !isNative()}
 				<a
 					class="btn primary"
 					href="https://github.com/re-dtf/client/releases"
