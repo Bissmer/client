@@ -33,7 +33,7 @@ UI ──► api (фасад) ──┬──► providers/dtf          офиц
 | `index.ts` | `dtfApiProvider`: методы API |
 | `realtime.ts` | сокет DTF: транспорт и разбор событий ([realtime.md](realtime.md)) |
 
-Токены: заголовок `JWTAuthorization: Bearer …` (старый `x-authenticate` не использовать). Вход и обновление токена уходят через CORS-прокси из настроек, остальные запросы — напрямую на `api.dtf.ru`. Описание самого API DTF: подмодуль `.agents/skills/dtf-api` ([re-dtf/api-docs](https://github.com/re-dtf/api-docs), [сайт](https://re-dtf.github.io/api-docs/)).
+Токены: заголовок `JWTAuthorization: Bearer …` (старый `x-authenticate` не использовать). В браузере вход, обновление токена и поиск уходят через CORS-прокси из настроек, остальные запросы — напрямую на `api.dtf.ru` (в нативном Android-приложении все запросы к DTF идут напрямую). Описание самого API DTF: подмодуль `.agents/skills/dtf-api` ([re-dtf/api-docs](https://github.com/re-dtf/api-docs), [сайт](https://re-dtf.github.io/api-docs/)).
 
 ### Провайдер источника (`providers/source.ts`)
 

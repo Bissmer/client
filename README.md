@@ -11,8 +11,8 @@ npm install
 npm run dev -- --open
 ```
 
-Для входа по паролю нужен адрес прокси: скопируйте `.env.example` в `.env` и укажите `VITE_AUTH_PROXY_URL` или впишите свой прокси в настройках приложения.
-Информацию и инструкции для прокси можно найти в репозитории [re-dtf/proxy](https://github.com/re-dtf/proxy). 
+Для входа по паролю и поиска в веб-версии нужен адрес прокси: скопируйте `.env.example` в `.env` и укажите `VITE_AUTH_PROXY_URL` (при необходимости также резервные прокси, адреса `VITE_SYNC_URL`, `VITE_PUSH_REGISTRY_URL`, `VITE_SHARE_URL`) или впишите свой прокси в настройках приложения.
+Информацию и инструкции для прокси можно найти в репозитории [re-dtf/proxy](https://github.com/re-dtf/proxy).
 
 ## Команды
 
@@ -44,6 +44,10 @@ src/
     api/             фасад api, провайдеры (DTF и подключаемые источники)
     themes/          реестр тем, ThemeLoader, сами темы
     storage/         всё, что хранится в localStorage
+    sync/            резервная копия в файле и синхронизация между устройствами
+    intelligence/    BYOK-запросы к ИИ-провайдерам
+    capacitor/       нативный слой Android и OTA-обновления
+    push.svelte.ts   веб-пуши DTF и переключение на nativePush.svelte.ts для Android
     components/      общие компоненты: блоки постов, комментарии, редактор, настройки
     navigation.ts    открытие и закрытие оверлеев
 docs/                документация

@@ -89,31 +89,45 @@
 
 ```ts
 interface AppSettings {
-	theme: string;                  // id темы
-	proxies: ProxyItem[];           // список CORS-прокси для входа и обновления с failover
+	theme: string;                        // id темы
+	proxies: ProxyItem[];                 // список CORS-прокси для входа, обновления и поиска с failover
 	commentNesting: 'flatten' | 'autopan';
 	commentVirtualization: 'auto' | 'enabled' | 'disabled';
-	recommendations: 'auto' | 'button'; // лента рекомендаций под постом: подгружать сама или по кнопке
-	collectStats: boolean;          // вести локальную статистику
-	haptics: boolean;               // тактильный отклик
-	watermark: boolean;             // невидимая подпись reDTF к отправляемым комментариям
+	recommendations: 'auto' | 'button';   // лента рекомендаций под постом: подгружать сама или по кнопке
+	collectStats: boolean;                // вести локальную статистику
+	hideSeen: boolean;                    // скрывать прочитанные посты
+	hideSeenFeeds: Partial<Record<SeenFeed, boolean>>;
+	seenOpenSeconds: number;
+	seenFullRead: boolean;
+	seenFeedSeconds: number;
+	haptics: boolean;                     // тактильный отклик
+	predictiveBack?: boolean;             // жест «Назад» на Android
+	useSharePreview: boolean;             // ссылки с превью при наличии VITE_SHARE_URL
+	watermark: boolean;                   // невидимая подпись reDTF к отправляемым комментариям
 	clientBadges: 'all' | 'redtf_only' | 'none'; // отображение бейджей клиентов комментариев
 	mobileBadgesPosition: 'author' | 'date';     // позиция бейджей клиентов
 	plusBadges: 'classic' | 'custom';
 	animatedAvatars: 'all' | 'hover' | 'off';
-	videoAutoplay: 'always' | 'auto' | 'off'; // видео в постах и комментариях: сразу, сразу без экономии трафика в системе, по нажатию на превью
+	videoAutoplay: 'always' | 'auto' | 'off'; // видео в постах и комментариях: всегда, авто (с учётом экономии трафика), по нажатию
 	gifAutoplay: 'always' | 'auto' | 'off';   // то же для GIF (роликов без звука)
 	feedMediaClick: 'image' | 'post' | 'none'; // нажатие на картинку, GIF или кадр галереи в карточке поста
-	autoUpvoteComments: boolean;    // голос за себя при публикации комментария (как на Reddit)
-	appIcon: AppIconId;             // иконка приложения и вкладки
-	customIconData?: string | null; // пользовательская иконка
-	debugSafeAreaOverlay?: boolean; // отладка safe-area
-	debugHud?: boolean;             // плавающий HUD метрик
-	devMode?: boolean;              // режим разработчика
+	remarkView: 'text' | 'plain' | 'dot' | 'off'; // личные заметки о пользователях
+	autoUpvoteComments: boolean;          // голос за себя при публикации комментария (как на Reddit)
+	restoreScope: 'all' | 'moderator';
+	restoreExpanded: boolean;
+	restoreAuthor: boolean;
+	appIcon: AppIconId;                   // иконка приложения и вкладки
+	customIconData?: string | null;       // пользовательская иконка
+	autoCheckUpdates?: boolean;
+	smartTypography: boolean;             // умный ввод тире и кавычек
+	webPush?: boolean;                    // включены ли push-уведомления на этом устройстве
+	debugSafeAreaOverlay?: boolean;       // отладка safe-area
+	debugHud?: boolean;                   // плавающий HUD метрик
+	devMode?: boolean;                    // режим разработчика
 }
 ```
 
-Управление CORS-прокси вынесено на страницу «Сеть и прокси». Поддерживается последовательный перебор (failover): если первый сервер не отвечает, запрос повторяется через следующий активный прокси. По умолчанию включён открытый прокси на Val Town (с ссылкой на исходный код), доступен резервный на Cloudflare Workers и добавление собственных серверов.
+Управление CORS-прокси вынесено на страницу «Сеть и прокси» (в нативном Android-приложении она скрыта, так как запросы идут напрямую). Поддерживается последовательный перебор (failover): если первый сервер не отвечает, запрос повторяется через следующий активный прокси. Набор встроенных пресетов (основной и резервные шлюзы на Yandex Cloud / Cloudflare Workers) задаётся переменными сборки, также поддерживается добавление собственных серверов.
 
 ## Подтверждения и сообщения
 
