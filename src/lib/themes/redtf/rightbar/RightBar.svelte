@@ -5,7 +5,7 @@
 	import { getLeonardoUrl } from '$lib/api/utils';
 	import { openTop } from '$lib/navigation';
 	import { votesOf } from '$lib/reactions';
-	import { isUserHidden, matchCommentFilter } from '$lib/storage/filter.svelte';
+	import { matchCommentFilter } from '$lib/storage/filter.svelte';
 	import { parseCommentText } from '../../dtf2022/comments/commentText';
 	import { formatDonation } from '../../dtf2022/comments/donation';
 	import { formatNumber } from '../../dtf2022/format';
@@ -33,7 +33,7 @@
 
 	/** В узкой колонке заглушкам «Показать» не место: скрытое и отфильтрованное не показывается совсем */
 	const visible = (comments: Comment[]) =>
-		comments.filter((comment) => !comment.isRemoved && !comment.isIgnored && !isUserHidden(comment.author.id) && !matchCommentFilter(comment));
+		comments.filter((comment) => !comment.isRemoved && !comment.isIgnored && !matchCommentFilter(comment, { alwaysFilterHiddenAuthors: true }));
 
 	const text = (comment: Comment) =>
 		parseCommentText(comment.content)

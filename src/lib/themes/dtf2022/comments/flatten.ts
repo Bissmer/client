@@ -27,7 +27,7 @@ export const commentKey = (c: { sourceId: string; id: number }) => `${c.sourceId
 // У комментариев с ответами сохраняем строку, чтобы ветка не меняла структуру
 function isHiddenLeaf(comment: CommentTreeItem, settings: FilterSettings): boolean {
 	if (comment.children.length > 0) return false;
-	const match = matchCommentFilter(comment, settings);
+	const match = matchCommentFilter(comment, { settings });
 	return !!match && (match.mode ?? settings.mode) === 'hard';
 }
 

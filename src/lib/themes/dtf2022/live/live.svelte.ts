@@ -1,5 +1,4 @@
-import type { Comment } from '$lib/api/types';
-import { isUserHidden, matchCommentFilter } from '$lib/storage/filter.svelte';
+import { matchCommentFilter } from '$lib/storage/filter.svelte';
 import { isSubsiteMuted } from '../actions.svelte';
 import { applyEvents, isVisible, visibleItems, type LiveContent, type LiveEvent, type LiveFilter, type LiveItem } from './liveModel';
 import { connectLive } from './source';
@@ -15,7 +14,8 @@ export const liveFeed = {
 	/** Что показать: новые сверху, без скрытых и заглушённых авторов и без того, что ловят фильтры комментариев */
 	visible(content: LiveContent): LiveItem[] {
 		return visibleItems(items, content).filter(
-			(item) => !isUserHidden(item.user.id) && !isSubsiteMuted(item.user.id) && !matchCommentFilter({ sourceId: 'dtf', author: item.user, content: item.text } as Comment)
+			(item) => !isSubsiteMuted(item.user.id) &&
+				!matchCommentFilter({ sourceId: 'dtf', author: item.user, content: item.text }, { alwaysFilterHiddenAuthors: true })
 		);
 	},
 	/**

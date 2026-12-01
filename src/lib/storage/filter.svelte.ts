@@ -1,4 +1,6 @@
+import { currentUser } from '$lib/api/currentUser.svelte';
 import { persistedState } from './persisted.svelte';
+import { authStorage } from './auth.svelte';
 import { votesOf } from '$lib/reactions';
 import type { Comment, Notification, Post } from '$lib/api/types';
 
@@ -273,7 +275,7 @@ function matchEntryFilter(post: Post, settings: FilterSettings): FilterMatch | n
 }
 
 function matchRatingFilter(
-	item: Post | Comment,
+	item: Pick<Comment, 'likes' | 'reactions'>,
 	enabled?: boolean,
 	minVotes: RatingMinVotes = 5,
 	mode: FilterMode = 'soft'
@@ -332,14 +334,16 @@ export function filterNewsItems(
 	return rows;
 }
 
-function matchCommentEntryFilter(comment: Comment, settings: FilterSettings): FilterMatch | null {
-	const { tags, keywords, users } = settings;
-	if (tags.length === 0 && keywords.length === 0 && users.length === 0) return null;
+type CommentFilterTarget = Pick<Comment, 'sourceId' | 'author' | 'content' | 'likes' | 'reactions'>;
 
-	const author = comment.sourceId === 'dtf' ? users.find((u) => u.id === comment.author.id) : undefined;
+function matchCommentEntryFilter(comment: CommentFilterTarget, settings: FilterSettings, alwaysFilterHiddenAuthors: boolean): FilterMatch | null {
+	const { tags, keywords, users, filterComments } = settings;
+	const author = (filterComments || alwaysFilterHiddenAuthors) && comment.sourceId === 'dtf'
+		? users.find((u) => u.id === comment.author.id)
+		: undefined;
 	if (author) return { matched: true, kind: 'user', rule: author.name };
 
-	if (tags.length === 0 && keywords.length === 0) return null;
+	if (!filterComments || (tags.length === 0 && keywords.length === 0)) return null;
 
 	const content = comment.content || '';
 
@@ -367,12 +371,16 @@ function matchCommentEntryFilter(comment: Comment, settings: FilterSettings): Fi
 	return null;
 }
 
-/** Проверяет, попадает ли комментарий под фильтр по тегам, ключевым словам или рейтингу */
+/** Проверяет фильтры комментариев. В боковых колонках скрытые авторы учитываются даже при выключенном фильтре по тексту. */
 export function matchCommentFilter(
-	comment: Comment,
-	settings: FilterSettings = filterSettings.value
+	comment: CommentFilterTarget,
+	{ settings = filterSettings.value, alwaysFilterHiddenAuthors = false }: {
+		settings?: FilterSettings;
+		alwaysFilterHiddenAuthors?: boolean;
+	} = {}
 ): FilterMatch | null {
-	const entry = settings.filterComments ? matchCommentEntryFilter(comment, settings) : null;
+	if (comment.sourceId === 'dtf' && authStorage.isAuthenticated && comment.author.id === currentUser.value?.id) return null;
+	const entry = matchCommentEntryFilter(comment, settings, alwaysFilterHiddenAuthors);
 	const rating = matchRatingFilter(comment, settings.filterCommentRating, settings.commentRatingMinVotes, settings.commentRatingMode);
 	return entry && settings.mode === 'hard' ? entry : rating?.mode === 'hard' ? rating : entry ?? rating;
 }

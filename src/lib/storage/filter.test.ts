@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
 	const data: Record<string, string> = {};
@@ -38,11 +38,14 @@ import {
 	removeIgnoredTag,
 	unhideUser
 } from './filter.svelte';
+import { authStorage } from './auth.svelte';
+import { currentUser } from '$lib/api/currentUser.svelte';
 import type { Comment, Post } from '$lib/api/types';
 
 describe('filter storage', () => {
 	beforeEach(() => {
 		localStorage.clear();
+		authStorage.logout();
 		filterSettings.patch({
 			tags: [],
 			keywords: [],
@@ -58,6 +61,10 @@ describe('filter storage', () => {
 			commentRatingMinVotes: 5,
 			commentRatingMode: 'soft'
 		});
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
 	});
 
 	it('нормализует теги', () => {
@@ -221,6 +228,37 @@ describe('filter storage', () => {
 		filterSettings.patch({ filterComments: false });
 		expect(matchCommentFilter(comment1)).toBeNull();
 		expect(matchCommentFilter(comment2)).toBeNull();
+	});
+
+	it('пропускает свои комментарии DTF при любых совпадениях с фильтрами', () => {
+		const author = { id: 10, name: 'Автор' };
+		const comment: Comment = {
+			id: 2,
+			sourceId: 'dtf',
+			postId: 1,
+			author,
+			content: 'Спойлер #спам',
+			createdAt: '',
+			likes: { count: 1, dislikes: 5, myVote: 0 }
+		};
+		vi.spyOn(currentUser, 'value', 'get').mockReturnValue(author);
+		filterSettings.patch({ tags: ['спам'], keywords: ['спойлер'], users: [author], filterCommentRating: true });
+		expect(matchCommentFilter(comment)?.kind).toBe('user');
+		expect(matchCommentFilter(comment, { alwaysFilterHiddenAuthors: false })?.kind).toBe('user');
+
+		authStorage.session = { type: 'Bearer', accessToken: 'test', refreshToken: '', accessExpTimestamp: 0, refreshExpTimestamp: 0 };
+		expect(matchCommentFilter(comment)).toBeNull();
+
+		filterSettings.patch({ mode: 'hard', commentRatingMode: 'hard' });
+		expect(matchCommentFilter(comment)).toBeNull();
+		expect(matchCommentFilter({ ...comment, author: { ...author, id: 11 } })?.kind).toBe('tag');
+		expect(matchCommentFilter({ ...comment, sourceId: 'archive' })?.kind).toBe('tag');
+
+		filterSettings.patch({ filterComments: false });
+		expect(matchCommentFilter(comment, { alwaysFilterHiddenAuthors: true })).toBeNull();
+		authStorage.logout();
+		expect(matchCommentFilter(comment)?.kind).toBe('rating');
+		expect(matchCommentFilter(comment, { alwaysFilterHiddenAuthors: true })?.kind).toBe('user');
 	});
 
 	it('скрытый пользователь прячет свои посты, комментарии и уведомления', () => {
