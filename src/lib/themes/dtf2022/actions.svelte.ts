@@ -1,10 +1,12 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+import type { Attachment } from 'svelte/attachments';
 import { resolve } from '$app/paths';
 import type { Post, Profile } from '$lib/api/types';
 import { api } from '$lib/api/index.svelte';
 import { getPostPath, getPostShareUrl, getProfilePath, openOverlay } from '$lib/navigation';
 import { isNative } from '$lib/capacitor';
 import { contextMenu, type ContextMenuItem, type ContextMenuPayload } from '$lib/contextMenu.svelte';
+import { parseDtfUrl } from '$lib/dtfLinks';
 import { currentUser } from '$lib/api/currentUser.svelte';
 import { authStorage } from '$lib/storage/auth.svelte';
 import { addIgnoredTag, filterSettings, hideUser, isUserHidden, normalizeTag, removeIgnoredTag, unhideUser } from '$lib/storage/filter.svelte';
@@ -231,6 +233,74 @@ export function toggleIgnoredTag(tag: string) {
 	}
 }
 
+async function copyMenuText(text: string, success: string, error: string) {
+	try {
+		await navigator.clipboard.writeText(text);
+		notify.success(success);
+	} catch {
+		notify.error(error);
+	}
+}
+
+function tagContextMenu(tag: string): ContextMenuPayload {
+	const title = `#${tag}`;
+	const href = resolve('/tag/[name]', { name: encodeURIComponent(tag) });
+	const [{ label, icon }] = tagMenuItems(tag);
+	const items: ContextMenuItem[] = [{
+		id: 'open',
+		label: 'Открыть тег',
+		icon: 'ui_sidebar_hashtag',
+		action: () => openOverlay({ type: 'tag', data: { tag } })
+	}];
+	if (!isNative()) {
+		items.push({
+			id: 'open-tab',
+			label: 'Открыть в новой вкладке',
+			icon: 'v_external',
+			href,
+			target: '_blank',
+			rel: 'noopener noreferrer'
+		});
+	}
+	items.push(
+		{
+			id: 'copy-link',
+			label: 'Копировать ссылку',
+			icon: 'v_link',
+			action: () => copyMenuText(new URL(href, location.href).href, 'Ссылка скопирована', 'Не удалось скопировать ссылку')
+		},
+		{
+			id: 'copy-tag',
+			label: 'Копировать тег',
+			icon: 'v_copy',
+			action: () => copyMenuText(title, 'Тег скопирован', 'Не удалось скопировать тег')
+		},
+		{
+			id: 'ignore',
+			label,
+			icon,
+			separatorBefore: true,
+			action: () => toggleIgnoredTag(tag)
+		}
+	);
+	return { title, label: `Действия с тегом ${title}`, items };
+}
+
+/** HTML из {@html} обновляется целиком. При его замене меню привязываются к новым ссылкам. */
+export function tagLinksContextMenu(html: string): Attachment<HTMLElement> | undefined {
+	if (!html.includes('<a ')) return;
+	return (node) => {
+		const cleanups: (() => void)[] = [];
+		for (const link of node.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+			const target = parseDtfUrl(link.getAttribute('href') ?? '');
+			if (target?.type !== 'tag') continue;
+			const cleanup = contextMenu(() => tagContextMenu(target.tag))(link);
+			if (cleanup) cleanups.push(cleanup);
+		}
+		return () => cleanups.forEach((cleanup) => cleanup());
+	};
+}
+
 /** Своя запись или комментарий: людей-«других» только здесь можно скрыть и заблокировать */
 export const isAnotherDtfUser = (sourceId: string, authorId: number) => sourceId === 'dtf' && authorId !== currentUser.value?.id;
 
@@ -373,14 +443,7 @@ export function profileMenu(
 		id: 'copy-link',
 		label: 'Копировать ссылку',
 		icon: 'v_link',
-		async action() {
-			try {
-				await navigator.clipboard.writeText(fullUrl);
-				notify.success('Ссылка скопирована');
-			} catch {
-				notify.error('Не удалось скопировать ссылку');
-			}
-		}
+		action: () => copyMenuText(fullUrl, 'Ссылка скопирована', 'Не удалось скопировать ссылку')
 	});
 
 	if (isCommunity === false && subsite.id !== currentUser.value?.id) {

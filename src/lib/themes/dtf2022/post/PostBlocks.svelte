@@ -23,6 +23,7 @@
 	import { videoEmbedSrc } from './videoEmbed';
 	import { FEED_MEDIA_MAX_HEIGHT, isWideMedia, mediaMaxWidth, mediaPreviewUrl } from '../media';
 	import { themeSettings } from '../themeSettings.svelte';
+	import { tagLinksContextMenu } from '../actions.svelte';
 
 	/*
 	 * Блоки редактора DTF. Каждый блок — .post-block.post-block--{тип}.
@@ -230,7 +231,8 @@
 {#snippet renderBlock(block: Block, covered = false)}
 	{@const anchorId = variant === 'page' ? (block.anchor || block.data?.anchor)?.trim() || undefined : undefined}
 	{#if block.type === 'text'}
-		<div class="post-block post-block--text" id={anchorId}>{@html withTags(block.data.text)}</div>
+		{@const html = withTags(block.data.text)}
+		<div class="post-block post-block--text" id={anchorId} {@attach tagLinksContextMenu(html)}>{@html html}</div>
 	{:else if block.type === 'header'}
 		<svelte:element this={HEADINGS.includes(block.data.style) ? block.data.style : 'h2'} class="post-block post-block--header" id={anchorId}>
 			{@html sanitize(block.data.text)}
@@ -325,7 +327,8 @@
 		{:else if block.type === 'list'}
 			<svelte:element this={block.data.type === 'OL' ? 'ol' : 'ul'} class="post-block post-block--list" id={anchorId}>
 				{#each block.data.items ?? [] as item}
-					<li>{@html withTags(item)}</li>
+					{@const html = withTags(item)}
+					<li {@attach tagLinksContextMenu(html)}>{@html html}</li>
 				{/each}
 			</svelte:element>
 		{:else if block.type === 'delimiter'}
@@ -392,9 +395,10 @@
 	{@render afterTitle?.()}
 
 	{#if warning}
-		<div class="post-block post-block--warning">
+		{@const html = withTags(warning.text)}
+		<div class="post-block post-block--warning" {@attach tagLinksContextMenu(html)}>
 			<span class="post-block__warning-title">{warning.title}</span>
-			{@html withTags(warning.text)}
+			{@html html}
 		</div>
 	{/if}
 
@@ -440,6 +444,12 @@
 		color: var(--text-link);
 		border-bottom: 1px solid var(--border-link);
 		cursor: pointer;
+	}
+
+	/* Ссылки на теги доступны поверх общей ссылки карточки на пост. */
+	:is(.post-block--text, .post-block--list, .post-block--warning) :global(a[data-context-menu]) {
+		position: relative;
+		z-index: 1;
 	}
 
 	/* .content-title__last-word из архива: слово и галочка держатся вместе, длинное слово всё равно переносится */
