@@ -20,22 +20,19 @@
 	type Phase = '' | 'shown' | 'hidden' | 'swiped';
 
 	let phase = $state<Phase>('');
-	let itemHeight = $state(44);
-	let text = $state<HTMLElement>();
+	let contentHeight = $state(22);
 	let grabFrom = $state<number | null>(null);
 	let hideTimer: ReturnType<typeof setTimeout> | undefined;
 
 	// Пока плашка не показана или показана — своя высота, потом схлопывается
-	let height = $derived(phase === '' || phase === 'shown' ? `${itemHeight}px` : '0');
+	let height = $derived(phase === '' || phase === 'shown' ? `${Math.max(22, contentHeight) + 22}px` : '0');
 
 	function setPhase(next: Phase) {
 		if (next === 'hidden' || next === 'swiped') setTimeout(onhide, 600);
 		phase = next;
 	}
 
-	// Длинное сообщение не влезает в 44px: высота — по тексту плюс отступы
 	onMount(() => {
-		if (text && text.offsetHeight >= itemHeight) itemHeight = text.offsetHeight + 22;
 		const showTimer = setTimeout(() => {
 			setPhase('shown');
 			hideTimer = setTimeout(() => setPhase('hidden'), lifeTime);
@@ -67,22 +64,26 @@
 	<svg class="notify-item__icon icon" width="24" height="24" aria-hidden="true">
 		<use href="#{type === 'error' ? 'v_cancel' : type === 'info' ? 'v_info' : 'v_success'}"></use>
 	</svg>
-	<p bind:this={text}>
-		{message}
-		{#each actions as action (action)}
-			<button
-				type="button"
-				class="notify-item__action"
-				onclick={() => {
-					action.onclick();
-					clearTimeout(hideTimer);
-					setPhase('hidden');
-				}}
-			>
-				{action.label}
-			</button>
-		{/each}
-	</p>
+	<div class="notify-item__content" bind:offsetHeight={contentHeight}>
+		<p>{message}</p>
+		{#if actions.length}
+			<div class={['notify-item__actions', { 'notify-item__actions--multiple': actions.length > 1 }]}>
+				{#each actions as action (action)}
+					<button
+						type="button"
+						class="notify-item__action"
+						onclick={() => {
+							action.onclick();
+							clearTimeout(hideTimer);
+							setPhase('hidden');
+						}}
+					>
+						{action.label}
+					</button>
+				{/each}
+			</div>
+		{/if}
+	</div>
 	<button type="button" class="notify-item__close" aria-label="Закрыть" onclick={() => setPhase('hidden')}>
 		<svg class="icon" width="20" height="20" aria-hidden="true">
 			<use href="#v_cross"></use>
@@ -186,14 +187,34 @@
 		}
 	}
 
-	.notify-item p {
-		margin: 0;
+	.notify-item__content {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 8px;
+		width: 100%;
+		min-width: 0;
 		font-size: 15px;
 		line-height: 22px;
+		overflow-wrap: anywhere;
+	}
+
+	.notify-item__actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 8px;
+		max-width: 100%;
+	}
+
+	.notify-item__actions--multiple {
+		flex-basis: 100%;
 	}
 
 	.notify-item__action {
-		margin-left: 8px;
+		max-width: 100%;
+		padding: 2px 8px;
+		border-radius: 4px;
+		background: var(--color-blue-tint);
 		color: var(--text-link);
 		font: inherit;
 		font-weight: 500;
@@ -201,13 +222,11 @@
 	}
 
 	.notify-item__action:hover {
-		color: var(--color-danger);
+		background: color-mix(in srgb, var(--color-blue-tint), var(--text-link) 12%);
 	}
 
-	.notify-item::before {
-		content: '';
-		display: inline-block;
-		height: 100%;
-		vertical-align: middle;
+	.notify-item__action:focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: 2px;
 	}
 </style>
