@@ -40,8 +40,8 @@
 	import { filterSettings, matchCommentFilter } from '$lib/storage/filter.svelte';
 	import BadgeInfoModal from '../BadgeInfoModal.svelte';
 
-	// Заглушка аватара удалённого комментария из исходной вёрстки
-	const REMOVED_AVATAR = 'https://leonardo.osnova.io/04ee6149-5c89-5a20-846d-be172c424736/-/scale_crop/64x64/-/format/webp/';
+	// Заглушка аватара удалённого комментария
+	const REMOVED_AVATAR = 'https://leonardo.osnova.io/04ee6149-5c89-5a20-846d-be172c424736/-/scale_crop/64x64/';
 
 	let {
 		row,
