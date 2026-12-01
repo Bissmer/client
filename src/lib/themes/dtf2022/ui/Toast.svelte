@@ -5,14 +5,14 @@
 	let {
 		type,
 		message,
-		action,
+		actions = [],
 		// Плашке с кнопкой нужно время, чтобы успеть нажать
-		lifeTime = action ? 6000 : 3000,
+		lifeTime = actions.length ? 6000 : 3000,
 		onhide
 	}: {
 		type: ToastType;
 		message: string;
-		action?: ToastAction;
+		actions?: ToastAction[];
 		lifeTime?: number;
 		onhide: () => void;
 	} = $props();
@@ -69,7 +69,7 @@
 	</svg>
 	<p bind:this={text}>
 		{message}
-		{#if action}
+		{#each actions as action (action)}
 			<button
 				type="button"
 				class="notify-item__action"
@@ -81,7 +81,7 @@
 			>
 				{action.label}
 			</button>
-		{/if}
+		{/each}
 	</p>
 	<button type="button" class="notify-item__close" aria-label="Закрыть" onclick={() => setPhase('hidden')}>
 		<svg class="icon" width="20" height="20" aria-hidden="true">

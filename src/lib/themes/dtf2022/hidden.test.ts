@@ -17,10 +17,11 @@ vi.mock('$lib/api/currentUser.svelte', () => ({ currentUser: { value: undefined 
 vi.mock('./ui/notify.svelte', () => ({ notify: { success: vi.fn(), error: vi.fn() } }));
 
 import { currentUser } from '$lib/api/currentUser.svelte';
+import { filterSettings, removeIgnoredTag } from '$lib/storage/filter.svelte';
 import { hiddenPostsLog } from '$lib/storage/hiddenPosts.svelte';
 import { notify } from './ui/notify.svelte';
 import { removeRemark, setRemark } from '$lib/storage/remarks.svelte';
-import { authorMenuItems, hidePost, remarkEditor, isPostHidden, isSubsiteMuted, postProfileTarget, profileMenu, runAuthorAction, setSubsiteMuted } from './actions.svelte';
+import { authorMenuItems, hidePost, remarkEditor, isPostHidden, isSubsiteMuted, postProfileTarget, profileMenu, runAuthorAction, setSubsiteMuted, toggleIgnoredTag } from './actions.svelte';
 
 const post = (id: number, authorId = 1) => ({ id, sourceId: 'dtf', author: { id: authorId, name: 'Автор' } }) as any;
 const flush = () => new Promise((resolve) => setTimeout(resolve));
@@ -103,8 +104,14 @@ describe('скрытие через меню «⋯»', () => {
 
 		runAuthorAction('hide_author', author);
 		expect(values()).toEqual(['unhide_author']);
+		const [, undo, remark] = vi.mocked(notify.success).mock.calls.at(-1)!;
+		expect(undo?.label).toBe('Отменить');
+		expect(remark?.label).toBe('Добавить заметку');
+		undo?.onclick();
+		expect(values()).toEqual(['hide_author']);
 		expect(mocks.setSubsiteIgnored).not.toHaveBeenCalled();
 
+		runAuthorAction('hide_author', author);
 		(currentUser as any).value = { id: 1 };
 		expect(values()).toEqual(['unhide_author', 'block_author']);
 		expect(authorMenuItems(author, { blocked: true }).map((item) => item.value)).toEqual(['remark_author', 'unhide_author', 'unblock_author']);
@@ -112,6 +119,23 @@ describe('скрытие через меню «⋯»', () => {
 		runAuthorAction('unhide_author', author);
 		expect(values()).toEqual(['hide_author', 'block_author']);
 		(currentUser as any).value = undefined;
+	});
+
+	it('«Отменить» убирает только скрытый тег из локального списка', () => {
+		try {
+			toggleIgnoredTag('Другое');
+			toggleIgnoredTag('Проверка');
+			expect(filterSettings.value.tags).toContain('проверка');
+			const [, undo] = vi.mocked(notify.success).mock.calls.at(-1)!;
+			expect(undo?.label).toBe('Отменить');
+			undo?.onclick();
+			undo?.onclick();
+			expect(filterSettings.value.tags).not.toContain('проверка');
+			expect(filterSettings.value.tags).toContain('другое');
+		} finally {
+			removeIgnoredTag('Проверка');
+			removeIgnoredTag('Другое');
+		}
 	});
 
 	it('пункт заметки открывает окно заметки, а у автора с заметкой предлагает её изменить', () => {

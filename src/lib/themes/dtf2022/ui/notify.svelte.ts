@@ -16,7 +16,7 @@ export interface Toast {
 	id: number;
 	type: ToastType;
 	message: string;
-	action?: ToastAction;
+	actions: ToastAction[];
 }
 
 let nextId = 0;
@@ -27,10 +27,10 @@ export const toasts = {
 		return items;
 	},
 	/** Новые сверху, как у оригинала */
-	add(type: ToastType, message: string, action?: ToastAction) {
+	add(type: ToastType, message: string, ...actions: (ToastAction | undefined)[]) {
 		if (type === 'error') haptics.error();
 		else if (type === 'success') haptics.double();
-		items = [{ id: nextId++, type, message, action }, ...items];
+		items = [{ id: nextId++, type, message, actions: actions.filter((action) => action !== undefined) }, ...items];
 	},
 	remove(id: number) {
 		items = items.filter((toast) => toast.id !== id);
@@ -38,7 +38,7 @@ export const toasts = {
 };
 
 export const notify = {
-	success: (message: string, action?: ToastAction) => toasts.add('success', message, action),
+	success: (message: string, ...actions: (ToastAction | undefined)[]) => toasts.add('success', message, ...actions),
 	error: (message: string) => toasts.add('error', message),
 	info: (message: string, action?: ToastAction) => toasts.add('info', message, action)
 };

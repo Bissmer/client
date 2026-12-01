@@ -206,8 +206,12 @@ export function authorMenuItems(author: Pick<ProfileTarget, 'id' | 'isCommunity'
 
 export function runAuthorAction(action: AuthorAction, author: ProfileTarget) {
 	if (action === 'remark_author') remarkEditor.open(author);
-	else if (action === 'hide_author' && hideUser(author.id, author.name)) notify.success(`${author.name} скрыт`, remarkOffer(author));
-	else if (action === 'unhide_author') {
+	else if (action === 'hide_author' && hideUser(author.id, author.name)) {
+		notify.success(`${author.name} скрыт`, {
+			label: 'Отменить',
+			onclick: () => runAuthorAction('unhide_author', author)
+		}, remarkOffer(author));
+	} else if (action === 'unhide_author') {
 		unhideUser(author.id);
 		notify.success(`${author.name} снова виден`);
 	} else if (action === 'block_author') setSubsiteMuted(author, true);
@@ -225,12 +229,15 @@ export function tagMenuItems(tag: string) {
 
 export function toggleIgnoredTag(tag: string) {
 	if (filterSettings.value.tags.includes(normalizeTag(tag))) {
-		removeIgnoredTag(tag);
-		notify.success(`Тег #${tagTitle(tag)} снова показывается`);
-	} else {
-		addIgnoredTag(tag);
-		notify.success(`Тег #${tagTitle(tag)} скрыт`);
+		restoreIgnoredTag(tag);
+	} else if (addIgnoredTag(tag)) {
+		notify.success(`Тег #${tagTitle(tag)} скрыт`, { label: 'Отменить', onclick: () => restoreIgnoredTag(tag) });
 	}
+}
+
+function restoreIgnoredTag(tag: string) {
+	removeIgnoredTag(tag);
+	notify.success(`Тег #${tagTitle(tag)} снова показывается`);
 }
 
 async function copyMenuText(text: string, success: string, error: string) {
