@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { PINNED_SUBSITES_LIMIT, STANDARD_SUBSITES, pinnedSubsites, pinSubsite, unpinSubsite } from './pinnedSubsites.svelte';
+import { PINNED_SUBSITES_LIMIT, STANDARD_SUBSITES, movePinnedSubsite, pinnedSubsites, pinSubsite, unpinSubsite } from './pinnedSubsites.svelte';
 
 it('сохраняет стандартные пункты, исключает дубли и ограничивает общий список', () => {
 	expect(pinnedSubsites.value).toEqual({ visible: true, items: STANDARD_SUBSITES });
@@ -25,4 +25,20 @@ it('сохраняет стандартные пункты, исключает �
 	pinSubsite({ id: PINNED_SUBSITES_LIMIT, name: 'Новая тема' });
 	expect(pinnedSubsites.value.visible).toBe(false);
 	expect(pinnedSubsites.value.items.at(-1)?.id).toBe(PINNED_SUBSITES_LIMIT);
+});
+
+it('перемещает существующий подсайт в позицию другого, сохраняя остальные настройки', () => {
+	const original = pinnedSubsites.value;
+	const [first, second, third] = STANDARD_SUBSITES;
+	pinnedSubsites.value = { visible: false, items: [first, second, third] };
+	try {
+		movePinnedSubsite(first.id, third.id);
+		expect(pinnedSubsites.value).toEqual({ visible: false, items: [second, third, first] });
+		movePinnedSubsite(first.id, second.id);
+		movePinnedSubsite(first.id, -1);
+		movePinnedSubsite(-1, first.id);
+		expect(pinnedSubsites.value).toEqual({ visible: false, items: [first, second, third] });
+	} finally {
+		pinnedSubsites.value = original;
+	}
 });

@@ -627,7 +627,7 @@
 								<Page />
 							{/await}
 						{:else if selectedPageId === 'pinned'}
-							<PinnedSubsiteSettings />
+							<PinnedSubsiteSettings {scroller} />
 						{:else if selectedPageId === 'feed'}
 							<FeedSettings
 								onopencontent={() =>

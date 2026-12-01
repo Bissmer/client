@@ -28,6 +28,14 @@ export function pinSubsite({ id, name, avatarUrl, isCommunity }: PinnedSubsite, 
 	return true;
 }
 
+export function movePinnedSubsite(id: number, targetId: number) {
+	const { items } = pinnedSubsites.value;
+	const from = items.findIndex((item) => item.id === id);
+	const to = items.findIndex((item) => item.id === targetId);
+	if (from < 0 || to < 0 || from === to) return;
+	pinnedSubsites.patch({ items: items.toSpliced(from, 1).toSpliced(to, 0, items[from]) });
+}
+
 /** Старые закрепления не хранят тип подсайта: его узнают при первом открытии меню и запоминают */
 export function rememberPinnedType(id: number, isCommunity: boolean) {
 	const { items } = pinnedSubsites.value;

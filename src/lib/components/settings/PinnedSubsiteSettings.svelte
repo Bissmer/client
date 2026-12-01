@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, type Snippet } from 'svelte';
 	import { api } from '$lib/api/index.svelte';
 	import { appendUnique } from '$lib/api/utils';
 	import { SEARCH_DEBOUNCE, SEARCH_MIN_LENGTH, searchableQuery } from '$lib/search';
 	import {
 		PINNED_SUBSITES_LIMIT,
 		STANDARD_SUBSITES,
+		movePinnedSubsite,
 		pinnedSubsites,
 		pinSubsite,
 		unpinSubsite,
@@ -14,12 +15,15 @@
 	import { normalizeSearchText } from './settingsSearch';
 	import SettingsButton from './SettingsButton.svelte';
 	import SettingsGroup from './SettingsGroup.svelte';
+	import SettingsReorderList from './SettingsReorderList.svelte';
 	import SettingsRow from './SettingsRow.svelte';
 	import SettingsSegmented from './SettingsSegmented.svelte';
 	import SettingsSwitch from './SettingsSwitch.svelte';
 
 	type SearchScope = 'topics' | 'blogs';
 	type SearchState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'done'; items: PinnedSubsite[] };
+
+	let { scroller }: { scroller?: HTMLElement } = $props();
 
 	const scopes: { value: SearchScope; title: string }[] = [
 		{ value: 'topics', title: 'Темы' },
@@ -102,16 +106,19 @@
 	}
 </script>
 
-{#snippet subsiteRow(item: PinnedSubsite, pinned = false)}
+{#snippet subsiteRow(item: PinnedSubsite, handle?: Snippet)}
 	<SettingsRow title={item.name}>
 		{#snippet prefix()}
-			<span class="avatar" aria-hidden="true">
-				{#if item.avatarUrl}
-					<img src={item.avatarUrl} alt="" width="28" height="28" loading="lazy" />
-				{/if}
+			<span class="subsite-prefix">
+				{@render handle?.()}
+				<span class="avatar" aria-hidden="true">
+					{#if item.avatarUrl}
+						<img src={item.avatarUrl} alt="" width="28" height="28" loading="lazy" />
+					{/if}
+				</span>
 			</span>
 		{/snippet}
-		{#if pinned}
+		{#if handle}
 			<SettingsButton label="Открепить: {item.name}" onclick={() => unpinSubsite(item.id)}>Открепить</SettingsButton>
 		{:else}
 			<SettingsButton label="Закрепить: {item.name}" disabled={atLimit} onclick={() => pinSubsite(item)}>Закрепить</SettingsButton>
@@ -124,11 +131,20 @@
 		<SettingsRow title="Показывать в боковом меню" tag="label">
 			<SettingsSwitch checked={pinnedSubsites.value.visible} onchange={(visible) => pinnedSubsites.patch({ visible })} />
 		</SettingsRow>
-		{#each items as item (item.id)}
-			{@render subsiteRow(item, true)}
+		{#if items.length}
+			<SettingsReorderList
+				--row-text-basis="64px"
+				label="Порядок закреплённых подсайтов"
+				{items}
+				{scroller}
+				getKey={(item) => item.id}
+				getLabel={(item) => item.name}
+				onmove={movePinnedSubsite}
+				row={subsiteRow}
+			/>
 		{:else}
 			<SettingsRow title="Пока ничего не закреплено" />
-		{/each}
+		{/if}
 	</SettingsGroup>
 
 	<SettingsGroup title="Стандартные подсайты">
@@ -181,6 +197,12 @@
 
 	.pinned-settings > :global(.group) {
 		margin-bottom: 0;
+	}
+
+	.subsite-prefix {
+		display: flex;
+		align-items: center;
+		gap: 4px;
 	}
 
 	.avatar {
