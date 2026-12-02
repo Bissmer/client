@@ -133,12 +133,7 @@
 				</div>
 
 				<div class="icon-card__info">
-					<div class="icon-card__title-row">
-						<span class="icon-card__title">{icon.title}</span>
-						<span class="icon-card__color-tag" style:background={icon.bgColor} style:color={icon.textColor}>
-							{icon.bgColor}
-						</span>
-					</div>
+					<span class="icon-card__title">{icon.title}</span>
 					<span class="icon-card__desc">{icon.description}</span>
 				</div>
 
@@ -441,14 +436,6 @@
 	.icon-card__title {
 		font-size: 15px;
 		font-weight: 500;
-	}
-
-	.icon-card__color-tag {
-		font-size: 11px;
-		padding: 1px 6px;
-		border-radius: 6px;
-		font-family: monospace;
-		border: 1px solid rgba(0, 0, 0, 0.1);
 	}
 
 	.icon-card__custom-badge {

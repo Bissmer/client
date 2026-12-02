@@ -14,7 +14,6 @@ export interface AppIconInfo {
 	title: string;
 	description: string;
 	bgColor: string;
-	textColor: string;
 	appSvg: AppSvgAsset;
 	favSvg: FavSvgAsset;
 	appleIcon: AppleIconAsset;
@@ -27,7 +26,6 @@ export const APP_ICONS: AppIconInfo[] = [
 		title: 'Стандартная',
 		description: 'Светло-голубой фон с чёрным логотипом',
 		bgColor: '#D9F5FF',
-		textColor: '#000000',
 		appSvg: 'icons/app-default.svg',
 		favSvg: 'icons/fav-default.svg',
 		appleIcon: 'icons/app-default-180.png',
@@ -38,7 +36,6 @@ export const APP_ICONS: AppIconInfo[] = [
 		title: 'Голубая',
 		description: 'Насыщенный небесно-голубой фон',
 		bgColor: '#BEE6FF',
-		textColor: '#000000',
 		appSvg: 'icons/app-bluer.svg',
 		favSvg: 'icons/fav-bluer.svg',
 		appleIcon: 'icons/app-bluer-180.png',
@@ -49,7 +46,6 @@ export const APP_ICONS: AppIconInfo[] = [
 		title: 'Белая',
 		description: 'Белый фон с синим логотипом RE',
 		bgColor: '#FFFFFF',
-		textColor: '#1693E5',
 		appSvg: 'icons/app-white.svg',
 		favSvg: 'icons/fav-white.svg',
 		appleIcon: 'icons/app-white-180.png',
