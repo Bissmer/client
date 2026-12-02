@@ -34,17 +34,17 @@ describe('search rate limit', () => {
 		searchRateLimit.value = [];
 	});
 
-	it('пропускает до 5 запросов в минуту', () => {
+	it('пропускает до 15 запросов в минуту', () => {
 		const baseTime = 1_000_000_000;
 		for (let i = 0; i < MINUTE_RULE.max; i++) {
 			expect(() =>
 				checkAndConsumeSearchLimit({ now: baseTime + i * 1000, forceCheck: true })
 			).not.toThrow();
 		}
-		expect(searchRateLimit.value).toHaveLength(5);
+		expect(searchRateLimit.value).toHaveLength(15);
 	});
 
-	it('выбрасывает ApiError со статусом 429 на 6-й запрос за минуту и разрешает после истечения минуты', () => {
+	it('выбрасывает ApiError со статусом 429 на 16-й запрос за минуту и разрешает после истечения минуты', () => {
 		const baseTime = 1_000_000_000;
 		for (let i = 0; i < MINUTE_RULE.max; i++) {
 			checkAndConsumeSearchLimit({ now: baseTime + i * 1000, forceCheck: true });
@@ -58,7 +58,7 @@ describe('search rate limit', () => {
 			const err = e as ApiError;
 			expect(err.status).toBe(429);
 			expect(err.message).toContain('Лимит поиска в веб-версии исчерпан');
-			expect(err.message).toContain('не более 5 запросов в минуту');
+			expect(err.message).toContain('не более 15 запросов в минуту');
 		}
 
 		// Спустя минуту после первого запроса освобождается слот
@@ -67,9 +67,9 @@ describe('search rate limit', () => {
 		).not.toThrow();
 	});
 
-	it('ограничивает до 30 запросов в час и разрешает новые после истечения часа', () => {
+	it('ограничивает до 90 запросов в час и разрешает новые после истечения часа', () => {
 		const baseTime = 1_000_000_000;
-		// 6 серий по 5 запросов с шагом 2 минуты = 30 запросов за 10 минут
+		// 6 серий по 15 запросов с шагом 2 минуты = 90 запросов за 10 минут
 		for (let batch = 0; batch < HOUR_RULE.max / MINUTE_RULE.max; batch++) {
 			for (let i = 0; i < MINUTE_RULE.max; i++) {
 				checkAndConsumeSearchLimit({
@@ -78,9 +78,9 @@ describe('search rate limit', () => {
 				});
 			}
 		}
-		expect(searchRateLimit.value).toHaveLength(30);
+		expect(searchRateLimit.value).toHaveLength(90);
 
-		// 31-й запрос спустя 15 минут блокируется часовым лимитом
+		// 91-й запрос спустя 15 минут блокируется часовым лимитом
 		try {
 			checkAndConsumeSearchLimit({ now: baseTime + 15 * 60_000, forceCheck: true });
 			expect.unreachable('Должна была выброситься ошибка');
@@ -88,7 +88,7 @@ describe('search rate limit', () => {
 			expect(e).toBeInstanceOf(ApiError);
 			const err = e as ApiError;
 			expect(err.status).toBe(429);
-			expect(err.message).toContain('не более 30 запросов в час');
+			expect(err.message).toContain('не более 90 запросов в час');
 		}
 
 		// Спустя час после последней серии все старые записи очищаются

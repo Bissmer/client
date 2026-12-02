@@ -1,5 +1,5 @@
 /*
- * Ограничение частоты запросов поиска в веб-версии: не более 5 запросов в минуту и не более 30 запросов в час.
+ * Ограничение частоты запросов поиска в веб-версии: не более 15 запросов в минуту и не более 90 запросов в час.
  * Хранится в localStorage (слой cache).
  */
 import { persistedState } from './persisted.svelte';
@@ -7,8 +7,8 @@ import { isNative } from '$lib/capacitor';
 import { ApiError } from '$lib/api/errors';
 
 export const SEARCH_RATE_LIMITS = [
-	{ max: 5, windowMs: 60 * 1000, label: '5 запросов в минуту' },
-	{ max: 30, windowMs: 60 * 60 * 1000, label: '30 запросов в час' }
+	{ max: 15, windowMs: 60 * 1000, label: '15 запросов в минуту' },
+	{ max: 90, windowMs: 60 * 60 * 1000, label: '90 запросов в час' }
 ] as const;
 
 const MAX_WINDOW_MS = Math.max(...SEARCH_RATE_LIMITS.map((r) => r.windowMs));
