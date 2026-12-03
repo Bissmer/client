@@ -12,6 +12,14 @@ declare const self: ServiceWorkerGlobalScope;
 const CACHE_SHELL = `redtf-shell-${version}`;
 const CACHE_MEDIA = 'redtf-media-v1';
 const MAX_MEDIA_ENTRIES = 120;
+const PRECACHE_CONCURRENCY = 8;
+
+async function putRootShell(cache: Cache, response: Response) {
+	await Promise.all([
+		cache.put(resolve('/index.html'), response.clone()),
+		cache.put(resolve('/'), response.clone())
+	]);
+}
 
 // Precache list: all immutable build chunks, static assets, prerendered routes, and the SPA root shell
 // Dynamic endpoints (/api/*, version.json) are excluded so update checks always go to the network
@@ -33,21 +41,28 @@ self.addEventListener('install', (event) => {
 	event.waitUntil(
 		(async () => {
 			const cache = await caches.open(CACHE_SHELL);
-			// Cache files individually so a single missing asset doesn't abort the whole install
-			await Promise.allSettled(
-				precacheUrls.map((url) =>
-					cache.add(url).catch((err) => {
-						console.warn(`[reDTF SW] Failed to precache ${url}:`, err);
-					})
-				)
+			// Кэшируем пачками: сотни параллельных запросов приводят к обрывам и неполному precache
+			let next = 0;
+			const workerCount = Math.min(PRECACHE_CONCURRENCY, precacheUrls.length);
+			await Promise.all(
+				Array.from({ length: workerCount }, async () => {
+					while (next < precacheUrls.length) {
+						const url = precacheUrls[next++];
+						try {
+							await cache.add(url);
+						} catch (err) {
+							console.warn(`[reDTF SW] Failed to precache ${url}:`, err);
+						}
+					}
+				})
 			);
 
-			// Populate both '/' and '/index.html' cache keys from whichever root shell succeeded
+			// Без '/' и '/index.html' активный воркер ломает прямые переходы на SPA-роуты: прерываем установку, сохраняя старый кэш
 			const rootResponse = (await cache.match(resolve('/'))) || (await cache.match(resolve('/index.html')));
-			if (rootResponse) {
-				await cache.put(resolve('/index.html'), rootResponse.clone()).catch(() => {});
-				await cache.put(resolve('/'), rootResponse.clone()).catch(() => {});
+			if (!rootResponse) {
+				throw new Error('[reDTF SW] Failed to precache root shell');
 			}
+			await putRootShell(cache, rootResponse).catch(() => {});
 		})()
 	);
 });
@@ -124,22 +139,38 @@ self.addEventListener('fetch', (event) => {
 		event.respondWith(
 			(async () => {
 				const cache = await caches.open(CACHE_SHELL);
+				const rootPath = resolve('/');
+				const indexPath = resolve('/index.html');
 
 				// Fallback to exact path match, or /index.html fallback from cache first
 				const cached =
 					(await cache.match(url.pathname)) ||
-					(await cache.match(resolve('/index.html'))) ||
-					(await cache.match(resolve('/')));
+					(await cache.match(indexPath)) ||
+					(await cache.match(rootPath));
 				if (cached) return cached;
 
-				// If not in cache (e.g. before precache finishes on first run), fall back to network
+				// Кэш пуст или вытеснен браузером: догружаем из сети и восстанавливаем оболочку
 				try {
 					const preload = await event.preloadResponse;
-					if (preload) return preload;
+					if (preload && preload.status === 200) return preload;
 
-					const networkResponse = await fetch(request);
+					const isPrecached = precacheUrls.includes(url.pathname);
+					const networkResponse = await (isPrecached ? fetch(request) : fetch(indexPath));
 					if (networkResponse && networkResponse.status === 200) {
+						if (url.pathname === rootPath || url.pathname === indexPath || !isPrecached) {
+							await putRootShell(cache, networkResponse).catch(() => {});
+						} else {
+							await cache.put(url.pathname, networkResponse.clone()).catch(() => {});
+						}
 						return networkResponse;
+					}
+
+					if (isPrecached && url.pathname !== indexPath) {
+						const shellResponse = await fetch(indexPath);
+						if (shellResponse && shellResponse.status === 200) {
+							await putRootShell(cache, shellResponse).catch(() => {});
+							return shellResponse;
+						}
 					}
 				} catch {
 					// Network failed or offline
