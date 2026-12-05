@@ -1,0 +1,49 @@
+name: Deploy Fork to Cloudflare Pages
+
+# Выкладка форка в свой проект Cloudflare Pages. Доступ к сайту закрывает Cloudflare Access (настраивается в панели Zero Trust)
+on:
+  push:
+    branches:
+      - my-changes
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "fork-pages"
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+        env:
+          BASE_PATH: ''
+          VITE_AUTH_PROXY_URL: ${{ vars.VITE_AUTH_PROXY_URL }}
+          VITE_CLOUDFLARE_PROXY_URL: ${{ vars.VITE_CLOUDFLARE_PROXY_URL }}
+          VITE_SHARE_URL: ${{ vars.VITE_SHARE_URL }}
+          VITE_SYNC_URL: ${{ vars.VITE_SYNC_URL }}
+          VITE_SYNC_URL_RU: ${{ vars.VITE_SYNC_URL_RU }}
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Всегда в рабочую ветку проекта: так адрес один, <проект>.pages.dev
+          command: pages deploy build --project-name redtf-bissmer --branch main
