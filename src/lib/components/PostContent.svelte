@@ -254,6 +254,7 @@
 							commentsCount={loaded.commentsCount}
 							subscribed={loaded.isSubscribedToComments}
 							postAuthorId={loaded.author.id}
+							postTitle={loaded.title}
 							commentEditor={loaded.commentEditor}
 							focusCommentId={commentId}
 							{focusNonce}

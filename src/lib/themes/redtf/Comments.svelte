@@ -37,6 +37,7 @@
 		commentsCount = 0,
 		subscribed = false,
 		postAuthorId,
+		postTitle,
 		commentEditor,
 		focusCommentId,
 		focusNonce,
@@ -346,7 +347,7 @@
 			{/if}
 		</div>
 
-		<CommentsSummary {postId} {sourceId} comments={logic.comments} />
+		<CommentsSummary {postId} {sourceId} {postTitle} comments={logic.comments} />
 
 		<CommentFocusBanner {focus} />
 

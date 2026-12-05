@@ -2,6 +2,7 @@ import type { Comment, Post } from '$lib/api/types';
 import { getLeonardoUrl, isAnimatedMedia } from '$lib/api/utils';
 import { intelligence, type Role } from '$lib/storage/intelligence.svelte';
 import { isSecureUrl } from '$lib/secureUrl';
+import { scoreOf } from '$lib/reactions';
 
 /*
  * Generative Intelligence: запросы к OpenAI-совместимому API выбранного провайдера прямо из браузера.
@@ -429,13 +430,16 @@ const SUMMARY_PROMPT =
 	'Пиши по-русски, простым текстом без разметки. Несколько отдельных мыслей или новостей — короткий список, каждый пункт с новой строки после «• ». Одна мысль — один-два коротких абзаца.';
 
 const COMMENTS_SUMMARY_PROMPT =
-	'Ты помогаешь читать DTF. Перед тобой комментарии к посту, ответы сдвинуты под свой комментарий. ' +
+	'Ты помогаешь читать DTF. Первая строка — заголовок поста, дальше самые оценённые комментарии к нему: ответ сдвинут под свой комментарий, ' +
+	'в скобках после имени — рейтинг комментария (чем выше, тем больше читателей согласны). ' +
 	'Перескажи обсуждение коротко: о чём спорят, какие мнения преобладают и какие звучат против, интересные факты и общий настрой. ' +
 	'Без вступлений вроде «В комментариях обсуждают», ники называй, только если без них не понять. ' +
 	'Пиши по-русски, простым текстом без разметки: короткий список, каждый пункт с новой строки после «• ».';
 
-/** Сколько символов комментариев отдаём модели: обсуждения бывают на тысячи комментариев */
-const MAX_COMMENTS_TEXT = 40_000;
+/** Сколько символов комментариев отдаём модели: обсуждения бывают на тысячи комментариев, а смысл держат самые оценённые */
+const MAX_COMMENTS_TEXT = 24_000;
+/** Простыня обрезается: суть обычно в начале */
+const MAX_COMMENT_TEXT = 600;
 
 // Ссылки на картинки, гифки и видео: модель их не откроет, а в тексте они только шум
 const MEDIA_URL =
@@ -450,31 +454,65 @@ const commentPlain = (raw: string) =>
 			.replace(/https?:\/\/\S+/g, (url) => (MEDIA_URL.test(url) ? '' : url))
 	);
 
-type CommentNode = Pick<Comment, 'content' | 'isRemoved' | 'isIgnored'> & { author: { name: string }; children: CommentNode[] };
+type CommentNode = Pick<Comment, 'id' | 'content' | 'isRemoved' | 'isIgnored' | 'reactions' | 'likes'> & { author: { name: string }; children: CommentNode[] };
+
+/** Комментарий без смысла для пересказа: «+», «лол», одни смайлы */
+const isTrivial = (text: string) => text.replace(/[^\p{L}\p{N}]/gu, '').length < 4;
+
+interface CommentLine {
+	id: number;
+	line: string;
+	score: number;
+	parent: number;
+}
+
+/** Строки комментариев с текстом в порядке дерева; parent — индекс ближайшего предка со строкой (-1 — нет) */
+function commentLines(comments: CommentNode[]): CommentLine[] {
+	const lines: CommentLine[] = [];
+	const walk = (nodes: CommentNode[], depth: number, parent: number) => {
+		for (const comment of nodes) {
+			let text = comment.isRemoved || comment.isIgnored ? '' : commentPlain(comment.content ?? '').replace(/\s+/g, ' ').trim();
+			if (isTrivial(text)) text = '';
+			if (text.length > MAX_COMMENT_TEXT) text = text.slice(0, MAX_COMMENT_TEXT).trimEnd() + '…';
+			let own = parent;
+			if (text) {
+				const score = scoreOf(comment);
+				const rating = score ? ` (${score > 0 ? '+' : '−'}${Math.abs(score)})` : '';
+				lines.push({ id: comment.id, line: `${'  '.repeat(depth)}${comment.author.name}${rating}: ${text}`, score, parent });
+				own = lines.length - 1;
+			}
+			walk(comment.children, text ? depth + 1 : depth, own);
+		}
+	};
+	walk(comments, 0, -1);
+	return lines;
+}
 
 /**
- * Текст обсуждения для модели: «Имя: текст», ответ — с отступом под своим комментарием.
- * Удалённые, скрытые и комментарии из одних картинок, гифок и видео пропускаем: вложения (`media`) модели не уходят
+ * Текст обсуждения для модели: заголовок, затем «Имя (рейтинг): текст», ответ — с отступом под своим комментарием.
+ * В бюджет первыми идут самые оценённые комментарии (при любой сортировке) вместе со своими предками — без них ответ непонятен.
+ * Удалённые, скрытые, пустяковые и комментарии из одних картинок, гифок и видео пропускаем: вложения (`media`) модели не уходят
  */
-export function commentsText(comments: CommentNode[]): string {
-	const lines: string[] = [];
+export function commentsText(comments: CommentNode[], title = ''): string {
+	const lines = commentLines(comments);
+	const chosen = new Set<number>();
 	let length = 0;
-	const walk = (nodes: CommentNode[], depth: number): boolean => {
-		for (const comment of nodes) {
-			const text = comment.isRemoved || comment.isIgnored ? '' : commentPlain(comment.content ?? '').replace(/\s+/g, ' ').trim();
-			if (text) {
-				const line = `${'  '.repeat(depth)}${comment.author.name}: ${text}`;
-				if (length + line.length > MAX_COMMENTS_TEXT) return false;
-				lines.push(line);
-				length += line.length + 1;
-			}
-			if (!walk(comment.children, text ? depth + 1 : depth)) return false;
-		}
-		return true;
-	};
-	walk(comments, 0);
-	return lines.join('\n');
+	const byScore = lines.map((_, i) => i).sort((a, b) => lines[b].score - lines[a].score || a - b);
+	for (const index of byScore) {
+		const missing: number[] = [];
+		for (let i = index; i !== -1 && !chosen.has(i); i = lines[i].parent) missing.push(i);
+		const cost = missing.reduce((sum, i) => sum + lines[i].line.length + 1, 0);
+		if (length + cost > MAX_COMMENTS_TEXT) continue;
+		for (const i of missing) chosen.add(i);
+		length += cost;
+	}
+	const body = lines.filter((_, i) => chosen.has(i)).map((item) => item.line);
+	const heading = plain(title);
+	return (body.length && heading ? [`Пост: ${heading}`, '', ...body] : body).join('\n');
 }
+
+/** Подпись обсуждения для кэша: набор комментариев с текстом, без рейтингов — от каждого голоса сводка не устаревает */
+const commentsSignature = (comments: CommentNode[], title: string) => title + '\n' + commentLines(comments).map((item) => item.id).join(',');
 
 // ponytail: сводки живут в памяти до перезагрузки страницы. Рядом лежит текст, по которому сводку писали:
 // пост отредактировали или пришли новые комментарии — текст другой, и сводка пишется заново
@@ -488,9 +526,10 @@ function cached(key: string, source: string): string | undefined {
 	return entry?.source === source ? entry.summary : undefined;
 }
 
-async function summarize(key: string, source: string, system: string, options: SummaryOptions): Promise<string> {
-	const summary = await generate(source, { system, ...options });
-	summaries.set(key, { source, summary });
+/** signature — по чему судить, устарела ли сводка; по умолчанию сам текст для модели */
+async function summarize(key: string, text: string, system: string, options: SummaryOptions, signature = text): Promise<string> {
+	const summary = await generate(text, { system, ...options });
+	summaries.set(key, { source: signature, summary });
 	return summary;
 }
 
@@ -506,14 +545,16 @@ export async function summarizePost(post: Pick<Post, 'id' | 'sourceId' | 'title'
 	return summarize(summaryKey(post), text, SUMMARY_PROMPT, options);
 }
 
-/** Готовая сводка загруженных комментариев, если с тех пор они не менялись */
-export function cachedCommentsSummary(post: Pick<Post, 'id' | 'sourceId'>, comments: CommentNode[]): string | undefined {
-	return cached(`comments:${summaryKey(post)}`, commentsText(comments));
+type CommentsPost = Pick<Post, 'id' | 'sourceId'> & { title?: string };
+
+/** Готовая сводка загруженных комментариев, если с тех пор не появилось новых */
+export function cachedCommentsSummary(post: CommentsPost, comments: CommentNode[]): string | undefined {
+	return cached(`comments:${summaryKey(post)}`, commentsSignature(comments, post.title ?? ''));
 }
 
 /** Сводка загруженных комментариев поста; с `onText` она приходит потоком */
-export async function summarizeComments(post: Pick<Post, 'id' | 'sourceId'>, comments: CommentNode[], options: SummaryOptions = {}): Promise<string> {
-	const text = commentsText(comments);
+export async function summarizeComments(post: CommentsPost, comments: CommentNode[], options: SummaryOptions = {}): Promise<string> {
+	const text = commentsText(comments, post.title);
 	if (!text) throw new Error('В комментариях нет текста');
-	return summarize(`comments:${summaryKey(post)}`, text, COMMENTS_SUMMARY_PROMPT, options);
+	return summarize(`comments:${summaryKey(post)}`, text, COMMENTS_SUMMARY_PROMPT, options, commentsSignature(comments, post.title ?? ''));
 }

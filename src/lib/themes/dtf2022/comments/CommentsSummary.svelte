@@ -5,10 +5,10 @@
 	import Summary from '../ui/Summary.svelte';
 
 	/** Анализ обсуждения нейросетью у формы комментария: кнопка, по нажатию — карточка со сводкой загруженных комментариев */
-	let { postId, sourceId, comments }: { postId: number; sourceId: string; comments: CommentTreeItem[] } = $props();
+	let { postId, sourceId, postTitle, comments }: { postId: number; sourceId: string; postTitle?: string; comments: CommentTreeItem[] } = $props();
 
 	let open = $state(false);
-	const post = $derived({ id: postId, sourceId });
+	const post = $derived({ id: postId, sourceId, title: postTitle });
 </script>
 
 {#if intelligence.enabled && comments.length > 0}

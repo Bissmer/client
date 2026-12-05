@@ -362,15 +362,41 @@ describe('модели и текст поста', () => {
 });
 
 describe('текст обсуждения', () => {
-	it('ответы с отступом, упоминания именем, удалённые и пустые пропускаются', () => {
-		const node = (name: string, content: string, children: any[] = [], extra = {}) => ({ author: { name }, content, children, ...extra });
-		const text = commentsText([
-			node('Аня', 'Первый\r\nабзац', [node('Боря', '<mention id="1" nickname="">Аня</mention>, нет'), node('Вова', 'удалён', [node('Гена', '[@2|Вова] ага')], { isRemoved: true })]),
-			node('Даша', ''),
-			node('Ева', 'https://media.tenor.com/x.gif'),
-			node('Женя', 'смотри https://i.imgur.com/a.png и https://youtu.be/abc, статья https://example.com/news')
-		]);
-		expect(text).toBe('Аня: Первый абзац\n  Боря: @Аня, нет\n  Гена: @Вова ага\nЖеня: смотри и статья https://example.com/news');
+	let nextId = 1;
+	const node = (name: string, content: string, children: any[] = [], extra: Record<string, unknown> = {}) => ({
+		id: nextId++,
+		author: { name },
+		content,
+		children,
+		...extra
+	});
+	const rated = (count: number, dislikes = 0) => ({ likes: { count, dislikes } });
+
+	it('заголовок, ответы с отступом, рейтинг, упоминания именем; удалённые, пустяки и медиа пропускаются', () => {
+		const text = commentsText(
+			[
+				node('Аня', 'Первый\r\nабзац', [node('Боря', '<mention id="1" nickname="">Аня</mention>, нет', [], rated(1, 3)), node('Вова', 'удалён', [node('Гена', '[@2|Вова] ага, верно')], { isRemoved: true })], rated(5)),
+				node('Даша', ''),
+				node('Ира', '+ лол'),
+				node('Ева', 'https://media.tenor.com/x.gif'),
+				node('Женя', 'смотри https://i.imgur.com/a.png и https://youtu.be/abc, статья https://example.com/news')
+			],
+			'Новость'
+		);
+		expect(text).toBe('Пост: Новость\n\nАня (+5): Первый абзац\n  Боря (−2): @Аня, нет\n  Гена: @Вова ага, верно\nЖеня: смотри и статья https://example.com/news');
+	});
+
+	it('в бюджет первыми идут оценённые комментарии вместе с предками, порядок дерева сохраняется', () => {
+		const long = (tag: string) => `${tag} ${'слово '.repeat(200)}`;
+		const roots = Array.from({ length: 60 }, (_, i) => node(`r${i}`, long(`корень${i}`), [], rated(i)));
+		roots[0].children.push(node('ответ', long('ответ'), [], rated(1000)));
+		const text = commentsText(roots);
+		const names = text.split('\n').map((line) => line.trim().split(/[ :]/)[0]);
+		expect(names.slice(0, 2)).toEqual(['r0', 'ответ']);
+		expect(names).toContain('r59');
+		expect(names).not.toContain('r1');
+		expect(text.length).toBeLessThanOrEqual(24_000);
+		expect(text).toContain('…');
 	});
 });
 
