@@ -14,7 +14,7 @@ vi.hoisted(() => {
 
 import { intelligence } from '$lib/storage/intelligence.svelte';
 import { readRaw, writeRaw } from '$lib/storage/persisted.svelte';
-import { cachedSummary, decide, embed, generate, listModels, postImages, postText, relativeScores, stripThinking, summarizePost } from './index';
+import { cachedSummary, commentsText, decide, embed, generate, listModels, postImages, postText, relativeScores, stripThinking, summarizePost } from './index';
 
 /** Ответ потоком: куски режутся где попало, в том числе посреди строки */
 function stream(...chunks: string[]) {
@@ -358,6 +358,19 @@ describe('модели и текст поста', () => {
 		expect(images).toHaveLength(6);
 		expect(images[0]).toBe('https://leonardo.osnova.io/a/-/preview/768/-/format/jpeg/');
 		expect(images.some((url) => url.includes('gif') || url.includes('hidden') || url.includes('/g/'))).toBe(false);
+	});
+});
+
+describe('текст обсуждения', () => {
+	it('ответы с отступом, упоминания именем, удалённые и пустые пропускаются', () => {
+		const node = (name: string, content: string, children: any[] = [], extra = {}) => ({ author: { name }, content, children, ...extra });
+		const text = commentsText([
+			node('Аня', 'Первый\r\nабзац', [node('Боря', '<mention id="1" nickname="">Аня</mention>, нет'), node('Вова', 'удалён', [node('Гена', '[@2|Вова] ага')], { isRemoved: true })]),
+			node('Даша', ''),
+			node('Ева', 'https://media.tenor.com/x.gif'),
+			node('Женя', 'смотри https://i.imgur.com/a.png и https://youtu.be/abc, статья https://example.com/news')
+		]);
+		expect(text).toBe('Аня: Первый абзац\n  Боря: @Аня, нет\n  Гена: @Вова ага\nЖеня: смотри и статья https://example.com/news');
 	});
 });
 

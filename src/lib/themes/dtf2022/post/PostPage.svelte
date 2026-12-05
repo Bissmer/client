@@ -16,7 +16,8 @@
 	import Rating from './Rating.svelte';
 	import Reactions from './Reactions.svelte';
 	import AuthorCard from './AuthorCard.svelte';
-	import PostSummary from './PostSummary.svelte';
+	import Summary from '../ui/Summary.svelte';
+	import { cachedSummary, summarizePost } from '$lib/intelligence';
 
 	// `authorCard` выключает карточку автора внизу: она грузит профиль, а образцу в редакторе настроек сеть не нужна.
 	// Плавающая панель образцу обычно не нужна (`dock`): под ним нет страницы, которую читают. `'shown'` — панель видна
@@ -137,7 +138,7 @@
 			<PostBlocks title={post.title} editorial={post.isEditorial} warning={post.warning} blocks={blocks.slice(0, leadEnd)} variant="page" postId={post.id} sourceId={post.sourceId} {evictMedia}>
 				{#snippet afterTitle()}
 					{#if summaryOpen && intelligence.enabled}
-						<PostSummary {post} onclose={() => (summaryOpen = false)} />
+						<Summary cached={cachedSummary(post)} summarize={(options) => summarizePost(post, options)} onclose={() => (summaryOpen = false)} />
 					{/if}
 				{/snippet}
 			</PostBlocks>

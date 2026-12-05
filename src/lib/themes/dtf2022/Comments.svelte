@@ -19,6 +19,7 @@
 	import { bindCommentsView } from './comments/commentsView.svelte';
 	import { VirtualRows } from './comments/virtualRows.svelte';
 	import { reactionSettings } from '$lib/storage/reactions.svelte';
+	import CommentsSummary from './comments/CommentsSummary.svelte';
 
 	let {
 		postId,
@@ -279,6 +280,8 @@
 				<CommentEditor bind:text={draft} bind:media bind:donation {paymentLink} {canDonate} {sending} error={sendError} {sourceId} onsubmit={submit} />
 			{/if}
 		</div>
+
+		<CommentsSummary {postId} {sourceId} comments={logic.comments} />
 
 		<CommentFocusBanner {focus} />
 

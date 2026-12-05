@@ -1,4 +1,4 @@
-import type { Post } from '$lib/api/types';
+import type { Comment, Post } from '$lib/api/types';
 import { getLeonardoUrl, isAnimatedMedia } from '$lib/api/utils';
 import { intelligence, type Role } from '$lib/storage/intelligence.svelte';
 import { isSecureUrl } from '$lib/secureUrl';
@@ -428,25 +428,92 @@ const SUMMARY_PROMPT =
 	'Ты помогаешь читать DTF. Перескажи пост коротко: главная мысль, факты и выводы автора, без вступлений вроде «В посте автор рассказывает». ' +
 	'Пиши по-русски, простым текстом без разметки. Несколько отдельных мыслей или новостей — короткий список, каждый пункт с новой строки после «• ». Одна мысль — один-два коротких абзаца.';
 
+const COMMENTS_SUMMARY_PROMPT =
+	'Ты помогаешь читать DTF. Перед тобой комментарии к посту, ответы сдвинуты под свой комментарий. ' +
+	'Перескажи обсуждение коротко: о чём спорят, какие мнения преобладают и какие звучат против, интересные факты и общий настрой. ' +
+	'Без вступлений вроде «В комментариях обсуждают», ники называй, только если без них не понять. ' +
+	'Пиши по-русски, простым текстом без разметки: короткий список, каждый пункт с новой строки после «• ».';
+
+/** Сколько символов комментариев отдаём модели: обсуждения бывают на тысячи комментариев */
+const MAX_COMMENTS_TEXT = 40_000;
+
+// Ссылки на картинки, гифки и видео: модель их не откроет, а в тексте они только шум
+const MEDIA_URL =
+	/^https?:\/\/(?:[^/\s]*\.)?(?:leonardo\.osnova\.io|giphy\.com|tenor\.com|imgur\.com|youtube\.com|youtu\.be|coub\.com|rutube\.ru|twitch\.tv|vkvideo\.ru)\/|^https?:\/\/vk\.com\/(?:video|clip)|\.(?:jpe?g|png|gif|webp|avif|heic|bmp|mp4|webm|mov|m4v|gifv)(?:[?#]\S*)?$/i;
+
+/** Текст комментария для модели: упоминание `<mention id="1">Имя</mention>` или `[@1|Имя]` → `@Имя`, без разметки поиска и ссылок на медиа */
+const commentPlain = (raw: string) =>
+	plain(
+		raw
+			.replace(/<mention\b[^>]*>([\s\S]*?)<\/mention\s*>/g, '@$1')
+			.replace(/\[@\d+\|([^\]]+)\]/g, '@$1')
+			.replace(/https?:\/\/\S+/g, (url) => (MEDIA_URL.test(url) ? '' : url))
+	);
+
+type CommentNode = Pick<Comment, 'content' | 'isRemoved' | 'isIgnored'> & { author: { name: string }; children: CommentNode[] };
+
+/**
+ * Текст обсуждения для модели: «Имя: текст», ответ — с отступом под своим комментарием.
+ * Удалённые, скрытые и комментарии из одних картинок, гифок и видео пропускаем: вложения (`media`) модели не уходят
+ */
+export function commentsText(comments: CommentNode[]): string {
+	const lines: string[] = [];
+	let length = 0;
+	const walk = (nodes: CommentNode[], depth: number): boolean => {
+		for (const comment of nodes) {
+			const text = comment.isRemoved || comment.isIgnored ? '' : commentPlain(comment.content ?? '').replace(/\s+/g, ' ').trim();
+			if (text) {
+				const line = `${'  '.repeat(depth)}${comment.author.name}: ${text}`;
+				if (length + line.length > MAX_COMMENTS_TEXT) return false;
+				lines.push(line);
+				length += line.length + 1;
+			}
+			if (!walk(comment.children, text ? depth + 1 : depth)) return false;
+		}
+		return true;
+	};
+	walk(comments, 0);
+	return lines.join('\n');
+}
+
 // ponytail: сводки живут в памяти до перезагрузки страницы. Рядом лежит текст, по которому сводку писали:
-// пост отредактировали — текст другой, и сводка пишется заново
+// пост отредактировали или пришли новые комментарии — текст другой, и сводка пишется заново
 const summaries = new Map<string, { source: string; summary: string }>();
 const summaryKey = (post: Pick<Post, 'id' | 'sourceId'>) => `${post.sourceId ?? 'dtf'}:${post.id}`;
 
+type SummaryOptions = { signal?: AbortSignal; onText?: (text: string) => void };
+
+function cached(key: string, source: string): string | undefined {
+	const entry = summaries.get(key);
+	return entry?.source === source ? entry.summary : undefined;
+}
+
+async function summarize(key: string, source: string, system: string, options: SummaryOptions): Promise<string> {
+	const summary = await generate(source, { system, ...options });
+	summaries.set(key, { source, summary });
+	return summary;
+}
+
 /** Готовое краткое содержание из памяти, если пост уже сокращали и с тех пор он не менялся */
 export function cachedSummary(post: Pick<Post, 'id' | 'sourceId' | 'title' | 'blocks'>): string | undefined {
-	const cached = summaries.get(summaryKey(post));
-	return cached?.source === postText(post) ? cached.summary : undefined;
+	return cached(summaryKey(post), postText(post));
 }
 
 /** Краткое содержание поста текстовой моделью; с `onText` оно приходит потоком */
-export async function summarizePost(
-	post: Pick<Post, 'id' | 'sourceId' | 'title' | 'blocks'>,
-	options: { signal?: AbortSignal; onText?: (text: string) => void } = {}
-): Promise<string> {
+export async function summarizePost(post: Pick<Post, 'id' | 'sourceId' | 'title' | 'blocks'>, options: SummaryOptions = {}): Promise<string> {
 	const text = postText(post);
 	if (!text) throw new Error('В посте нет текста');
-	const summary = await generate(text, { system: SUMMARY_PROMPT, ...options });
-	summaries.set(summaryKey(post), { source: text, summary });
-	return summary;
+	return summarize(summaryKey(post), text, SUMMARY_PROMPT, options);
+}
+
+/** Готовая сводка загруженных комментариев, если с тех пор они не менялись */
+export function cachedCommentsSummary(post: Pick<Post, 'id' | 'sourceId'>, comments: CommentNode[]): string | undefined {
+	return cached(`comments:${summaryKey(post)}`, commentsText(comments));
+}
+
+/** Сводка загруженных комментариев поста; с `onText` она приходит потоком */
+export async function summarizeComments(post: Pick<Post, 'id' | 'sourceId'>, comments: CommentNode[], options: SummaryOptions = {}): Promise<string> {
+	const text = commentsText(comments);
+	if (!text) throw new Error('В комментариях нет текста');
+	return summarize(`comments:${summaryKey(post)}`, text, COMMENTS_SUMMARY_PROMPT, options);
 }

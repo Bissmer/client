@@ -2,22 +2,31 @@
 	import { onMount, untrack } from 'svelte';
 	import { fade, slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
-	import type { Post } from '$lib/api/types';
-	import { cachedSummary, summarizePost } from '$lib/intelligence';
 	import { intelligence } from '$lib/storage/intelligence.svelte';
 	import { activeTheme } from '$lib/themes/index.svelte';
 	import { reducedMotion } from '$lib/motion';
 	import { openOverlay } from '$lib/navigation';
 
 	/*
-	 * Краткое содержание поста от нейросети. Встаёт над текстом и ничего не скрывает: закрыли — карточка уехала.
+	 * Краткое содержание от нейросети (поста или обсуждения). Встаёт над текстом и ничего не скрывает: закрыли — карточка уехала.
 	 * Пока ждём первые слова, мерцают строки-заглушки; дальше текст пишется потоком, а карточка плавно растёт.
 	 * Анимации только у тем с движением (motion.grow), у копии DTF карточка появляется сразу.
 	 */
-	let { post, onclose }: { post: Pick<Post, 'id' | 'sourceId' | 'title' | 'blocks'>; onclose: () => void } = $props();
+	let {
+		cached,
+		summarize,
+		label = 'Краткое содержание',
+		onclose
+	}: {
+		/** Готовая сводка из памяти */
+		cached?: string;
+		summarize: (options: { signal: AbortSignal; onText: (text: string) => void }) => Promise<string>;
+		label?: string;
+		onclose: () => void;
+	} = $props();
 
 	// Готовую сводку берём сразу, до первого кадра: иначе карточка выедет на высоту заглушки и потом скакнёт
-	let text = $state(untrack(() => cachedSummary(post)) ?? '');
+	let text = $state(untrack(() => cached) ?? '');
 	let error = $state('');
 	let writing = $state(false);
 	let height = $state(0);
@@ -46,9 +55,9 @@
 		error = '';
 		writing = true;
 		try {
-			text = await summarizePost(post, { signal: own.signal, onText: (t) => (text = t) });
+			text = await summarize({ signal: own.signal, onText: (t) => (text = t) });
 		} catch (e) {
-			if (!own.signal.aborted) error = e instanceof Error ? e.message : 'Не удалось сократить пост';
+			if (!own.signal.aborted) error = e instanceof Error ? e.message : 'Не удалось пересказать';
 		}
 		if (controller === own) writing = false;
 	}
@@ -59,7 +68,7 @@
 	});
 </script>
 
-<section class={['summary', { 'summary--writing': writing && !text }]} aria-label="Краткое содержание" transition:slide={motion()}>
+<section class={['summary', { 'summary--writing': writing && !text }]} aria-label={label} transition:slide={motion()}>
 	<header class="summary__head">
 		<svg class="summary__icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
 			<path d="M10 1.5c.4 4.5 3.9 8.1 8.5 8.5-4.6.4-8.1 4-8.5 8.5-.4-4.5-3.9-8.1-8.5-8.5 4.6-.4 8.1-4 8.5-8.5z" />
@@ -74,7 +83,7 @@
 				<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" /></svg>
 			</button>
 		{/if}
-		<button type="button" class="summary__button" title="Закрыть" aria-label="Закрыть краткое содержание" onclick={onclose}>
+		<button type="button" class="summary__button" title="Закрыть" aria-label="Закрыть" onclick={onclose}>
 			<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
 		</button>
 	</header>
@@ -91,7 +100,7 @@
 					{/if}
 				</div>
 			{:else if !text}
-				<div class="summary__skeleton" aria-label="Пересказываем пост">
+				<div class="summary__skeleton" aria-label="Пересказываем">
 					<span></span><span></span><span></span>
 				</div>
 			{:else}

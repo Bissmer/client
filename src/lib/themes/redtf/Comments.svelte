@@ -20,6 +20,7 @@
 	import { VirtualRows } from '../dtf2022/comments/virtualRows.svelte';
 	import { toggleCommentReaction, voteComment } from '../dtf2022/comments/votes.svelte';
 	import { reactionSettings } from '$lib/storage/reactions.svelte';
+	import CommentsSummary from '../dtf2022/comments/CommentsSummary.svelte';
 	import { activeTheme } from '$lib/themes/index.svelte';
 	import { themeSettings } from './themeSettings.svelte';
 	import { commentSwipe, type SwipeView } from './comments/commentSwipe';
@@ -344,6 +345,8 @@
 				<CommentEditor bind:text={draft} bind:media bind:donation {paymentLink} {canDonate} {sending} error={sendError} {sourceId} onsubmit={submit} />
 			{/if}
 		</div>
+
+		<CommentsSummary {postId} {sourceId} comments={logic.comments} />
 
 		<CommentFocusBanner {focus} />
 
