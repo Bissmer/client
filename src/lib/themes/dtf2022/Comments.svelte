@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { CommentUpdate, CommentMedia, CommentTreeItem } from '$lib/api/types';
+	import { discardCollage, type CollageDraft } from '$lib/collage';
 	import { api } from '$lib/api/index.svelte';
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { CommentsLogic } from '$lib/components/Comments/commentsLogic.svelte';
@@ -90,6 +91,8 @@
 	let editMode = $state(false);
 	let draft = $state('');
 	let media = $state<CommentMedia[]>([]);
+	/** Фото, из которых соберётся одна картинка; владелец черновика, как у `media` */
+	let collage = $state.raw<CollageDraft | null>(null);
 	let donation = $state(0);
 	let paymentLink = $state('');
 	/** Автор целевого комментария принимает донаты */
@@ -130,6 +133,7 @@
 	function clearDraft() {
 		draft = '';
 		media = [];
+		collage = discardCollage(collage);
 		donation = 0;
 	}
 
@@ -138,6 +142,7 @@
 		editMode = true;
 		draft = content;
 		media = [...attached];
+		collage = discardCollage(collage);
 		sendError = '';
 	}
 
@@ -221,7 +226,7 @@
 </script>
 
 {#snippet editor(continueBranch = false)}
-	<CommentEditor bind:text={draft} bind:media bind:donation {paymentLink} {canDonate} replying editing={editMode} {sending} error={sendError} {continueBranch} {sourceId} {mentionCandidates} oncancel={cancel} onsubmit={submit} />
+	<CommentEditor bind:text={draft} bind:media bind:donation bind:collage {paymentLink} {canDonate} replying editing={editMode} {sending} error={sendError} {continueBranch} {sourceId} {mentionCandidates} oncancel={cancel} onsubmit={submit} />
 {/snippet}
 
 <section class="comments-section" id="comments" aria-label="Комментарии">
@@ -276,7 +281,7 @@
 					</span>
 				</button>
 			{:else}
-				<CommentEditor bind:text={draft} bind:media bind:donation {paymentLink} {canDonate} {sending} error={sendError} {sourceId} onsubmit={submit} />
+				<CommentEditor bind:text={draft} bind:media bind:donation bind:collage {paymentLink} {canDonate} {sending} error={sendError} {sourceId} onsubmit={submit} />
 			{/if}
 		</div>
 
