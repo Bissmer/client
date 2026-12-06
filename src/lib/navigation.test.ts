@@ -18,7 +18,7 @@ vi.mock('$app/navigation', () => ({
 
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
-import { getPostPath, getPostShareUrl, getSettingsPath, getSidebarActive, pushSubstate, popSubstate, closeOverlay, resetSubstates, clearSubstates, openOverlay, openPost, openSearch, openDtfUrl, openDtfLink, openLightbox, takeLightboxOrigins, overlayReuser, isOnTop, layerHiding, coldLayers, UNDER_BUDGET } from './navigation';
+import { getPostPath, getPostShareUrl, getProfileDetailsPath, getSettingsPath, getSidebarActive, pushSubstate, popSubstate, closeOverlay, resetSubstates, clearSubstates, openOverlay, openPost, openSearch, openDtfUrl, openDtfLink, openLightbox, takeLightboxOrigins, overlayReuser, isOnTop, layerHiding, coldLayers, UNDER_BUDGET } from './navigation';
 import { settings } from './storage/settings.svelte';
 import { embedToPost } from './api/embed';
 import { clearPostCache, peekPost } from './postCache';
@@ -55,6 +55,12 @@ describe('navigation', () => {
 		} finally {
 			settings.patch({ useSharePreview: true });
 		}
+	});
+
+	it('getProfileDetailsPath строит адреса «Подробнее» как у DTF', () => {
+		expect(getProfileDetailsPath(120658)).toBe('/u/120658/details');
+		expect(getProfileDetailsPath(120658, 'subscribers')).toBe('/u/120658/details/subscribers');
+		expect(getProfileDetailsPath('some name', 'subscriptions')).toBe('/u/some%20name/details/subscriptions');
 	});
 
 	it('getSettingsPath строит правильные адреса для настроек', () => {

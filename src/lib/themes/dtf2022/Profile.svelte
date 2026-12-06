@@ -8,7 +8,7 @@
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { pinnedSubsites, pinSubsite, unpinSubsite } from '$lib/storage/pinnedSubsites.svelte';
 	import { resolve } from '$app/paths';
-	import { getProfilePath, isNewTabClick, openLightbox, openOverlay, openProfile, preloadLightbox } from '$lib/navigation';
+	import { getProfilePath, isNewTabClick, openLightbox, openOverlay, openProfile, openProfileDetails, preloadLightbox } from '$lib/navigation';
 	import { authorMenuItems, isPostHidden, profileContextMenu, runAuthorAction, subscriptions } from './actions.svelte';
 	import { loadOnVisible } from './loadOnVisible';
 	import { formatDate, formatNumber, formatRating, plural } from './format';
@@ -21,6 +21,7 @@
 	import UserBadge, { hasUserBadge } from './ui/UserBadge.svelte';
 	import Remark from './ui/Remark.svelte';
 	import { notify } from './ui/notify.svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { fromAction } from 'svelte/attachments';
 	import { lazyVideo } from '$lib/actions/lazyVideo';
 	import { animatedAvatar } from '$lib/actions/animatedAvatar.svelte';
@@ -270,10 +271,13 @@
 		if (next === 'comments' && !commentsLoaded) loadComments();
 	}
 
-	function openDetails(page: DetailsPage) {
+	// На узком экране «Подробнее» — отдельная страница поверх профиля (со своим переходом, «Назад» и свайпом), на широком — вкладка
+	const narrow = new MediaQuery('max-width: 999px');
+
+	function openDetails(page: DetailsPage, e?: MouseEvent) {
+		if (e && narrow.current) return openProfileDetails(e, profile.id, page === 'all' ? undefined : page);
 		detailsPage = page;
 		openTab('details');
-		// На телефоне это отдельный экран: начинаем с его верха
 		window.scrollTo(0, 0);
 	}
 
@@ -282,7 +286,7 @@
 		return (e: MouseEvent) => {
 			if (isNewTabClick(e)) return;
 			e.preventDefault();
-			openDetails(page);
+			openDetails(page, e);
 		};
 	}
 </script>
@@ -327,7 +331,7 @@
 	{/await}
 {/snippet}
 
-<div class={['profile-section', { 'profile-section--details': tab === 'details' }]}>
+<div class="profile-section">
 	{#if isMe}
 		<!-- Скрытые поля выбора файла: кнопки обложки и аватарки открывают их -->
 		<input bind:this={coverInput} type="file" accept="image/*, video/mp4, .webp" hidden onchange={pickImage('cover')} />
@@ -1237,15 +1241,6 @@
 		}
 
 		.profile-tabs__details {
-			display: none;
-		}
-
-		/* «Подробнее» на телефоне — отдельный экран без шапки профиля */
-		.profile-section--details {
-			gap: 0;
-		}
-
-		.profile-section--details .profile-head {
 			display: none;
 		}
 	}

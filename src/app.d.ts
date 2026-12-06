@@ -18,6 +18,7 @@ declare global {
 		type OverlayData =
 			| { type: 'post'; data: { postId: number; sourceId: string; commentId?: number; focusNonce?: number; toComments?: boolean; anchor?: string; seenFeed?: SeenFeed } }
 			| { type: 'profile'; data: { profileId: number | string } }
+			| { type: 'profileDetails'; data: { profileId: number | string; page?: 'subscribers' | 'subscriptions' } }
 			| { type: 'settings'; data?: { page?: string; section?: string; solo?: boolean } }
 			| { type: 'notifications' }
 			| { type: 'messages' }

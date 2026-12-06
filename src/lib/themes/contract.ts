@@ -10,7 +10,7 @@ export type BookmarkItem = { kind: 'post'; item: Post } | { kind: 'comment'; ite
  * Какие компоненты есть у темы и какие пропсы им передают.
  * Каждый лежит в корне папки темы: `<тема>/<Имя>.svelte`.
  *
- * Обязательные: Header, EditorialNews, FeedTabs, Post, Comments, Profile, Notifications, TagPage, RepostsPage, SearchPage, DraftsPage, BookmarksPage, LoginModal, NetworkErrorModal, EditorScreen, Spinner, ReloadPrompt.
+ * Обязательные: Header, EditorialNews, FeedTabs, Post, Comments, Profile, ProfileDetails, Notifications, TagPage, RepostsPage, SearchPage, DraftsPage, BookmarksPage, LoginModal, NetworkErrorModal, EditorScreen, Spinner, ReloadPrompt.
  * Необязательные (если нет, ядро обходится без них): MainLayout, Lightbox.
  * Необязательные, которых без темы просто нет на экране: FeedNotice, Recommendations, AccountPage, ScreenBar, PagePeek, TopPage, образцы визуального редактора (CommentPreview, HeaderPreview, PostCardPreview, PostPagePreview, MobileBarPreview).
  * Форк темы (`extends`) может не иметь ничего из этого и взять недостающее у основы.
@@ -35,7 +35,7 @@ export interface ThemeComponents {
 	 */
 	ScreenBar: {
 		/** Какой экран рисует панель */
-		screen: 'feed' | 'post' | 'profile' | 'tag' | 'reposts' | 'search' | 'drafts' | 'top' | 'bookmarks' | 'notifications' | 'account' | 'messages';
+		screen: 'feed' | 'post' | 'profile' | 'profileDetails' | 'tag' | 'reposts' | 'search' | 'drafts' | 'top' | 'bookmarks' | 'notifications' | 'account' | 'messages';
 		/** Заголовок экрана, если он уже известен */
 		title?: string;
 		/** Открытый пост: для «Поделиться» */
@@ -112,6 +112,19 @@ export interface ThemeComponents {
 		onProfileUpdate?: (profile: Profile) => void;
 		/** Поиск по записям профиля: пустой `query` — обычная лента. Тема без поиска не вызывает */
 		onSearch?: (query: string, sorting: SearchSorting) => void;
+	};
+	/**
+	 * «Подробнее» профиля на узком экране (оверлей profileDetails): обзор, подписчики или подписки (`page`).
+	 * Подписчики подгружаются порциями (`createSubscribersList`), подписки приходят целиком.
+	 * `onNavigate` открывает другую страницу, `onClose` возвращает к профилю.
+	 */
+	ProfileDetails: {
+		profile: Profile;
+		page: 'all' | 'subscribers' | 'subscriptions';
+		subscribersPromise: Promise<ProfileListItem[]>;
+		subscriptionsPromise: Promise<ProfileListItem[]>;
+		onNavigate: (page: 'all' | 'subscribers' | 'subscriptions') => void;
+		onClose: () => void;
 	};
 	/** Страница уведомлений (оверлей notifications) */
 	Notifications: { active?: boolean };

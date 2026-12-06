@@ -2,6 +2,7 @@
 	import ThemeLoader, { preloadThemeComponent } from '$lib/themes/ThemeLoader.svelte';
 	import PostOverlay from '$lib/components/PostOverlay.svelte';
 	import ProfileContent from '$lib/components/ProfileContent.svelte';
+	import ProfileDetailsContent from '$lib/components/ProfileDetailsContent.svelte';
 	import RepostsContent from '$lib/components/RepostsContent.svelte';
 	import { loadSettingsOverlay } from '$lib/components/settings/load';
 	import TagContent from '$lib/components/TagContent.svelte';
@@ -118,7 +119,7 @@
 		const theme = activeTheme.id;
 		const top = overlays.findLast(o => o.presentation === 'page');
 		if (top?.type === 'post') return { area: 'post', theme, post: `${top.data.sourceId ?? 'dtf'}_${top.data.postId}` };
-		if (top) return { area: top.type === 'profile' ? 'profile' : 'other', theme };
+		if (top) return { area: top.type === 'profile' || top.type === 'profileDetails' ? 'profile' : 'other', theme };
 
 		const route = page.route.id ?? '';
 		if (route === '/') return { area: 'feed', theme };
@@ -555,7 +556,7 @@
 
 		// Пока пользователь смотрит ленту, догружаем то, что откроется следующим: пост не должен начинаться со спиннера компонента
 		const idle = (window.requestIdleCallback ?? setTimeout)(() => {
-			for (const name of ['Post', 'Comments', 'Profile', 'Notifications', 'AccountPage', 'PagePeek', 'Lightbox'] as const) preloadThemeComponent(activeTheme.chain, name);
+			for (const name of ['Post', 'Comments', 'Profile', 'ProfileDetails', 'Notifications', 'AccountPage', 'PagePeek', 'Lightbox'] as const) preloadThemeComponent(activeTheme.chain, name);
 			preloadLightbox();
 			loadSettings();
 		});
@@ -577,6 +578,8 @@
 		<PostOverlay {...overlay.data} {depth} />
 	{:else if overlay.type === 'profile'}
 		<ProfileContent {...overlay.data} />
+	{:else if overlay.type === 'profileDetails'}
+		<ProfileDetailsContent {...overlay.data} />
 	{:else if overlay.type === 'settings'}
 		{#if SettingsComp}
 			<SettingsComp {...overlay.data} />

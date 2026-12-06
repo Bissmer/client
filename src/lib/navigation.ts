@@ -22,6 +22,7 @@ import { settings, DEFAULT_SHARE_SERVICE_URL, type SeenFeed } from '$lib/storage
 const PRESENTATION: Record<App.OverlayData['type'], App.OverlayState['presentation']> = {
 	post: 'page',
 	profile: 'page',
+	profileDetails: 'page',
 	settings: 'modal',
 	notifications: 'page',
 	messages: 'page',
@@ -78,6 +79,11 @@ export function getProfilePath(id: number | string) {
 	return `/u/${encodeURIComponent(id)}`;
 }
 
+/** «Подробнее» профиля: обзор или целиком подписчики/подписки (адреса DTF) */
+export function getProfileDetailsPath(id: number | string, page?: 'subscribers' | 'subscriptions') {
+	return `${getProfilePath(id)}/details${page ? `/${page}` : ''}`;
+}
+
 export function getTagPath(tag: string) {
 	return `/tag/${encodeURIComponent(tag)}`;
 }
@@ -107,6 +113,8 @@ function overlayPath(overlay: Exclude<App.OverlayData, { type: 'lightbox' }>): s
 			);
 		case 'profile':
 			return getProfilePath(overlay.data.profileId);
+		case 'profileDetails':
+			return getProfileDetailsPath(overlay.data.profileId, overlay.data.page);
 		case 'settings':
 			return getSettingsPath(overlay.data?.page, overlay.data?.section);
 		case 'notifications':
@@ -193,7 +201,7 @@ export function getSidebarActive(): { feed?: FeedName; profileId?: string } {
 	const overlays = page.state.overlays as App.OverlayState[] | undefined;
 	const base = overlays?.findLast((o) => o.presentation === 'page' && o.type !== 'post');
 	if (base) {
-		return base.type === 'profile' ? { profileId: String(base.data.profileId) } : {};
+		return base.type === 'profile' || base.type === 'profileDetails' ? { profileId: String(base.data.profileId) } : {};
 	}
 	if (page.route?.id === '/') return { feed: feed.current };
 	if (page.route?.id?.startsWith('/u/') && page.params.id) return { profileId: page.params.id };
@@ -531,6 +539,11 @@ export function openMessages(e: MouseEvent) {
 /** Открыть профиль пользователя или подсайта поверх текущего экрана */
 export function openProfile(e: MouseEvent, id: number) {
 	openFromLink(e, { type: 'profile', data: { profileId: id } });
+}
+
+/** Открыть «Подробнее» профиля страницей поверх него (на телефоне; на широком экране это вкладка профиля) */
+export function openProfileDetails(e: MouseEvent, id: number | string, page?: 'subscribers' | 'subscriptions') {
+	openFromLink(e, { type: 'profileDetails', data: { profileId: id, page } });
 }
 
 /** Открыть записи с тегом (без `#`) */

@@ -3,10 +3,9 @@
 </script>
 
 <script lang="ts">
-	import type { CursorData, Profile, ProfileListItem } from '$lib/api/types';
+	import type { Profile, ProfileListItem } from '$lib/api/types';
 	import { cssUrl } from '$lib/sanitize';
-	import { api } from '$lib/api/index.svelte';
-	import { appendUnique } from '$lib/api/utils';
+	import { createSubscribersList } from '$lib/profileSubscribers.svelte';
 	import { resolve } from '$app/paths';
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { getProfilePath, openProfile } from '$lib/navigation';
@@ -51,28 +50,7 @@
 	});
 
 	// Подписчики приходят порциями и листаются по мере прокрутки; подписки DTF отдаёт целиком
-	let subscribers = $state.raw<ProfileListItem[]>([]);
-	let subscribersCursor: CursorData | undefined;
-	let subscribersHasMore = $state(true);
-	let loadingSubscribers = $state(false);
-	let subscribersError = $state<string | null>(null);
-
-	async function loadSubscribers() {
-		if (loadingSubscribers || !subscribersHasMore) return;
-		loadingSubscribers = true;
-		subscribersError = null;
-		try {
-			const result = await api.getProfileSubscribers(profile.id, subscribersCursor);
-			subscribers = appendUnique(subscribers, result.items, (u) => u.id);
-			subscribersHasMore = result.items.length > 0 && result.lastId !== undefined;
-			subscribersCursor = subscribersHasMore ? { lastId: result.lastId!, lastSortingValue: result.lastSortingValue ?? 0 } : undefined;
-		} catch (e) {
-			subscribersError = (e as Error).message;
-			subscribersHasMore = false;
-		} finally {
-			loadingSubscribers = false;
-		}
-	}
+	const subscribers = createSubscribersList(() => profile.id);
 
 	// Назад: со вложенной страницы к обзору, с обзора — к профилю
 	function goBack() {
@@ -161,20 +139,20 @@
 		<div class="island">
 			{@render header('Подписчики', profile.subscribersCount)}
 			<div class="subsites">
-				{#each subscribers as person (person.id)}
+				{#each subscribers.items as person (person.id)}
 					{@render personRow(person, false)}
 				{/each}
 			</div>
 
-			{#if subscribersError}
-				<p class="details-status">{subscribersError}</p>
-			{:else if !subscribersHasMore && !loadingSubscribers && subscribers.length === 0}
+			{#if subscribers.error}
+				<p class="details-status">{subscribers.error}</p>
+			{:else if !subscribers.hasMore && !subscribers.loading && subscribers.items.length === 0}
 				<p class="details-status">Подписчиков пока нет</p>
 			{/if}
 
-			{#if subscribersHasMore}
-				<div class="details-more" {@attach loadOnVisible(loadSubscribers)}>
-					{#if loadingSubscribers}<Preloader />{/if}
+			{#if subscribers.hasMore}
+				<div class="details-more" {@attach loadOnVisible(subscribers.load)}>
+					{#if subscribers.loading}<Preloader />{/if}
 				</div>
 			{/if}
 		</div>
