@@ -4,12 +4,13 @@ import { page } from '$app/state';
 import { pushBackDriver, type BackDriver, type BackSide } from './capacitor/back';
 import { ease, reducedMotion, type BackPreview, type BackPreviewKind, type Timing } from './motion';
 import { closeOverlay } from './navigation';
+import { skipHide } from './components/overlays/modalMotion';
 import { freeze, headerBottomOf, pageTransition } from './pageTransition.svelte';
 import { createTension, haptics } from './haptics';
 import { DISTANCE, gesturesAllowed, glide, settle, swipe, translate, type Glide } from './swipe';
 import { settings } from './storage/settings.svelte';
 import { activeTheme } from './themes/index.svelte';
-import { MOBILE_BREAKPOINT } from './themes/types';
+import { getCurrentDevice, MOBILE_BREAKPOINT } from './themes/types';
 
 /*
  * Жест «назад» для страниц-оверлеев (пост, профиль, уведомления и др.):
@@ -186,7 +187,12 @@ const PREDICTIVE_SHADOW: Record<BackPreviewKind, string> = {
 	zoom: ''
 };
 
+const FULLSCREEN_MODALS = new Set<App.OverlayData['type']>(['settings', 'login', 'editor']);
+const isFullscreenModal = (o: App.OverlayState | undefined) =>
+	Boolean(o && o.presentation === 'modal' && FULLSCREEN_MODALS.has(o.type) && getCurrentDevice() === 'mobile');
+
 const screenOf = (layer: string) => document.querySelector(`[data-layer="${layer}"]`)?.firstElementChild as HTMLElement | null | undefined;
+const modalLayerOf = (layer: string) => document.querySelector(`[data-modal-layer="${layer}"]`) as HTMLElement | null | undefined;
 
 function backgroundFillOf(el: Element) {
 	const bg = (node: Element) => getComputedStyle(node).backgroundColor;
@@ -222,21 +228,34 @@ function cancelCommits() {
 	for (const anim of under) anim.cancel();
 }
 
-function startLanding(closed: string, layer: string) {
+function startLanding(closed: string, layer: string, topModalEl?: HTMLElement) {
+	if (topModalEl) skipHide(topModalEl);
 	swiped = closed;
 	landing = { layer, timer: setTimeout(reset, LANDING_TIMEOUT) };
 	closeOverlay();
 }
 
-/** Верхняя страница и слой под ней, если жест сейчас возможен. Под модалкой страница не листается */
+/** Верхняя страница или полноэкранная модалка (на мобильном) и слой под ней, если жест сейчас возможен */
 function layers(mobile: boolean) {
 	const overlays = page.state.overlays ?? [];
 	const top = overlays.at(-1);
-	if (pageTransition.active || landing || top?.presentation !== 'page') return;
+	if (pageTransition.active || landing || !top) return;
 	if (mobile ? !gesturesAllowed(true) : !activeTheme.motion?.backPreview || reducedMotion()) return;
+	if (top.presentation === 'page') {
+		const below = overlays.at(-2);
+		if (below && below.presentation !== 'page') return;
+		return { top: top.id, under: below?.id ?? '__feed__', topModal: false, underModal: false };
+	}
+	if (!isFullscreenModal(top)) return;
+	const topEl = modalLayerOf(top.id);
+	if (!topEl || topEl.querySelector('.body:not(.ready), [data-modal-swipe-lock], .ce-popover--opened, .backdrop[role="presentation"]')) return;
+	if (document.querySelector('.popup-overlay, dialog[open]')) return;
 	const below = overlays.at(-2);
-	if (below && below.presentation !== 'page') return;
-	return { top: top.id, under: below?.id ?? '__feed__' };
+	if (isFullscreenModal(below)) {
+		return { top: top.id, under: below!.id, topModal: true, underModal: true };
+	}
+	const underPage = overlays.findLast((o) => o.presentation === 'page');
+	return { top: top.id, under: underPage?.id ?? '__feed__', topModal: true, underModal: false };
 }
 
 /** Пока идёт жест, на `:root` стоит `data-swiping`: темы по нему, например, не прячут панели экранов */
@@ -281,6 +300,18 @@ export const swipeBack = {
 		restoreUnder?.();
 		restoreTop = restoreUnder = undefined;
 		return true;
+	},
+	/** Полноэкранная модалка размонтировалась после свайпа «назад»: снимаем затемнение и стили нижнего экрана */
+	landModal(id: string | undefined) {
+		if (!id || swiped !== id || !landing) return;
+		clearTimeout(landing.timer);
+		landing = undefined;
+		swiped = undefined;
+		swiping(false);
+		for (const anim of activeCommit?.under ?? []) anim.cancel();
+		activeCommit = undefined;
+		restoreUnder?.();
+		restoreTop = restoreUnder = undefined;
 	}
 };
 
@@ -291,7 +322,7 @@ export function swipeBackGesture(options: SwipeBackOptions): Attachment<HTMLElem
 	let dim: HTMLElement | undefined;
 	let activePreview: BackPreview | undefined;
 	let width = 0;
-	let from: { top: string; under: string } | undefined;
+	let from: { top: string; under: string; topModal: boolean; underModal: boolean } | undefined;
 	// Куда уходит страница: палец ведёт её только вправо, а системный жест от правого края — влево
 	let side: BackSide = 1;
 	let position = 0;
@@ -314,8 +345,8 @@ export function swipeBackGesture(options: SwipeBackOptions): Attachment<HTMLElem
 	/** Подготовить слои к свайпу пальцем по странице в сторону `dir` */
 	function open(dir: BackSide) {
 		if (!from) return false;
-		const a = screenOf(from.top);
-		const b = screenOf(from.under);
+		const a = from.topModal ? modalLayerOf(from.top) : screenOf(from.top);
+		const b = from.underModal ? modalLayerOf(from.under) : screenOf(from.under);
 		if (!a || !b) return false;
 		swiped = undefined;
 		side = dir;
@@ -327,15 +358,26 @@ export function swipeBackGesture(options: SwipeBackOptions): Attachment<HTMLElem
 		// Сначала все чтения раскладки и стилей, потом записи: в кадре, где палец прошёл порог, иначе они пересчитываются по нескольку раз
 		const rect = top.getBoundingClientRect();
 		const margin = (el: Element) => parseFloat(getComputedStyle(el).marginTop) || 0;
-		const fill = backgroundFillOf(top);
+		const fill = from.topModal ? '' : backgroundFillOf(top);
 		// Слой под страницей встаёт туда, где окажется после закрытия: прокрутка окна сменится на его собственную,
 		// а в потоке он займёт место страницы (с поправкой на свой отступ сверху).
 		// Не обрезаем по шапке (minTop = 0): при прокрутке слой заходит под топбар и должен быть виден за его блюром
 		let unfreeze: () => void;
-		if (options.isCold?.(from.under)) {
-			const fill = (under = createBackdrop(top, { inset: '0', willChange: 'transform' }));
-			unfreeze = () => fill.remove();
+		let dimBox: Partial<CSSStyleDeclaration>;
+		if (from.topModal) {
+			// Под модалкой нижний слой (другая модалка или страница в MainLayout) уже виден и стоит на своей прокрутке
+			const prevUnder = { transform: under.style.transform, willChange: under.style.willChange };
+			const underEl = under;
+			unfreeze = () => Object.assign(underEl.style, prevUnder);
+			under.style.willChange = 'transform';
 			swiping(true);
+			const z = Number(a.style.zIndex || 200);
+			dimBox = { inset: '0', zIndex: String(Math.max(1, z - 1)) };
+		} else if (options.isCold?.(from.under)) {
+			const backdrop = (under = createBackdrop(top, { inset: '0', willChange: 'transform' }));
+			unfreeze = () => backdrop.remove();
+			swiping(true);
+			dimBox = { inset: `${under.style.top || '0px'} 0 0 0` };
 		} else {
 			const y = rect.top - margin(top) + margin(under) + scrollY - options.scrollOf(from.under);
 			// Стили ставятся, пока слой скрыт, а прокрутка внутри — когда он показан: ей нужна раскладка
@@ -346,9 +388,10 @@ export function swipeBackGesture(options: SwipeBackOptions): Attachment<HTMLElem
 			flushSync(() => (preview = from!.under));
 			swiping(true);
 			under.scrollTop = parseFloat(under.style.top) - y;
+			dimBox = { inset: `${under.style.top || '0px'} 0 0 0` };
 		}
 		// Затемнение встаёт сразу за слоем: по порядку DOM оно выше слоя и ниже страницы
-		const shade = createDim(under, { inset: `${under.style.top || '0px'} 0 0 0` });
+		const shade = createDim(under, dimBox);
 		dim = shade;
 		restoreUnder = () => {
 			unfreeze();
@@ -357,7 +400,11 @@ export function swipeBackGesture(options: SwipeBackOptions): Attachment<HTMLElem
 
 		const style = top.style;
 		const prev = { transform: style.transform, willChange: style.willChange, boxShadow: style.boxShadow, backgroundColor: style.backgroundColor, minHeight: style.minHeight };
-		Object.assign(style, { willChange: 'transform', boxShadow: '0 0 24px rgba(0, 0, 0, 0.18)', backgroundColor: fill, minHeight: `${Math.max(0, innerHeight - rect.top)}px` });
+		Object.assign(style, {
+			willChange: 'transform',
+			boxShadow: '0 0 24px rgba(0, 0, 0, 0.18)',
+			...(from.topModal ? {} : { backgroundColor: fill, minHeight: `${Math.max(0, innerHeight - rect.top)}px` })
+		});
 		const screen = top;
 		restoreTop = () => Object.assign(screen.style, prev);
 		tension.reset();
@@ -370,11 +417,12 @@ export function swipeBackGesture(options: SwipeBackOptions): Attachment<HTMLElem
 	function finish(x: number, close: boolean, v: number) {
 		const layer = from?.under;
 		const closed = from?.top;
+		const modalEl = from?.topModal ? top : undefined;
 		if (!top || !under || !dim || !layer || !closed || !restoreTop) return;
 		if (close && !tension.armed) haptics.tick();
 		const end = close ? width : 0;
 		flight?.stop();
-		flight = glide(x, end, v, move, () => (close ? startLanding(closed, layer) : reset()));
+		flight = glide(x, end, v, move, () => (close ? startLanding(closed, layer, modalEl) : reset()));
 		return flight.finish;
 	}
 
@@ -397,8 +445,8 @@ export function swipeBackGesture(options: SwipeBackOptions): Attachment<HTMLElem
 	function openPredictive(dir: BackSide) {
 		const previewSpec = activeTheme.motion?.backPreview;
 		if (!from || !previewSpec) return false;
-		const a = screenOf(from.top);
-		const b = screenOf(from.under);
+		const a = from.topModal ? modalLayerOf(from.top) : screenOf(from.top);
+		const b = from.underModal ? modalLayerOf(from.under) : screenOf(from.under);
 		if (!a || !b) return false;
 
 		swiped = undefined;
@@ -410,62 +458,79 @@ export function swipeBackGesture(options: SwipeBackOptions): Attachment<HTMLElem
 		position = 0;
 
 		const topRect = top.getBoundingClientRect();
-		const headerBottom = headerBottomOf();
+		const headerBottom = from.topModal ? 0 : headerBottomOf();
 		const savedTopScroll = scrollY;
-		const holder = top.parentElement?.parentElement as HTMLElement | null;
+		const holder = from.topModal ? null : top.parentElement?.parentElement as HTMLElement | null;
 		const holderHeight = holder?.offsetHeight ?? 0;
 		const prevMinHeight = holder?.style.minHeight;
-		const fill = previewSpec.kind === 'zoom' ? '' : backgroundFillOf(top);
+		const fill = previewSpec.kind === 'zoom' || from.topModal ? '' : backgroundFillOf(top);
 		const origin = previewSpec.kind === 'zoom' ? `50% ${Math.round(Math.max(100, innerHeight - headerBottom) * 0.4)}px` : '50% 50%';
 
 		if (holder && holderHeight > 0) holder.style.minHeight = `${holderHeight}px`;
 
 		const topStyle = top.style;
 		const prevTopExtra = {
+			transform: topStyle.transform,
+			opacity: topStyle.opacity,
+			filter: topStyle.filter,
+			transformOrigin: topStyle.transformOrigin,
+			willChange: topStyle.willChange,
 			backgroundColor: topStyle.backgroundColor,
 			boxShadow: topStyle.boxShadow,
 			borderRadius: topStyle.borderRadius
 		};
-		const unfreezeTop = freeze(top, topRect, headerBottom);
-		topStyle.zIndex = '20';
+		const unfreezeTop = from.topModal ? () => {} : freeze(top, topRect, headerBottom);
+		if (!from.topModal) topStyle.zIndex = '20';
 		topStyle.transformOrigin = origin;
 		topStyle.willChange = previewSpec.kind === 'zoom' && previewSpec.blur ? 'transform, opacity, filter' : 'transform, opacity';
 		if (PREDICTIVE_SHADOW[previewSpec.kind]) {
-			topStyle.backgroundColor = fill;
+			if (fill) topStyle.backgroundColor = fill;
 			topStyle.boxShadow = PREDICTIVE_SHADOW[previewSpec.kind];
 		}
 
-		const cold = options.isCold?.(from.under);
 		let unfreezeUnder: () => void;
 		let underY = 0;
-		if (cold) {
-			const fill = (under = createBackdrop(top, { top: `${headerBottom}px`, left: '0px', width: '100%', height: `${innerHeight - headerBottom}px` }));
-			unfreezeUnder = () => fill.remove();
+		let cold = false;
+		if (from.topModal) {
+			const prevUnder = { transform: under.style.transform, opacity: under.style.opacity, transformOrigin: under.style.transformOrigin, willChange: under.style.willChange };
+			const underEl = under;
+			unfreezeUnder = () => Object.assign(underEl.style, prevUnder);
 		} else {
-			const prevUnderVisibility = under.style.visibility;
-			under.style.visibility = 'hidden';
-			flushSync(() => (preview = from!.under));
-			const underRect = under.getBoundingClientRect();
-			underY = underRect.top + scrollY - options.scrollOf(from.under);
-			under.style.visibility = prevUnderVisibility;
-			unfreezeUnder = freeze(under, new DOMRect(underRect.left, underY, underRect.width, innerHeight), headerBottom);
+			cold = Boolean(options.isCold?.(from.under));
+			if (cold) {
+				const backdrop = (under = createBackdrop(top, { top: `${headerBottom}px`, left: '0px', width: '100%', height: `${innerHeight - headerBottom}px` }));
+				unfreezeUnder = () => backdrop.remove();
+			} else {
+				const prevUnderVisibility = under.style.visibility;
+				under.style.visibility = 'hidden';
+				flushSync(() => (preview = from!.under));
+				const underRect = under.getBoundingClientRect();
+				underY = underRect.top + scrollY - options.scrollOf(from.under);
+				under.style.visibility = prevUnderVisibility;
+				unfreezeUnder = freeze(under, new DOMRect(underRect.left, underY, underRect.width, innerHeight), headerBottom);
+			}
+			under.style.zIndex = '10';
 		}
-		under.style.zIndex = '10';
-		under.style.transformOrigin = origin;
+		under.style.transformOrigin = from.topModal && !from.underModal && previewSpec.kind === 'zoom'
+			? `50% ${Math.round(Math.max(0, -under.getBoundingClientRect().top) + innerHeight * 0.4)}px`
+			: origin;
 		under.style.willChange = 'transform, opacity';
 		const targetUnderScroll = Math.max(0, parseFloat(under.style.top) - underY);
-		if (!cold && under.scrollTop !== targetUnderScroll) under.scrollTop = targetUnderScroll;
+		if (!from.topModal && !cold && under.scrollTop !== targetUnderScroll) under.scrollTop = targetUnderScroll;
 
 		const shade = previewSpec.kind === 'zoom'
 			? undefined
-			: createDim(under, { top: under.style.top, left: under.style.left, width: under.style.width, height: under.style.height, zIndex: '15' });
+			: createDim(under, from.topModal
+				? { inset: '0', zIndex: String(Math.max(1, Number(a.style.zIndex || 200) - 1)) }
+				: { top: under.style.top, left: under.style.left, width: under.style.width, height: under.style.height, zIndex: '15' });
 		dim = shade;
 
 		const frozenTop = top;
+		const wasModal = from.topModal;
 		restoreTop = () => {
 			unfreezeTop();
 			Object.assign(frozenTop.style, prevTopExtra);
-			if (Math.abs(scrollY - savedTopScroll) > 1) {
+			if (!wasModal && Math.abs(scrollY - savedTopScroll) > 1) {
 				window.scrollTo({ top: savedTopScroll, left: 0, behavior: 'instant' });
 			}
 		};
@@ -501,6 +566,7 @@ export function swipeBackGesture(options: SwipeBackOptions): Attachment<HTMLElem
 		const spec = predictiveCommitKeyframes(previewSpec, frame, side, width);
 		cancelCommits();
 
+		const modalEl = from?.topModal ? top : undefined;
 		const topAnim = animateWithFill(top, spec.top);
 		const underAnims = [
 			animateWithFill(under, spec.under),
@@ -519,7 +585,7 @@ export function swipeBackGesture(options: SwipeBackOptions): Attachment<HTMLElem
 			if (done || activeCommit !== current) return;
 			done = true;
 			current.finish = undefined;
-			startLanding(closed, layer);
+			startLanding(closed, layer, modalEl);
 		};
 		current.finish = () => {
 			for (const anim of allAnims) {
@@ -546,8 +612,10 @@ export function swipeBackGesture(options: SwipeBackOptions): Attachment<HTMLElem
 		start(e) {
 			if (systemDragging || activeCommit?.finish || (!touchFlight && flight?.active)) return false;
 			from = layers(true);
+			if (!from) return false;
 			const target = e.target as Element;
-			return Boolean(from && target.closest('[data-layer]')?.getAttribute('data-layer') === from.top);
+			const attr = from.topModal ? 'data-modal-layer' : 'data-layer';
+			return target.closest(`[${attr}]`)?.getAttribute(attr) === from.top;
 		},
 		begin: (dx) => touching = dx >= 0 && open(1),
 		move(x) {

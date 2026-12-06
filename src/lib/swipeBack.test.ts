@@ -323,3 +323,115 @@ describe('swipeBackGesture (predictive back на широком экране)', 
 		expect(swipeBack.preview).toBeNull();
 	});
 });
+
+describe('swipeBackGesture для полноэкранных модалок на мобильном', () => {
+	let detach: (() => void) | undefined;
+	let appListeners: Record<string, ((e: any) => void)[]>;
+	let feedScreen: ReturnType<typeof makeScreen>;
+	let settingsModal: HTMLElement & { style: Record<string, string>; animations: ReturnType<typeof makeAnimation>[]; locked: boolean };
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		appListeners = {};
+		mocks.closeOverlay.mockReset();
+		mocks.overlays = [{ id: 'settings-1', type: 'settings', presentation: 'modal' }];
+
+		feedScreen = makeScreen({ top: 0, left: 0, width: 390, height: 1200 }, null);
+		const animations: ReturnType<typeof makeAnimation>[] = [];
+		settingsModal = {
+			style: Object.assign(makeStyle(), { zIndex: '200' }),
+			animations,
+			locked: false,
+			getBoundingClientRect: () => ({ top: 0, left: 0, width: 390, height: 844 }) as DOMRect,
+			before: vi.fn(),
+			querySelector: (s: string) => (settingsModal.locked && s.includes('data-modal-swipe-lock') ? {} : null),
+			animate: vi.fn(() => {
+				const created = makeAnimation(true);
+				animations.push(created);
+				return created.anim;
+			})
+		} as unknown as typeof settingsModal;
+
+		vi.stubGlobal('DOMRect', class {
+			constructor(public left = 0, public top = 0, public width = 0, public height = 0) {}
+		});
+		vi.stubGlobal('innerWidth', 390);
+		vi.stubGlobal('innerHeight', 844);
+		vi.stubGlobal('scrollY', 0);
+		vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => setTimeout(() => fn(performance.now()), 16));
+		vi.stubGlobal('cancelAnimationFrame', clearTimeout);
+		vi.stubGlobal('window', {
+			matchMedia: (q: string) => ({ matches: q.includes('max-width') })
+		});
+		vi.stubGlobal('getComputedStyle', () => ({ backgroundColor: 'rgb(242, 242, 242)', marginTop: '0px' }));
+		vi.stubGlobal('document', {
+			body: {},
+			documentElement: { dataset: {}, toggleAttribute: vi.fn() },
+			querySelector: (selector: string) => {
+				if (selector === '[data-modal-layer="settings-1"]') return settingsModal;
+				if (selector === '[data-layer="__feed__"]') return { firstElementChild: feedScreen.el };
+				return null;
+			},
+			createElement: () => ({ style: makeStyle(), remove: vi.fn() })
+		});
+
+		activeTheme.set('redtf');
+		const appNode = {
+			addEventListener: (type: string, fn: (e: any) => void) => {
+				(appListeners[type] ??= []).push(fn);
+			},
+			removeEventListener: vi.fn(),
+			closest: () => null
+		} as unknown as HTMLElement;
+
+		const cleanup = swipeBackGesture({ scrollOf: () => 0 })(appNode);
+		detach = typeof cleanup === 'function' ? cleanup : undefined;
+	});
+
+	afterEach(() => {
+		detach?.();
+		detach = undefined;
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	it('блокирует свайп, когда внутри модалки есть data-modal-swipe-lock, и закрывает с корня с landModal', () => {
+		const target = {
+			closest: (sel: string) => (sel === '[data-modal-layer]' ? { getAttribute: () => 'settings-1' } : null)
+		};
+
+		// С вложенным шагом свайп закрытия модалки не стартует
+		settingsModal.locked = true;
+		for (const fn of appListeners.pointerdown ?? []) {
+			fn({ pointerType: 'touch', isPrimary: true, pointerId: 1, clientX: 60, clientY: 200, target });
+		}
+		for (const fn of appListeners.pointermove ?? []) {
+			fn({ pointerId: 1, clientX: 180, clientY: 200, timeStamp: 16 });
+		}
+		expect(settingsModal.style.transform).toBeUndefined();
+
+		// На корне модалки свайп сдвигает модалку и нижний экран, затем закрывает и сбрасывается через landModal
+		settingsModal.locked = false;
+		for (const fn of appListeners.pointerdown ?? []) {
+			fn({ pointerType: 'touch', isPrimary: true, pointerId: 2, clientX: 60, clientY: 200, target });
+		}
+		for (const fn of appListeners.pointermove ?? []) {
+			fn({ pointerId: 2, clientX: 260, clientY: 200, timeStamp: 16 });
+		}
+		vi.advanceTimersByTime(160);
+		expect(settingsModal.style.transform).toContain('translate3d(');
+		expect(feedScreen.style.transform).toContain('translate3d(');
+
+		for (const fn of appListeners.pointerup ?? []) {
+			fn({ type: 'pointerup', pointerId: 2, clientX: 300, clientY: 200, timeStamp: 32 });
+		}
+		vi.advanceTimersByTime(500);
+		expect(mocks.closeOverlay).toHaveBeenCalledTimes(1);
+		expect(swipeBack.swiped('settings-1')).toBe(true);
+
+		swipeBack.landModal('settings-1');
+		expect(swipeBack.swiped('settings-1')).toBe(false);
+		expect(feedScreen.style.transform).toBeUndefined();
+	});
+});

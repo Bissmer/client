@@ -44,7 +44,9 @@
 		justify-content: center;
 		padding: 16px;
 		overflow-x: hidden;
+		overscroll-behavior: contain;
 		background: var(--modal-backdrop, rgba(0, 0, 0, 0.5));
+		backdrop-filter: var(--modal-backdrop-filter, blur(4px));
 	}
 
 	.dialog {

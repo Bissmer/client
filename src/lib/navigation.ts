@@ -4,7 +4,6 @@ import { page } from '$app/state';
 import { parseDtfUrl, dtfTargetToPath, safeDecode } from './dtfLinks';
 import { feed, feedPath, openFeedTab, type FeedName } from './feed.svelte';
 import { scrollBehavior } from './motion';
-import { markOrigin } from './pageTransition.svelte';
 import { settings, DEFAULT_SHARE_SERVICE_URL, type SeenFeed } from '$lib/storage/settings.svelte';
 
 /*
@@ -504,7 +503,6 @@ export function isNewTabClick(e: MouseEvent) {
 function openFromLink(e: MouseEvent, overlay: App.OverlayData) {
 	if (isNewTabClick(e)) return;
 	e.preventDefault();
-	markOrigin(e);
 	openOverlay(overlay, e.currentTarget ?? e.target);
 }
 
@@ -671,7 +669,6 @@ export function openDtfLink(e: MouseEvent, href: string): boolean {
 	}
 
 	e.preventDefault();
-	markOrigin(e);
 	return openDtfUrl(href, e.currentTarget ?? e.target);
 }
 

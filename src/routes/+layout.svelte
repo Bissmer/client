@@ -26,9 +26,11 @@
 	import { setupCompleted } from '$lib/storage/setup.svelte';
 	import { page } from '$app/state';
 	import { onMount, tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
 	import { dev } from '$app/env';
 	import type { ThemeComponents } from '$lib/themes/contract';
+	import { MOBILE_BREAKPOINT } from '$lib/themes/types';
 	import { cleanupHangingBio } from '$lib/api/sources/bio-auth';
 	import { sourceUpdates } from '$lib/api/sources/updates.svelte';
 	import { startTracking, type TickContext } from '$lib/storage/stats.svelte';
@@ -63,6 +65,8 @@
 	let SettingsComp = $state<typeof import('$lib/components/SettingsOverlay.svelte').default>();
 	const loadSettings = () => loadSettingsOverlay().then((m) => void (SettingsComp = m.default));
 
+	const mobile = new MediaQuery(`max-width: ${MOBILE_BREAKPOINT}px`);
+	const FULLSCREEN_MODALS = new Set<App.OverlayData['type']>(['settings', 'login', 'editor']);
 	const startupModal = untrack(() => page.data.linkedModal?.type);
 	const { promise: startupModalReady, resolve: markStartupModalReady } = Promise.withResolvers<void>();
 
@@ -669,7 +673,10 @@
 		{#if overlay.presentation === 'modal'}
 			<ModalShell
 				{index}
+				overlayId={overlay.id}
+				fullscreen={mobile.current && FULLSCREEN_MODALS.has(overlay.type)}
 				covered={index < topmostPageOverlayIndex}
+				obscured={index < overlays.length - 1}
 				preload={MODAL_COMPONENT[overlay.type]}
 				load={overlay.type === 'settings' ? loadSettings : undefined}
 				onready={overlay.type === startupModal ? markStartupModalReady : undefined}

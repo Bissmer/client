@@ -353,10 +353,16 @@ export function playClipped(el: HTMLElement, anim?: Anim, fill: FillMode = 'none
  * Проиграть анимацию на детях элемента. Если у ребёнка `display: contents`,
  * анимируются его непосредственные потомки (обёртка `display: contents` не имеет геометрии).
  */
-export function playChildren(parent: Element, anim?: Anim, fill: FillMode = 'none') {
-	if (!anim || reducedMotion()) return;
+export function playChildren(parent: Element, anim?: Anim, fill: FillMode = 'none'): Animation[] {
+	if (!anim || reducedMotion()) return [];
+	const anims: Animation[] = [];
 	for (const child of parent.children) {
-		if (typeof getComputedStyle === 'function' && getComputedStyle(child).display === 'contents') playChildren(child, anim, fill);
-		else play(child, anim, fill);
+		if (typeof getComputedStyle === 'function' && getComputedStyle(child).display === 'contents') {
+			anims.push(...playChildren(child, anim, fill));
+		} else {
+			const started = play(child, anim, fill);
+			if (started) anims.push(started);
+		}
 	}
+	return anims;
 }

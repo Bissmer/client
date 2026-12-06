@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render } from 'svelte/server';
 import SettingsScreen from './SettingsScreen.svelte';
 import FilterSettings from './FilterSettings.svelte';
@@ -7,6 +7,7 @@ import SupportersSettings from './SupportersSettings.svelte';
 import DebugSettings from './DebugSettings.svelte';
 import { authStorage } from '$lib/storage/auth.svelte';
 import { activeTheme } from '$lib/themes/index.svelte';
+import { activeThemeSettings } from '$lib/themes/settings.svelte';
 import { resolveInitialNav } from './settingsConfig';
 
 describe('SettingsScreen', () => {
@@ -542,5 +543,36 @@ describe('SettingsScreen', () => {
 			props: { onclose: () => {}, device: 'mobile', page: 'sources' }
 		});
 		expect(mobilePage.body).toContain('data-view="page"');
+	});
+
+	it('на мобильном внутренние переходы Настроек слушаются mobileTransition и transitionSpeed темы', () => {
+		const previousTheme = activeTheme.id;
+		try {
+			vi.stubGlobal('window', {
+				matchMedia: (q: string) => ({ matches: q.includes('max-width') })
+			});
+			activeTheme.set('redtf');
+			activeThemeSettings().patch({ mobileTransition: 'material', transitionSpeed: 'fast' });
+			const material = render(SettingsScreen, { props: { onclose: () => {}, device: 'mobile' } }).body;
+			expect(material).toContain('data-transition="material"');
+			expect(material).toContain('--slide-duration: 300ms');
+			expect(material).not.toContain('data-modal-swipe-lock');
+
+			activeThemeSettings().patch({ mobileTransition: 'zoom' });
+			const zoom = render(SettingsScreen, { props: { onclose: () => {}, device: 'mobile', page: 'sources' } }).body;
+			expect(zoom).toContain('data-transition="zoom"');
+			expect(zoom).toContain('--slide-duration: 400ms');
+			expect(zoom).toContain('data-modal-swipe-lock');
+
+			activeTheme.set('dtf2022');
+			const plain = render(SettingsScreen, { props: { onclose: () => {}, device: 'mobile' } }).body;
+			expect(plain).toContain('--slide-duration: 0ms');
+			expect(plain).toContain('--slide-move: none');
+		} finally {
+			vi.unstubAllGlobals();
+			activeTheme.set('redtf');
+			activeThemeSettings().patch({ mobileTransition: 'slide', transitionSpeed: 'smooth' });
+			activeTheme.set(previousTheme);
+		}
 	});
 });

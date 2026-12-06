@@ -402,7 +402,8 @@
 		align-items: flex-end;
 		justify-content: center;
 		padding: 0;
-		background-color: var(--modal-backdrop, rgba(0, 0, 0, 0.6));
+		background-color: var(--modal-backdrop, rgba(0, 0, 0, 0.5));
+		backdrop-filter: var(--modal-backdrop-filter, blur(4px));
 		overscroll-behavior: contain;
 	}
 
@@ -571,6 +572,7 @@
 	.context-menu-overlay--touch {
 		display: block;
 		background: transparent;
+		backdrop-filter: none;
 		touch-action: none;
 	}
 

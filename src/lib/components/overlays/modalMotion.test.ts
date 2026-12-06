@@ -1,12 +1,18 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { backdropHide, backdropShow, modalHide, modalShow, skipHide } from './modalMotion';
 import { fluent } from '$lib/motion';
 import { activeTheme } from '$lib/themes/index.svelte';
+import { activeThemeSettings } from '$lib/themes/settings.svelte';
 
 describe('modalMotion', () => {
 	beforeEach(() => {
 		vi.restoreAllMocks();
 		activeTheme.set('redtf');
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		activeThemeSettings().patch({ mobileTransition: 'slide', transitionSpeed: 'smooth' });
 	});
 
 	it('backdropShow вызывает animate с backdropIn', () => {
@@ -110,5 +116,65 @@ describe('modalMotion', () => {
 		expect(modalHide(node).duration).toBe(0);
 		expect(nodeAnimate).not.toHaveBeenCalled();
 		expect(childAnimate).not.toHaveBeenCalled();
+	});
+
+	it('с data-fullscreen проигрывает pageOut и pageBack на нижнем экране без анимации подложки', () => {
+		vi.stubGlobal('window', { matchMedia: (q: string) => ({ matches: q.includes('max-width') }), scrollY: 0, innerHeight: 844 });
+		activeThemeSettings().patch({ mobileTransition: 'slide', transitionSpeed: 'fast' });
+
+		const underAnimate = vi.fn(() => ({ finished: Promise.resolve() }));
+		const underScreen = {
+			animate: underAnimate,
+			style: {},
+			hasAttribute: () => false,
+			getBoundingClientRect: () => ({ top: 0, height: 844 })
+		} as unknown as HTMLElement;
+		vi.stubGlobal('document', {
+			documentElement: { dataset: {} },
+			querySelector: (s: string) => (s === '[data-layer]:not([data-hidden])' ? { firstElementChild: underScreen } : null)
+		});
+
+		const nodeAnimate = vi.fn();
+		const childAnimate = vi.fn();
+		const child = { animate: childAnimate, children: [] } as unknown as HTMLElement;
+		const node = {
+			animate: nodeAnimate,
+			children: [child],
+			style: {},
+			previousElementSibling: null,
+			hasAttribute: (name: string) => name === 'data-fullscreen',
+			querySelector: () => null
+		} as unknown as HTMLElement;
+
+		const res = modalHide(node);
+		const expectedOut = activeTheme.motion!.pageOut!;
+		const expectedBack = activeTheme.motion!.pageBack!;
+		expect(res.duration).toBe(expectedOut.duration);
+		expect(nodeAnimate).not.toHaveBeenCalled();
+		expect(childAnimate).toHaveBeenCalledWith(expectedOut.keyframes, expect.objectContaining({ duration: expectedOut.duration, fill: 'forwards' }));
+		expect(underAnimate).toHaveBeenCalledWith(expectedBack.keyframes, expect.objectContaining({ duration: expectedBack.duration }));
+	});
+
+	it('с data-fullscreen закрывает сразу, если контент не готов или помечен skipHide', () => {
+		vi.stubGlobal('window', { matchMedia: (q: string) => ({ matches: q.includes('max-width') }) });
+		const child = { animate: vi.fn(), children: [] } as unknown as HTMLElement;
+		const unreadyNode = {
+			animate: vi.fn(),
+			children: [child],
+			style: {},
+			hasAttribute: (name: string) => name === 'data-fullscreen',
+			querySelector: (s: string) => (s === '.body:not(.ready)' ? {} : null)
+		} as unknown as HTMLElement;
+		expect(modalHide(unreadyNode).duration).toBe(0);
+
+		const readyNode = {
+			animate: vi.fn(),
+			children: [child],
+			style: {},
+			hasAttribute: (name: string) => name === 'data-fullscreen',
+			querySelector: () => null
+		} as unknown as HTMLElement;
+		skipHide(readyNode);
+		expect(modalHide(readyNode).duration).toBe(0);
 	});
 });

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
-	import { progressSwipe, swipe, translate } from '$lib/swipe';
+	import { progressSwipe, swipe } from '$lib/swipe';
 	import AboutSettings from './AboutSettings.svelte';
 	import AccountSettings from './AccountSettings.svelte';
 	import FeedSettings from './FeedSettings.svelte';
@@ -148,6 +148,16 @@
 	let dragging = $state(false);
 	let windowEl = $state<HTMLElement>();
 	let gestures = $derived(activeTheme.gestures && currentDevice === 'mobile');
+	let mobileMotion = $derived(currentDevice === 'mobile' ? activeTheme.motion : undefined);
+	let mobileTransitionKind = $derived(mobileMotion?.backPreview?.kind);
+	let mobileAnim = $derived(mobileMotion?.fastApproach ?? mobileMotion?.approach);
+	let slideDuration = $derived(currentDevice === 'mobile' ? (mobileAnim ? mobileAnim.duration : 0) : 300);
+	let slideEasing = $derived(currentDevice === 'mobile' ? (mobileAnim?.easing ?? 'linear') : 'var(--ease-smooth, cubic-bezier(0.2, 0, 0, 1))');
+	let slideMoveCss = $derived(
+		slideDuration > 0
+			? `transform ${slideDuration}ms ${slideEasing}, opacity ${slideDuration}ms ${slideEasing}, box-shadow ${slideDuration}ms ${slideEasing}`
+			: 'none'
+	);
 
 	// Визуальный редактор: окно расширяется, страницы под ним гаснут. Вход один — пункт в разделе «Интерфейс».
 	// Редактор экспериментальный: пока предупреждение не принято, перед открытием показываем его
@@ -317,24 +327,18 @@
 	}
 
 	// Слой и ширина не меняются до конца жеста, включая подхват во время доезда
-	let backLayer: 'window' | 'page' | 'folder' | 'solo' = 'window';
-	let backWidth = 0;
+	let backLayer: 'page' | 'folder' | 'solo' = 'page';
 	const back = progressSwipe({
-		width: () => backWidth = windowEl?.clientWidth ?? innerWidth,
+		width: () => windowEl?.clientWidth ?? innerWidth,
 		set(p) {
 			dragging = true;
-			if (backLayer === 'window' && windowEl) windowEl.style.transform = translate(p * backWidth);
-			else if (backLayer === 'page') slide = 1 - p;
+			if (backLayer === 'page') slide = 1 - p;
 			else if (backLayer === 'folder') folderSlide = 1 - p;
 		},
 		commit(p) {
 			if (!p) return resetBackSwipe();
 			// Вложенный шаг истории меняется асинхронно: нижний слой остаётся видимым до обработчика возврата
-			if (backLayer === 'window') {
-				// modalOut возвращает transform к центру; visibility дети могут переопределить. Уехавшее окно больше не рисуем
-				if (windowEl) windowEl.style.display = 'none';
-				onclose();
-			} else goBack(backLayer);
+			goBack(backLayer);
 		}
 	});
 
@@ -342,15 +346,14 @@
 		back.destroy();
 		slide = folderSlide = undefined;
 		dragging = false;
-		if (windowEl) windowEl.style.transform = '';
 	}
 
 	const backSwipe = swipe({
 		mobile: true,
-		start: () => !dragging || back.active,
+		start: () => (!dragging || back.active) && (opened || activeFolderId !== null),
 		begin(dx) {
 			if (dx <= 0) return false;
-			backLayer = opened ? (isSolo && soloBackTarget ? 'solo' : 'page') : activeFolderId ? 'folder' : 'window';
+			backLayer = opened ? (isSolo && soloBackTarget ? 'solo' : 'page') : 'folder';
 			return back.begin();
 		},
 		move: back.move,
@@ -395,9 +398,13 @@
 	data-fade={faded ? 'active' : (peeking ? 'peek' : undefined)}
 	data-gestures={gestures || undefined}
 	data-dragging={dragging || undefined}
+	data-transition={mobileTransitionKind}
+	data-modal-swipe-lock={opened || activeFolderId !== null || blueprint || blueprintWarning ? '' : undefined}
 	data-mode={blueprint ? 'blueprint' : undefined}
 	style:--slide={slide ?? (opened ? 1 : 0)}
 	style:--folder={folderSlide ?? (activeFolderId !== null ? 1 : 0)}
+	style:--slide-duration="{slideDuration}ms"
+	style:--slide-move={slideMoveCss}
 	bind:this={windowEl}
 	{@attach gestures && !blueprint ? backSwipe : undefined}
 >
@@ -1060,6 +1067,32 @@
 		transform: translateX(calc((1 - var(--p)) * 100%));
 	}
 
+	.nav-layer[inert] {
+		pointer-events: none;
+	}
+
+	.window[data-transition='material'] .nav-layer:first-child {
+		transform: translateX(calc(var(--p) * -30px));
+		opacity: calc(1 - 0.65 * var(--p));
+	}
+
+	.window[data-transition='material'] .nav-layer:nth-child(2) {
+		transform: translateX(calc((1 - var(--p)) * 30px));
+		opacity: var(--p);
+		box-shadow: none;
+	}
+
+	.window[data-transition='zoom'] .nav-layer:first-child {
+		transform: translateY(calc(var(--p) * -16px)) scale(calc(1 - 0.02 * var(--p)));
+		opacity: calc(1 - var(--p));
+	}
+
+	.window[data-transition='zoom'] .nav-layer:nth-child(2) {
+		transform: translateY(calc((1 - var(--p)) * 36px)) scale(calc(0.97 + 0.03 * var(--p)));
+		opacity: var(--p);
+		box-shadow: none;
+	}
+
 	/* Палец и пружинный доезд сами рисуют положение: CSS не должен догонять каждый их кадр */
 	.window[data-dragging] :is(.nav-layer, .side-title, .folder-back, .sidebar, .content) {
 		transition: none;
@@ -1365,10 +1398,11 @@
 	@container (max-width: 719px) {
 		.panes {
 			position: relative;
+			--p: var(--slide);
 		}
 
-		/* Список и страница лежат друг на друге: страница выезжает справа, список чуть уходит влево.
-		   Положение задаёт --slide (0 — список, 1 — страница), невидимый слой прячется после слайда */
+		/* Список и страница лежат друг на друге: движение берётся из настроек перехода темы,
+		   положение задаёт --p (0 — список, 1 — страница), невидимый слой прячется после перехода */
 		.sidebar,
 		.content {
 			position: absolute;
@@ -1376,7 +1410,7 @@
 			visibility: hidden;
 			transition:
 				var(--slide-move),
-				visibility 0s linear 300ms;
+				visibility 0s linear var(--slide-duration, 300ms);
 		}
 
 		.window[data-view='list'] .sidebar,
@@ -1394,20 +1428,56 @@
 			width: auto;
 			background: none;
 			border: none;
-			transform: translateX(calc(var(--slide) * -30%));
+			transform: translateX(calc(var(--p) * -30%));
 		}
 
 		.content {
 			background: var(--st-bg);
-			box-shadow: -12px 0 32px rgba(0, 0, 0, calc(0.18 * var(--slide)));
-			transform: translateX(calc((1 - var(--slide)) * 100%));
+			box-shadow: -12px 0 32px rgba(0, 0, 0, calc(0.18 * var(--p)));
+			transform: translateX(calc((1 - var(--p)) * 100%));
+		}
+
+		.window[data-transition='material'] .sidebar {
+			transform: translateX(calc(var(--p) * -30px));
+			opacity: calc(1 - 0.65 * var(--p));
+		}
+
+		.window[data-transition='material'] .content {
+			transform: translateX(calc((1 - var(--p)) * 30px));
+			opacity: var(--p);
+			box-shadow: none;
+		}
+
+		.window[data-transition='zoom'] .sidebar {
+			transform: translateY(calc(var(--p) * -16px)) scale(calc(1 - 0.02 * var(--p)));
+			opacity: calc(1 - var(--p));
+		}
+
+		.window[data-transition='zoom'] .content {
+			transform: translateY(calc((1 - var(--p)) * 36px)) scale(calc(0.97 + 0.03 * var(--p)));
+			opacity: var(--p);
+			box-shadow: none;
 		}
 
 		.window[data-solo='true'] .sidebar {
 			margin-left: 0;
-			transform: translateX(calc(var(--slide) * -30%));
+			transform: translateX(calc(var(--p) * -30%));
 			opacity: 1;
 			pointer-events: auto;
+		}
+
+		.window[data-transition='material'][data-solo='true'] .sidebar {
+			transform: translateX(calc(var(--p) * -30px));
+			opacity: calc(1 - 0.65 * var(--p));
+		}
+
+		.window[data-transition='zoom'][data-solo='true'] .sidebar {
+			transform: translateY(calc(var(--p) * -16px)) scale(calc(1 - 0.02 * var(--p)));
+			opacity: calc(1 - var(--p));
+		}
+
+		.page {
+			animation: none;
 		}
 
 		.window[data-gestures],
@@ -1581,6 +1651,7 @@
 	}
 
 	.window {
+		--slide-duration: 300ms;
 		--slide-move:
 			transform 300ms var(--ease-smooth, cubic-bezier(0.2, 0, 0, 1)),
 			opacity 300ms var(--ease-smooth, cubic-bezier(0.2, 0, 0, 1)),
