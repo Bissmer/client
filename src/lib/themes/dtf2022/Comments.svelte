@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { SvelteSet } from 'svelte/reactivity';
-	import type { CommentUpdate, CommentMedia, CommentTreeItem } from '$lib/api/types';
-	import { discardCollage, type CollageDraft } from '$lib/collage';
+	import type { CommentUpdate, CommentTreeItem } from '$lib/api/types';
 	import { api } from '$lib/api/index.svelte';
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { CommentsLogic } from '$lib/components/Comments/commentsLogic.svelte';
+	import { CommentEditorState } from '$lib/components/Comments/commentEditorState.svelte';
 	import type { ThemeComponents } from '../contract';
 	import { ensureLogin } from './actions.svelte';
 	import { formatNumber, plural } from './format';
@@ -70,7 +70,7 @@
 	/** Строки без свёрнутых веток: строка скрыта, если свёрнут кто-то из её предков */
 	let shown = $derived(collapsed.size ? rows.filter((row) => !row.owners.some((o) => collapsed.has(o))) : rows);
 	/** В DOM только строки около экрана (решение 0015); строка с открытым редактором остаётся */
-	const virtual = new VirtualRows(() => shown, () => replyTo);
+	const virtual = new VirtualRows(() => shown, () => composer.replyTo);
 
 	const focus = bindCommentsView({
 		logic,
@@ -86,23 +86,17 @@
 		onRefreshReady: (fn) => onRefreshReady?.(fn)
 	});
 
-	let replyTo = $state<string | null>(null);
-	/** Редактор под комментарием правит его, а не отвечает */
-	let editMode = $state(false);
-	let draft = $state('');
-	let media = $state<CommentMedia[]>([]);
-	/** Фото, из которых соберётся одна картинка; владелец черновика, как у `media` */
-	let collage = $state.raw<CollageDraft | null>(null);
-	let donation = $state(0);
-	let paymentLink = $state('');
-	/** Автор целевого комментария принимает донаты */
-	let canDonate = $derived(!editMode && !!replyTo && !!(logic.allCommentsMap.get(replyTo)?.author.isDonationsEnabled));
-	let mentionCandidates = $derived(replyTo ? collectThreadMentionAuthors(logic.pathTo(replyTo), currentUser.value?.id) : []);
+	const composer = new CommentEditorState({
+		logic,
+		blocked: () => blocked,
+		ensureLogin,
+		keyOf: commentKey,
+		onSent: (key) => virtual.focus(key, { block: 'nearest', highlight: false })
+	});
+	let mentionCandidates = $derived(composer.replyTo ? collectThreadMentionAuthors(logic.pathTo(composer.replyTo), currentUser.value?.id) : []);
 	/** Подписка на новые комментарии поста (колокольчик): начальное состояние берём из поста */
 	// svelte-ignore state_referenced_locally
 	let subscribedToComments = $state(subscribed);
-	let sending = $state(false);
-	let sendError = $state('');
 	let sortingOpen = $state(false);
 	/** Подсветка ветки: линия line у подряд идущих комментариев from..to */
 	let highlight = $state<{ line: number; from: number; to: number } | null>(null);
@@ -119,75 +113,6 @@
 		logic.sorting = value;
 		collapsed.clear();
 		logic.loadComments(true);
-	}
-
-	function reply(key: string) {
-		if (blocked) return;
-		if (editMode) clearDraft();
-		replyTo = key;
-		editMode = false;
-		donation = 0;
-		sendError = '';
-	}
-
-	function clearDraft() {
-		draft = '';
-		media = [];
-		collage = discardCollage(collage);
-		donation = 0;
-	}
-
-	function edit(key: string, content: string, attached: CommentMedia[] = []) {
-		replyTo = key;
-		editMode = true;
-		draft = content;
-		media = [...attached];
-		collage = discardCollage(collage);
-		sendError = '';
-	}
-
-	function cancel() {
-		if (editMode) clearDraft();
-		replyTo = null;
-		editMode = false;
-		sendError = '';
-	}
-
-	/** Новый комментарий, ответ или правка; после отправки показываем результат */
-	async function submit() {
-		const text = draft.trim();
-		if ((!text && media.length === 0) || sending || sourceId !== 'dtf' || (blocked && !editMode) || !ensureLogin()) return;
-
-		sending = true;
-		sendError = '';
-		paymentLink = '';
-		try {
-			const target = replyTo ? logic.allCommentsMap.get(replyTo) : undefined;
-			let key = replyTo ?? '';
-			if (editMode) {
-				// Правка без найденного комментария не должна превращаться в новый корневой
-				if (!target) throw new Error('Не удалось найти комментарий для правки');
-				logic.updateComment(await api.editComment(target.id, postId, text, media));
-			} else if (donation > 0) {
-				// С донатом комментарий появится после оплаты, поэтому в список его не вставляем
-				paymentLink = await api.createDonation(postId, text, target?.id, media, donation);
-				clearDraft();
-				replyTo = null;
-				return;
-			} else {
-				const created = await api.addComment(postId, text, target?.id, media);
-				logic.addComment(created);
-				key = commentKey(created);
-			}
-			clearDraft();
-			replyTo = null;
-			editMode = false;
-			virtual.focus(key, { block: 'nearest', highlight: false });
-		} catch (e) {
-			sendError = (e as Error).message;
-		} finally {
-			sending = false;
-		}
 	}
 
 	async function toggleCommentsSubscription() {
@@ -226,7 +151,23 @@
 </script>
 
 {#snippet editor(continueBranch = false)}
-	<CommentEditor bind:text={draft} bind:media bind:donation bind:collage {paymentLink} {canDonate} replying editing={editMode} {sending} error={sendError} {continueBranch} {sourceId} {mentionCandidates} oncancel={cancel} onsubmit={submit} />
+	<CommentEditor
+		bind:text={composer.draft}
+		bind:media={composer.media}
+		bind:donation={composer.donation}
+		bind:collage={composer.collage}
+		paymentLink={composer.paymentLink}
+		canDonate={composer.canDonate}
+		replying
+		editing={composer.editMode}
+		sending={composer.sending}
+		error={composer.sendError}
+		{continueBranch}
+		{sourceId}
+		{mentionCandidates}
+		oncancel={() => composer.cancel()}
+		onsubmit={() => composer.submit()}
+	/>
 {/snippet}
 
 <section class="comments-section" id="comments" aria-label="Комментарии">
@@ -263,10 +204,10 @@
 		</div>
 
 		<div class="comments-reply-area">
-			{#if blocked && !editMode}
+			{#if blocked && !composer.editMode}
 				<CommentRestriction text={commentEditor?.text} />
-			{:else if replyTo}
-				<button type="button" class="comment-fake-form" onclick={cancel}>
+			{:else if composer.replyTo}
+				<button type="button" class="comment-fake-form" onclick={() => composer.moveTo(null)}>
 					<span class="comment-fake-form__text">Написать комментарий...</span>
 					<span class="comment-fake-form__buttons" aria-hidden="true">
 						<span class="comment-fake-form__button">
@@ -281,7 +222,18 @@
 					</span>
 				</button>
 			{:else}
-				<CommentEditor bind:text={draft} bind:media bind:donation bind:collage {paymentLink} {canDonate} {sending} error={sendError} {sourceId} onsubmit={submit} />
+				<CommentEditor
+					bind:text={composer.draft}
+					bind:media={composer.media}
+					bind:donation={composer.donation}
+					bind:collage={composer.collage}
+					paymentLink={composer.paymentLink}
+					canDonate={composer.canDonate}
+					sending={composer.sending}
+					error={composer.sendError}
+					{sourceId}
+					onsubmit={() => composer.submit()}
+				/>
 			{/if}
 		</div>
 
@@ -300,11 +252,11 @@
 					{row}
 					{postAuthorId}
 					highlightedLine={highlight && index >= highlight.from && index <= highlight.to ? highlight.line : -1}
-					replying={replyTo === row.key}
+					replying={composer.replyTo === row.key}
 					canReply={!blocked}
 					hiddenReplies={collapsed.has(row.key) && row.comment.children.length > 0 ? (row.comment._totalReplies ?? row.comment.children.length) : 0}
-					onreply={() => reply(row.key)}
-					onedit={() => edit(row.key, row.comment.content, row.comment.media)}
+					onreply={() => composer.reply(row.key)}
+					onedit={() => composer.edit(row.key, row.comment.content, row.comment.media)}
 					onlinehover={(line) => highlightBranch(index, line)}
 					onlineclick={collapseBranch}
 					onexpand={() => {
