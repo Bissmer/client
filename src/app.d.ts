@@ -30,7 +30,7 @@ declare global {
 			| { type: 'account' }
 			| { type: 'login' }
 			| { type: 'support' }
-			| { type: 'editor'; data?: { postId?: number | null; repostId?: number } }
+			| { type: 'editor'; data?: { postId?: number | null; repostId?: number; subsiteId?: number } }
 			| { type: 'lightbox'; data: { images: { uuid: string; width: number; height: number; type?: string; video?: boolean; gif?: boolean; caption?: string }[]; index: number } };
 
 		/** Оверлей в стеке: то, что открыли, плюс служебные поля */

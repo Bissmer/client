@@ -18,7 +18,7 @@ type OverlayData =
 	| { type: 'drafts' }
 	| { type: 'login' }
 	| { type: 'support' }
-	| { type: 'editor'; data?: { postId?: number | null; repostId?: number } }
+	| { type: 'editor'; data?: { postId?: number | null; repostId?: number; subsiteId?: number } }
 	| { type: 'lightbox'; data: { images: { uuid: string; width: number; height: number; type?: string }[]; index: number } };
 
 type OverlayState = OverlayData & { id: string; presentation: 'page' | 'modal' | 'fullscreen' };

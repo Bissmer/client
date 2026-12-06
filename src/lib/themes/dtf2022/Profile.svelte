@@ -418,15 +418,14 @@
 					<div class="profile-description">{profile.description}</div>
 				{/if}
 				{#if isMe}
-					<a class="profile-description__edit" href={resolve('/settings')} onclick={openAccountSettings}>Изменить имя или описание</a>
+					<a class="profile-description__edit" href={resolve('/settings')} onclick={openAccountSettings}>Редактировать профиль</a>
 				{/if}
 			</div>
 		{/if}
 
-		<div class="profile-head__actions">
-			{#if isMe}
-				<Button icon="v_gear" iconSize={18} title="Настройки" aria-label="Настройки" onclick={() => openAccountSettings()} />
-			{:else}
+		<!-- У своего профиля кнопок нет: изменить его можно ссылкой «Редактировать профиль» -->
+		{#if !isMe}
+			<div class="profile-head__actions">
 				<Button
 					variant={subscribed ? 'default' : 'blue'}
 					icon="v_follow"
@@ -452,8 +451,8 @@
 				>
 					<Button icon="v_etc" iconSize={20} title="Больше" aria-label="Больше" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)} />
 				</Popover>
-			{/if}
-		</div>
+			</div>
+		{/if}
 
 		<div class="profile-head__stats profile-stats">
 			<div class="profile-stats__row">

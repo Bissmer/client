@@ -12,10 +12,11 @@ export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
  * Сессия не хранит текстов для пользователя: о сохранении говорит `saveState`, а успех или ошибку действия
  * (публикация, права, версия) метод возвращает или бросает — текст показывает экран.
  *
+ * `initialSubsiteId` — подсайт, выбранный в редакторе сразу (кнопка «Написать сюда» в профиле подсайта).
  * `repostId` — id поста, на который пишется ответ (репост у DTF теперь ответ): уходит в запись при сохранении,
  * у такой записи может не быть ни заголовка, ни блоков.
  */
-export function createEditorSession(initialPostId: number | null = null, repostId?: number) {
+export function createEditorSession(initialPostId: number | null = null, repostId?: number, initialSubsiteId?: number) {
 	let postId = $state(initialPostId);
 	let initialData: OutputData | undefined = $state(undefined);
 	/** Данные загружены, редактор можно создавать */
@@ -69,7 +70,8 @@ export function createEditorSession(initialPostId: number | null = null, repostI
 		try {
 			subsites = await api.getSubsites();
 			if (subsites.length > 0) {
-				selectedSubsiteId = subsites[0].value;
+				// Подсайт из «Написать сюда»; если писать туда нельзя, берём первый из списка
+				selectedSubsiteId = subsites.find((s) => s.value === initialSubsiteId)?.value ?? subsites[0].value;
 			}
 			if (postId) {
 				commentPermission = await api.getCommentPermissions(postId);

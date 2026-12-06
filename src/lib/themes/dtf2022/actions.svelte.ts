@@ -30,6 +30,11 @@ export function startWriting() {
 	if (ensureLogin()) openOverlay({ type: 'editor' });
 }
 
+/** «Написать сюда» в профиле подсайта: редактор открывается с этим подсайтом в выборе */
+export function startWritingIn(subsiteId: number) {
+	if (ensureLogin()) openOverlay({ type: 'editor', data: { subsiteId } });
+}
+
 /*
  * Посты в ленте лежат в $state.raw, поэтому менять их на месте нельзя. Свои реакции и закладки пост
  * хранит здесь: компоненты читают пост через withActions(), и карточка в ленте с открытым постом
