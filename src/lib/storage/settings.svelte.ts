@@ -20,6 +20,8 @@ export type AnimatedAvatarsMode = 'all' | 'hover' | 'off';
 export type RestoreScope = 'all' | 'moderator';
 export type RemarkView = 'text' | 'plain' | 'dot' | 'off';
 export type MediaAutoplay = 'always' | 'auto' | 'off';
+export type DataSaverMode = 'auto' | 'on' | 'off';
+export type FeedImageWidth = 'auto' | '1024' | '680' | '480';
 export type FeedMediaClick = 'image' | 'post' | 'none';
 
 export interface ProxyItem {
@@ -77,6 +79,10 @@ export interface AppSettings {
 	mobileBadgesPosition: MobileBadgesPosition;
 	/** Бейдж Плюса у автора комментария: 'classic' (алмаз) или 'custom' (тот, что автор выбрал себе) */
 	plusBadges: PlusBadgesMode;
+	/** Режим экономии трафика: 'auto' (по системе), 'on' (включена), 'off' (выключена) */
+	dataSaver: DataSaverMode;
+	/** Макс. ширина картинок в карточках ленты: 'auto' (1024 или 680 при экономии), '1024', '680', '480' */
+	feedImageWidth: FeedImageWidth;
 	/** Режим воспроизведения анимированных аватарок: 'all' (везде), 'hover' (профиль и наведение), 'off' (выкл) */
 	animatedAvatars: AnimatedAvatarsMode;
 	/** Видео (ролики со звуком) в постах и комментариях: грузить сразу или по нажатию на превью */
@@ -197,6 +203,8 @@ export const settings = persistedState<AppSettings>(
 		clientBadges: 'redtf_only',
 		mobileBadgesPosition: 'date',
 		plusBadges: 'classic',
+		dataSaver: 'auto',
+		feedImageWidth: 'auto',
 		animatedAvatars: 'all',
 		videoAutoplay: 'auto',
 		gifAutoplay: 'auto',

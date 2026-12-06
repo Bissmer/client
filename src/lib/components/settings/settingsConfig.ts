@@ -8,6 +8,8 @@ import {
 	DEFAULT_SHARE_SERVICE_URL,
 	settings,
 	type AnimatedAvatarsMode,
+	type DataSaverMode,
+	type FeedImageWidth,
 	type MediaAutoplay,
 	type RemarkView,
 	type ClientBadgesMode,
@@ -112,6 +114,7 @@ const BASE_ROOT_NAVIGATION: RootNavSection[] = [
 	{
 		title: 'Данные',
 		items: [
+			{ id: 'traffic', type: 'page', title: 'Трафик и загрузка', icon: 'traffic' },
 			{ id: 'network', type: 'page', title: 'Сеть и прокси', icon: 'network', native: false },
 			{ id: 'stats', type: 'page', title: 'Моя статистика', icon: 'stats' },
 			{ id: 'backup', type: 'page', title: backupPageTitle(), icon: 'backup' }
@@ -153,6 +156,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
 	'theme-select': 'оформление внешний вид скин палитра светлая тёмная amoled',
 	supporters: 'спонсоры донатеры благодарности',
 	network: 'прокси proxy cors failover вход',
+	traffic: 'трафик экономия загрузка видео гиф gif автозапуск аватарки рекомендации данные ширина картинки качество',
 	stats: 'статистика время посты графики',
 	backup: 'резервная копия бэкап экспорт импорт файл перенос настроек сохранить восстановить пароль кодовая фраза шифрование синхронизация устройства',
 	animations: 'анимация движение переход слайд material скорость темп',
@@ -208,6 +212,10 @@ const PAGE_ALIASES: Record<string, { folderId: string | null; pageId: string; se
 	legal: { folderId: null, pageId: 'about', section: 'documents' },
 	documents: { folderId: null, pageId: 'about', section: 'documents' },
 	proxy: { folderId: null, pageId: 'network' },
+	traffic: { folderId: null, pageId: 'traffic' },
+	'data-saver': { folderId: null, pageId: 'traffic' },
+	saver: { folderId: null, pageId: 'traffic' },
+	autoplay: { folderId: null, pageId: 'traffic' },
 	supporters: { folderId: null, pageId: 'supporters' },
 	donations: { folderId: null, pageId: 'supporters' },
 	backers: { folderId: null, pageId: 'supporters' }
@@ -441,6 +449,18 @@ const plusBadgesField: ChoiceField = {
 	]
 };
 
+const dataSaverField: ChoiceField = {
+	key: 'dataSaver',
+	type: 'radio',
+	title: 'Экономия трафика',
+	default: 'auto',
+	options: [
+		{ value: 'auto', title: 'Авто (как в системе)', description: 'Учитывает режим экономии трафика браузера или устройства' },
+		{ value: 'on', title: 'Включена', description: 'Экономить трафик в reDTF независимо от настроек системы' },
+		{ value: 'off', title: 'Выключена', description: 'Игнорировать системный режим экономии трафика' }
+	]
+};
+
 const animatedAvatarsField: ChoiceField = {
 	key: 'animatedAvatars',
 	type: 'radio',
@@ -448,7 +468,7 @@ const animatedAvatarsField: ChoiceField = {
 	description: 'Для аватарок подписчиков Плюса. Обложки профилей анимируются всегда.',
 	default: 'all',
 	options: [
-		{ value: 'all', title: 'Везде (по умолчанию)', description: 'В ленте, постах, комментариях и профилях (только на экране)' },
+		{ value: 'all', title: 'Везде (по умолчанию)', description: 'В ленте, постах и комментариях (при экономии трафика — статика)' },
 		{ value: 'hover', title: 'Только профиль и при наведении', description: 'В шапке профиля и при наведении курсора в ленте и комментариях' },
 		{ value: 'off', title: 'Выключено', description: 'Всегда показывать статичный кадр' }
 	]
@@ -489,6 +509,20 @@ const gifAutoplayField: ChoiceField = {
 	description: 'Включая ролики без звука',
 	default: 'auto',
 	options: autoplayOptions
+};
+
+const feedImageWidthField: ChoiceField = {
+	key: 'feedImageWidth',
+	type: 'select',
+	title: 'Ширина картинок в ленте',
+	description: 'Открытый пост и просмотр остаются в полном качестве',
+	default: 'auto',
+	options: [
+		{ value: 'auto', title: 'Авто (680 px при экономии)' },
+		{ value: '1024', title: 'Высокое (1024 px)' },
+		{ value: '680', title: 'Среднее (680 px)' },
+		{ value: '480', title: 'Экономное (480 px)' }
+	]
 };
 
 const remarkViewField: ChoiceField = {
@@ -674,14 +708,6 @@ export function buildDeclarativePages(
 			sections: [
 				{ id: 'content', entries: themeEntries(group(THEME_GROUP_KEYS.content), themeValues) },
 				{
-					id: 'recommendations',
-					entries: [{
-						field: recommendationsField,
-						getValue: () => settings.value.recommendations,
-						setValue: (value) => settings.patch({ recommendations: value as RecommendationsMode })
-					}]
-				},
-				{
 					id: 'media-click',
 					entries: [{
 						field: feedMediaClickField,
@@ -689,10 +715,54 @@ export function buildDeclarativePages(
 						setValue: (value) => settings.patch({ feedMediaClick: value as FeedMediaClick })
 					}]
 				},
+				{ id: 'other-theme-fields', entries: themeEntries(otherFields, themeValues) },
+				{
+					id: 'sharing',
+					entries: [{
+						field: useSharePreviewField,
+						getValue: () => settings.value.useSharePreview,
+						setValue: (value) => settings.patch({ useSharePreview: Boolean(value) })
+					}]
+				},
+				{
+					id: 'traffic',
+					entries: [],
+					link: {
+						title: 'Трафик и загрузка',
+						subtitle: 'Экономия трафика, автозапуск медиа и рекомендации',
+						targetPageId: 'traffic',
+						backTarget: { folderId: 'interface', pageId: 'interface-content', title: 'Лента и контент' }
+					}
+				},
+				{
+					id: 'filters',
+					entries: [],
+					link: {
+						title: 'Фильтрация и стоп-слова',
+						subtitle: 'Скрывать посты и комментарии по тегам и словам',
+						targetPageId: 'filters',
+						backTarget: { folderId: 'interface', pageId: 'interface-content', title: 'Лента и контент' }
+					}
+				}
+			]
+		},
+		{
+			pageId: 'traffic',
+			icon: 'traffic',
+			searchPath: 'Данные › Трафик и загрузка',
+			sections: [
+				{
+					id: 'data-saver',
+					entries: [{
+						field: dataSaverField,
+						getValue: () => settings.value.dataSaver,
+						setValue: (value) => settings.patch({ dataSaver: value as DataSaverMode })
+					}]
+				},
 				{
 					id: 'autoplay',
 					title: 'Автозапуск медиа',
-					description: 'Режим «Авто» учитывает экономию трафика, если браузер её поддерживает.',
+					description: 'В режиме «Авто» учитывает экономию трафика.',
 					entries: [
 						{
 							field: videoAutoplayField,
@@ -706,24 +776,30 @@ export function buildDeclarativePages(
 						}
 					]
 				},
-				{ id: 'other-theme-fields', entries: themeEntries(otherFields, themeValues) },
 				{
-					id: 'sharing',
+					id: 'animated-avatars',
 					entries: [{
-						field: useSharePreviewField,
-						getValue: () => settings.value.useSharePreview,
-						setValue: (value) => settings.patch({ useSharePreview: Boolean(value) })
+						field: animatedAvatarsField,
+						getValue: () => settings.value.animatedAvatars,
+						setValue: (value) => settings.patch({ animatedAvatars: value as AnimatedAvatarsMode })
 					}]
 				},
 				{
-					id: 'filters',
-					entries: [],
-					link: {
-						title: 'Фильтрация и стоп-слова',
-						subtitle: 'Скрывать посты и комментарии по тегам и словам',
-						targetPageId: 'filters',
-						backTarget: { folderId: 'interface', pageId: 'interface-content', title: 'Лента и контент' }
-					}
+					id: 'loading',
+					title: 'Загрузка контента',
+					entries: [{
+						field: feedImageWidthField,
+						getValue: () => settings.value.feedImageWidth,
+						setValue: (value) => settings.patch({ feedImageWidth: value as FeedImageWidth })
+					}]
+				},
+				{
+					id: 'recommendations',
+					entries: [{
+						field: recommendationsField,
+						getValue: () => settings.value.recommendations,
+						setValue: (value) => settings.patch({ recommendations: value as RecommendationsMode })
+					}]
 				}
 			]
 		},
@@ -739,11 +815,6 @@ export function buildDeclarativePages(
 						field: plusBadgesField,
 						getValue: () => settings.value.plusBadges,
 						setValue: (value) => settings.patch({ plusBadges: value as PlusBadgesMode })
-					},
-					{
-						field: animatedAvatarsField,
-						getValue: () => settings.value.animatedAvatars,
-						setValue: (value) => settings.patch({ animatedAvatars: value as AnimatedAvatarsMode })
 					},
 					{
 						field: remarkViewField,

@@ -43,6 +43,7 @@ const DEVICE_FIELDS: readonly string[] = [
 	'customIconData',
 	'haptics',
 	'predictiveBack',
+	'dataSaver',
 	'debugSafeAreaOverlay',
 	'debugHud',
 	'devMode'

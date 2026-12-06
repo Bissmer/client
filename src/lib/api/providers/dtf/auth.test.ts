@@ -54,6 +54,8 @@ describe('auth & proxy failover', () => {
 			clientBadges: 'redtf_only',
 			mobileBadgesPosition: 'author',
 			plusBadges: 'classic',
+			dataSaver: 'auto',
+			feedImageWidth: 'auto',
 			animatedAvatars: 'all',
 			videoAutoplay: 'auto',
 			gifAutoplay: 'auto',

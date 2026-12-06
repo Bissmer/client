@@ -53,6 +53,8 @@ describe('settings & shouldVirtualizeComments', () => {
 			clientBadges: 'redtf_only',
 			mobileBadgesPosition: 'date',
 			plusBadges: 'classic',
+			dataSaver: 'auto',
+			feedImageWidth: 'auto',
 			animatedAvatars: 'all',
 			videoAutoplay: 'auto',
 			gifAutoplay: 'auto',

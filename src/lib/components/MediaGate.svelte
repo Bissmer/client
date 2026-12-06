@@ -14,6 +14,7 @@
 		kind,
 		fill = false,
 		maxHeight,
+		stillWidth = 800,
 		menu,
 		children
 	}: {
@@ -23,6 +24,8 @@
 		fill?: boolean;
 		/** Предел высоты заглушки вне рамки, px */
 		maxHeight?: number;
+		/** Ширина статичного кадра-заглушки (px) */
+		stillWidth?: number;
 		/** Контекстное меню ролика: доступно и до загрузки */
 		menu?: Attachment<HTMLElement>;
 		children: Snippet;
@@ -39,7 +42,7 @@
 			? `${Math.floor(media.duration / 60)}:${String(Math.floor(media.duration % 60)).padStart(2, '0')}`
 			: ''
 	);
-	let stillUrl = $derived(getLeonardoUrl(media.uuid, { width: 800, format: 'jpg' }));
+	let stillUrl = $derived(getLeonardoUrl(media.uuid, { width: stillWidth, format: 'jpg' }));
 	let vars = $derived(
 		`--gate-ratio:${ratio};` +
 			(!fill && Number.isFinite(maxWidth) ? `--gate-max-w:${maxWidth}px;` : '') +

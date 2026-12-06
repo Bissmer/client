@@ -341,7 +341,7 @@ describe('SettingsScreen', () => {
 		expect(body).toContain('Блюр верхней панели');
 	});
 
-	it('рендерит раздел Лента и контент с рекомендациями и соло-ссылкой на фильтрацию', () => {
+	it('рендерит раздел Лента и контент с соло-ссылками на трафик и фильтрацию', () => {
 		const { body } = render(SettingsScreen, {
 			props: {
 				onclose: () => {},
@@ -351,9 +351,24 @@ describe('SettingsScreen', () => {
 
 		expect(body).not.toContain('Сортировать по моему рейтингу');
 		expect(body).toContain('Ширина медиа');
-		expect(body).toContain('Рекомендации под постом');
+		expect(body).toContain('Трафик и загрузка');
 		expect(body).toContain('Фильтрация и стоп-слова');
+		expect(body).not.toContain('data-setting-key="videoAutoplay"');
+	});
+
+	it('рендерит раздел Трафик и загрузка с экономией трафика, автозапуском и рекомендациями', () => {
+		const { body } = render(SettingsScreen, {
+			props: {
+				onclose: () => {},
+				page: 'traffic'
+			}
+		});
+
+		expect(body).toContain('Экономия трафика');
 		expect(body).toMatch(/Автозапуск медиа[\s\S]*?data-setting-key="videoAutoplay"[\s\S]*?data-setting-key="gifAutoplay"/);
+		expect(body).toContain('Анимированные аватарки');
+		expect(body).toContain('Ширина картинок в ленте');
+		expect(body).toContain('Рекомендации под постом');
 	});
 
 	it('разделяет страницы «Фильтрация» и «Чёрный список»', () => {

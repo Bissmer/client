@@ -190,7 +190,7 @@ describe('animatedAvatar', () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
 		vi.useRealTimers();
-		settings.patch({ animatedAvatars: 'all' });
+		settings.patch({ animatedAvatars: 'all', dataSaver: 'auto' });
 	});
 
 	it('возвращает undefined для статичных аватарок, при выключенной настройке и prefers-reduced-motion', () => {
@@ -204,6 +204,19 @@ describe('animatedAvatar', () => {
 		settings.patch({ animatedAvatars: 'all' });
 		reducedMotionMatch = true;
 		expect(animatedAvatar(ANIMATED_URL)).toBeUndefined();
+	});
+
+	it('при включённой экономии трафика переводит режим all в hover', () => {
+		settings.patch({ animatedAvatars: 'all', dataSaver: 'on' });
+		const node = createFakeNode();
+		const attach = animatedAvatar(ANIMATED_URL)!;
+		const destroy = attach(node)!;
+		expect(node.children).toHaveLength(0);
+
+		node.dispatch('pointerenter', { pointerType: 'mouse' });
+		vi.advanceTimersByTime(100);
+		expect(node.children).toHaveLength(1);
+		destroy();
 	});
 
 	it('в режиме hover дебаунсит наведение, игнорирует тач и освобождает видео при уходе', () => {
