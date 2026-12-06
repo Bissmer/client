@@ -51,6 +51,8 @@ export interface AppSettings {
 	commentVirtualization: CommentVirtualization;
 	/** Не показывать список комментариев под постом (форма и анализ обсуждения остаются) */
 	hideComments: boolean;
+	/** Анализ обсуждения нейросетью учитывает удалённые комментарии, текст которых восстановлен из архива */
+	analyzeDeletedComments: boolean;
 	/** Рекомендации под постом: 'auto' (подгружать сами), 'button' (по кнопке) */
 	recommendations: RecommendationsMode;
 	/** Вести локальную статистику (см. stats.svelte.ts) */
@@ -186,6 +188,7 @@ export const settings = persistedState<AppSettings>(
 		commentNesting: 'flatten',
 		commentVirtualization: 'auto',
 		hideComments: false,
+		analyzeDeletedComments: false,
 		recommendations: 'auto',
 		collectStats: true,
 		hideSeen: false,

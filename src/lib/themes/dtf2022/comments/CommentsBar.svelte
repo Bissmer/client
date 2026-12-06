@@ -1,12 +1,13 @@
 <script lang="ts">
 	import type { CommentTreeItem } from '$lib/api/types';
-	import { cachedCommentsSummary, summarizeComments } from '$lib/intelligence';
+	import { cachedCommentsSummary, hasRestoredComments, summarizeComments } from '$lib/intelligence';
 	import { intelligence } from '$lib/storage/intelligence.svelte';
 	import { settings } from '$lib/storage/settings.svelte';
 	import Summary from '../ui/Summary.svelte';
 
 	/**
 	 * Кнопки у формы комментария: анализ обсуждения нейросетью (по нажатию — карточка со сводкой загруженных комментариев)
+	 * с переключателем «учитывать удалённые» (есть, только если среди загруженных есть восстановленные из архива)
 	 * и скрытие списка комментариев. Скрытие — общая настройка `hideComments`, её читает список темы
 	 */
 	let { postId, sourceId, postTitle, comments }: { postId: number; sourceId: string; postTitle?: string; comments: CommentTreeItem[] } = $props();
@@ -15,6 +16,8 @@
 	const post = $derived({ id: postId, sourceId, title: postTitle });
 	let canAnalyze = $derived(intelligence.enabled && comments.length > 0);
 	let hidden = $derived(settings.value.hideComments);
+	let canDeleted = $derived(canAnalyze && hasRestoredComments(comments));
+	let deleted = $derived(canDeleted && settings.value.analyzeDeletedComments);
 </script>
 
 <div class="comments-bar">
@@ -25,6 +28,12 @@
 			</svg>
 			Анализ обсуждения
 		</button>
+	{/if}
+	{#if canDeleted}
+		<label class="comments-bar__pill comments-bar__check">
+			<input type="checkbox" bind:checked={() => settings.value.analyzeDeletedComments, (v) => settings.patch({ analyzeDeletedComments: v })} />
+			Учитывать удалённые
+		</label>
 	{/if}
 	<button type="button" class="comments-bar__pill" aria-pressed={hidden} onclick={() => settings.patch({ hideComments: !hidden })}>
 		<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -37,12 +46,15 @@
 </div>
 
 {#if canAnalyze && open}
-	<Summary
-		label="Анализ обсуждения"
-		cached={cachedCommentsSummary(post, comments)}
-		summarize={(options) => summarizeComments(post, comments, options)}
-		onclose={() => (open = false)}
-	/>
+	<!-- Переключили «удалённые» — карточка собирается заново: берёт готовую сводку для нового набора или пишет её -->
+	{#key deleted}
+		<Summary
+			label={deleted ? 'Анализ обсуждения с удалёнными' : 'Анализ обсуждения'}
+			cached={cachedCommentsSummary(post, comments, deleted)}
+			summarize={(options) => summarizeComments(post, comments, options, deleted)}
+			onclose={() => (open = false)}
+		/>
+	{/key}
 {/if}
 
 <style>
@@ -65,6 +77,11 @@
 		font-size: 14px;
 		font-weight: 500;
 		cursor: pointer;
+	}
+
+	.comments-bar__check input {
+		margin: 0;
+		accent-color: var(--color-blue, #3584e4);
 	}
 
 	.comments-bar__pill--accent {

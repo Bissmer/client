@@ -14,7 +14,7 @@ vi.hoisted(() => {
 
 import { intelligence } from '$lib/storage/intelligence.svelte';
 import { readRaw, writeRaw } from '$lib/storage/persisted.svelte';
-import { cachedSummary, commentsText, decide, embed, generate, listModels, postImages, postText, relativeScores, stripThinking, summarizePost } from './index';
+import { cachedSummary, commentsText, decide, hasRestoredComments, embed, generate, listModels, postImages, postText, relativeScores, stripThinking, summarizePost } from './index';
 
 /** Ответ потоком: куски режутся где попало, в том числе посреди строки */
 function stream(...chunks: string[]) {
@@ -384,6 +384,19 @@ describe('текст обсуждения', () => {
 			'Новость'
 		);
 		expect(text).toBe('Пост: Новость\n\nАня (+5): Первый абзац\n  Боря (−2): @Аня, нет\n  Гена: @Вова ага, верно\nЖеня: смотри и статья https://example.com/news');
+	});
+
+	it('удалённые с текстом из архива — только по просьбе, с пометкой и настоящим автором', () => {
+		const comments = [
+			node('Аня', 'Вопрос по теме', [
+				node('Удалено', '', [], { isRemoved: true, removedByModerator: true, restored: { content: 'Сам дурак, иди отсюда', author: { name: 'Боря' } } }),
+				node('Удалено', '', [], { isRemoved: true })
+			])
+		];
+		expect(hasRestoredComments(comments)).toBe(true);
+		expect(commentsText(comments)).toBe('Аня: Вопрос по теме');
+		expect(commentsText(comments, '', true)).toBe('Аня: Вопрос по теме\n  Боря [удалён модератором]: Сам дурак, иди отсюда');
+		expect(hasRestoredComments([node('Вова', 'текст')])).toBe(false);
 	});
 
 	it('в бюджет первыми идут оценённые комментарии вместе с предками, порядок дерева сохраняется', () => {

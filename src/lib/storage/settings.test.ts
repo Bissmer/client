@@ -43,6 +43,7 @@ describe('settings & shouldVirtualizeComments', () => {
 			proxies: JSON.parse(JSON.stringify(DEFAULT_PROXIES)),
 			commentNesting: 'flatten',
 			hideComments: false,
+			analyzeDeletedComments: false,
 			collectStats: true,
 			hideSeen: false,
 			hideSeenFeeds: {},

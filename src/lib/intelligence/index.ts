@@ -447,6 +447,8 @@ const COMMENTS_SUMMARY_PROMPT =
 	'4 — колкости регулярны; 5 — грубость заметна, но разговор ещё по существу; 6 — частые переходы на личности; 7 — оскорбления у многих участников; ' +
 	'8 — оскорбления преобладают над содержанием; 9 — травля или открытая ненависть; 10 — почти только ненависть, угрозы и травля. ' +
 	'Каждый вид оценивай так же: 0 — нет совсем, 1–3 — единичные случаи, 4–6 — заметная часть обсуждения, 7–10 — преобладает. ' +
+	'Пометка [удалён] или [удалён модератором] после имени — комментарий удалён, его текст восстановлен из архива: ' +
+	'учитывай его наравне с остальными, удалённые модератором особенно важны для оценки токсичности. ' +
 	'Учитывай рейтинг: заплюсованный токсичный комментарий показывает настрой многих и весит больше одиночного, заминусованный — меньше. ' +
 	'Мат сам по себе не токсичность, если никого не задевает; резкая, но аргументированная критика — тоже нет.';
 
@@ -468,7 +470,12 @@ const commentPlain = (raw: string) =>
 			.replace(/https?:\/\/\S+/g, (url) => (MEDIA_URL.test(url) ? '' : url))
 	);
 
-type CommentNode = Pick<Comment, 'id' | 'content' | 'isRemoved' | 'isIgnored' | 'reactions' | 'likes'> & { author: { name: string }; children: CommentNode[] };
+type CommentNode = Pick<Comment, 'id' | 'content' | 'isRemoved' | 'isIgnored' | 'removedByModerator' | 'reactions' | 'likes'> & {
+	author: { name: string };
+	/** Текст удалённого комментария из внешнего архива */
+	restored?: { content: string; author?: { name: string } };
+	children: CommentNode[];
+};
 
 /** Комментарий без смысла для пересказа: «+», «лол», одни смайлы */
 const isTrivial = (text: string) => text.replace(/[^\p{L}\p{N}]/gu, '').length < 4;
@@ -480,19 +487,32 @@ interface CommentLine {
 	parent: number;
 }
 
-/** Строки комментариев с текстом в порядке дерева; parent — индекс ближайшего предка со строкой (-1 — нет) */
-function commentLines(comments: CommentNode[]): CommentLine[] {
+/** Текст удалённого комментария, восстановленный из архива */
+const restoredText = (comment: CommentNode) => (comment.isRemoved && comment.restored?.content ? comment.restored.content : '');
+
+/** Среди комментариев есть удалённые с текстом из архива: только тогда есть смысл их учитывать */
+export function hasRestoredComments(comments: CommentNode[]): boolean {
+	return comments.some((comment) => !!restoredText(comment) || hasRestoredComments(comment.children));
+}
+
+/**
+ * Строки комментариев с текстом в порядке дерева; parent — индекс ближайшего предка со строкой (-1 — нет).
+ * deleted — брать удалённые, если их текст восстановлен из архива, с пометкой после имени
+ */
+function commentLines(comments: CommentNode[], deleted = false): CommentLine[] {
 	const lines: CommentLine[] = [];
 	const walk = (nodes: CommentNode[], depth: number, parent: number) => {
 		for (const comment of nodes) {
-			let text = comment.isRemoved || comment.isIgnored ? '' : commentPlain(comment.content ?? '').replace(/\s+/g, ' ').trim();
+			const raw = comment.isRemoved ? (deleted ? restoredText(comment) : '') : comment.isIgnored ? '' : comment.content;
+			let text = commentPlain(raw ?? '').replace(/\s+/g, ' ').trim();
 			if (isTrivial(text)) text = '';
 			if (text.length > MAX_COMMENT_TEXT) text = text.slice(0, MAX_COMMENT_TEXT).trimEnd() + '…';
 			let own = parent;
 			if (text) {
 				const score = scoreOf(comment);
 				const rating = score ? ` (${score > 0 ? '+' : '−'}${Math.abs(score)})` : '';
-				lines.push({ id: comment.id, line: `${'  '.repeat(depth)}${comment.author.name}${rating}: ${text}`, score, parent });
+				const name = comment.isRemoved ? `${comment.restored?.author?.name ?? comment.author.name} [удалён${comment.removedByModerator ? ' модератором' : ''}]` : comment.author.name;
+				lines.push({ id: comment.id, line: `${'  '.repeat(depth)}${name}${rating}: ${text}`, score, parent });
 				own = lines.length - 1;
 			}
 			walk(comment.children, text ? depth + 1 : depth, own);
@@ -505,10 +525,11 @@ function commentLines(comments: CommentNode[]): CommentLine[] {
 /**
  * Текст обсуждения для модели: заголовок, затем «Имя (рейтинг): текст», ответ — с отступом под своим комментарием.
  * В бюджет первыми идут самые оценённые комментарии (при любой сортировке) вместе со своими предками — без них ответ непонятен.
- * Удалённые, скрытые, пустяковые и комментарии из одних картинок, гифок и видео пропускаем: вложения (`media`) модели не уходят
+ * Скрытые, пустяковые и комментарии из одних картинок, гифок и видео пропускаем: вложения (`media`) модели не уходят.
+ * Удалённые — тоже, если не просили их учесть (deleted) и их текст не восстановлен из архива
  */
-export function commentsText(comments: CommentNode[], title = ''): string {
-	const lines = commentLines(comments);
+export function commentsText(comments: CommentNode[], title = '', deleted = false): string {
+	const lines = commentLines(comments, deleted);
 	const chosen = new Set<number>();
 	let length = 0;
 	const byScore = lines.map((_, i) => i).sort((a, b) => lines[b].score - lines[a].score || a - b);
@@ -526,7 +547,7 @@ export function commentsText(comments: CommentNode[], title = ''): string {
 }
 
 /** Подпись обсуждения для кэша: набор комментариев с текстом, без рейтингов — от каждого голоса сводка не устаревает */
-const commentsSignature = (comments: CommentNode[], title: string) => title + '\n' + commentLines(comments).map((item) => item.id).join(',');
+const commentsSignature = (comments: CommentNode[], title: string, deleted: boolean) => title + '\n' + commentLines(comments, deleted).map((item) => item.id).join(',');
 
 // ponytail: сводки живут в памяти до перезагрузки страницы. Рядом лежит текст, по которому сводку писали:
 // пост отредактировали или пришли новые комментарии — текст другой, и сводка пишется заново
@@ -561,14 +582,17 @@ export async function summarizePost(post: Pick<Post, 'id' | 'sourceId' | 'title'
 
 type CommentsPost = Pick<Post, 'id' | 'sourceId'> & { title?: string };
 
-/** Готовая сводка загруженных комментариев, если с тех пор не появилось новых */
-export function cachedCommentsSummary(post: CommentsPost, comments: CommentNode[]): string | undefined {
-	return cached(`comments:${summaryKey(post)}`, commentsSignature(comments, post.title ?? ''));
+// Сводки с удалёнными и без хранятся отдельно: переключение туда и обратно не пишет их заново
+const commentsKey = (post: CommentsPost, deleted: boolean) => `comments${deleted ? '+deleted' : ''}:${summaryKey(post)}`;
+
+/** Готовая сводка загруженных комментариев, если с тех пор не появилось новых; deleted — с удалёнными из архива */
+export function cachedCommentsSummary(post: CommentsPost, comments: CommentNode[], deleted = false): string | undefined {
+	return cached(commentsKey(post, deleted), commentsSignature(comments, post.title ?? '', deleted));
 }
 
-/** Сводка загруженных комментариев поста; с `onText` она приходит потоком */
-export async function summarizeComments(post: CommentsPost, comments: CommentNode[], options: SummaryOptions = {}): Promise<string> {
-	const text = commentsText(comments, post.title);
+/** Сводка загруженных комментариев поста; с `onText` она приходит потоком; deleted — с удалёнными из архива */
+export async function summarizeComments(post: CommentsPost, comments: CommentNode[], options: SummaryOptions = {}, deleted = false): Promise<string> {
+	const text = commentsText(comments, post.title, deleted);
 	if (!text) throw new Error('В комментариях нет текста');
-	return summarize(`comments:${summaryKey(post)}`, text, COMMENTS_SUMMARY_PROMPT, options, commentsSignature(comments, post.title ?? ''));
+	return summarize(commentsKey(post, deleted), text, COMMENTS_SUMMARY_PROMPT, options, commentsSignature(comments, post.title ?? '', deleted));
 }
