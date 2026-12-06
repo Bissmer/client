@@ -447,7 +447,7 @@ const COMMENTS_SUMMARY_PROMPT =
 	'4 — колкости регулярны; 5 — грубость заметна, но разговор ещё по существу; 6 — частые переходы на личности; 7 — оскорбления у многих участников; ' +
 	'8 — оскорбления преобладают над содержанием; 9 — травля или открытая ненависть; 10 — почти только ненависть, угрозы и травля. ' +
 	'Каждый вид оценивай так же: 0 — нет совсем, 1–3 — единичные случаи, 4–6 — заметная часть обсуждения, 7–10 — преобладает. ' +
-	'Пометка [удалён] или [удалён модератором] после имени — комментарий удалён, его текст восстановлен из архива: ' +
+	'Пометка [удалён], [удалён модератором] или [скрыт] после имени — комментарий удалён или скрыт на DTF, его текст восстановлен из архива: ' +
 	'учитывай его наравне с остальными, удалённые модератором особенно важны для оценки токсичности. ' +
 	'Учитывай рейтинг: заплюсованный токсичный комментарий показывает настрой многих и весит больше одиночного, заминусованный — меньше. ' +
 	'Мат сам по себе не токсичность, если никого не задевает; резкая, но аргументированная критика — тоже нет.';
@@ -487,8 +487,8 @@ interface CommentLine {
 	parent: number;
 }
 
-/** Текст удалённого комментария, восстановленный из архива */
-const restoredText = (comment: CommentNode) => (comment.isRemoved && comment.restored?.content ? comment.restored.content : '');
+/** Текст заглушки DTF (удалённый, скрытый баном, от замороженного аккаунта), восстановленный из архива */
+const restoredText = (comment: CommentNode) => comment.restored?.content ?? '';
 
 /** Среди комментариев есть удалённые с текстом из архива: только тогда есть смысл их учитывать */
 export function hasRestoredComments(comments: CommentNode[]): boolean {
@@ -497,13 +497,14 @@ export function hasRestoredComments(comments: CommentNode[]): boolean {
 
 /**
  * Строки комментариев с текстом в порядке дерева; parent — индекс ближайшего предка со строкой (-1 — нет).
- * deleted — брать удалённые, если их текст восстановлен из архива, с пометкой после имени
+ * deleted — брать удалённые и скрытые DTF комментарии, если их текст восстановлен из архива, с пометкой после имени
  */
 function commentLines(comments: CommentNode[], deleted = false): CommentLine[] {
 	const lines: CommentLine[] = [];
 	const walk = (nodes: CommentNode[], depth: number, parent: number) => {
 		for (const comment of nodes) {
-			const raw = comment.isRemoved ? (deleted ? restoredText(comment) : '') : comment.isIgnored ? '' : comment.content;
+			const fromArchive = deleted && !!restoredText(comment);
+			const raw = fromArchive ? restoredText(comment) : comment.isRemoved || comment.isIgnored || comment.restored ? '' : comment.content;
 			let text = commentPlain(raw ?? '').replace(/\s+/g, ' ').trim();
 			if (isTrivial(text)) text = '';
 			if (text.length > MAX_COMMENT_TEXT) text = text.slice(0, MAX_COMMENT_TEXT).trimEnd() + '…';
@@ -511,7 +512,8 @@ function commentLines(comments: CommentNode[], deleted = false): CommentLine[] {
 			if (text) {
 				const score = scoreOf(comment);
 				const rating = score ? ` (${score > 0 ? '+' : '−'}${Math.abs(score)})` : '';
-				const name = comment.isRemoved ? `${comment.restored?.author?.name ?? comment.author.name} [удалён${comment.removedByModerator ? ' модератором' : ''}]` : comment.author.name;
+				const mark = comment.removedByModerator ? 'удалён модератором' : comment.isRemoved ? 'удалён' : 'скрыт';
+				const name = fromArchive ? `${comment.restored?.author?.name ?? comment.author.name} [${mark}]` : comment.author.name;
 				lines.push({ id: comment.id, line: `${'  '.repeat(depth)}${name}${rating}: ${text}`, score, parent });
 				own = lines.length - 1;
 			}

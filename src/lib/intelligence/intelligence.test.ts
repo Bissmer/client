@@ -397,6 +397,11 @@ describe('текст обсуждения', () => {
 		expect(commentsText(comments)).toBe('Аня: Вопрос по теме');
 		expect(commentsText(comments, '', true)).toBe('Аня: Вопрос по теме\n  Боря [удалён модератором]: Сам дурак, иди отсюда');
 		expect(hasRestoredComments([node('Вова', 'текст')])).toBe(false);
+		// Скрытый баном автора тоже заглушка: восстанавливается так же, с пометкой «скрыт»
+		const hidden = [node('Гена', '', [], { isHiddenByBan: true, restored: { content: 'Текст из архива' } })];
+		expect(hasRestoredComments(hidden)).toBe(true);
+		expect(commentsText(hidden)).toBe('');
+		expect(commentsText(hidden, '', true)).toBe('Гена [скрыт]: Текст из архива');
 	});
 
 	it('в бюджет первыми идут оценённые комментарии вместе с предками, порядок дерева сохраняется', () => {
