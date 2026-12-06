@@ -119,6 +119,7 @@
 				role="radio"
 				aria-checked={isSelected}
 				disabled={needsApkUpdate || changing}
+				data-haptic
 				onclick={() => handleSelect(icon.id)}
 			>
 				<div class="icon-card__preview-wrap">
@@ -306,7 +307,7 @@
 		transition: background-color var(--duration-base);
 	}
 
-	.icon-card:not(:first-child) {
+	.icon-card:not(:first-of-type) {
 		border-top: 1px solid var(--st-separator);
 	}
 

@@ -322,7 +322,9 @@ describe('SettingsScreen', () => {
 			}
 		}).body;
 
-		expect(iosNative).not.toContain('Тактильный отклик');
+		expect(iosNative).toContain('Тактильный отклик');
+		expect(iosNative).toContain('Управление');
+		expect(iosNative).not.toContain('Управление на Android');
 		expect(iosNative).not.toContain('Поддержка Predictive Gesture');
 	});
 

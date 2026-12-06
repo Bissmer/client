@@ -113,6 +113,7 @@
 						<button
 							class={['switch-button', { active: active.feed === item.id }]}
 							aria-current={active.feed === item.id ? 'page' : undefined}
+							data-haptic
 							onpointerenter={() => prefetchFeed(item.id, feed.sortingOf(item.id))}
 							onfocus={() => prefetchFeed(item.id, feed.sortingOf(item.id))}
 							onclick={() => openFeedTab(item.id)}

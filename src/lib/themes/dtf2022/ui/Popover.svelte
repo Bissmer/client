@@ -110,6 +110,7 @@
 						aria-selected={item.value === selected}
 						title={item.hint}
 						tabindex="0"
+						data-haptic
 						onclick={(e) => select(item.value, e)}
 						onkeydown={clickOnKey}
 					>
@@ -238,7 +239,7 @@
 		outline: 0;
 	}
 
-	.popover-item:not(:last-child) {
+	.popover-item:not(:last-of-type) {
 		margin-bottom: 4px;
 	}
 

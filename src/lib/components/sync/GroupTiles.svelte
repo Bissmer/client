@@ -18,7 +18,7 @@
 
 <div class="tiles">
 	{#each items as item (item.id)}
-		<label class="tile">
+		<label class="tile" data-haptic>
 			<input
 				type="checkbox"
 				checked={!!selected[item.id]}

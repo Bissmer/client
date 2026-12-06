@@ -37,6 +37,7 @@
 	import { pwa } from '$lib/pwa.svelte';
 	import { push } from '$lib/push.svelte';
 	import { initCapacitor, syncBackHandler, updateStatusBar } from '$lib/capacitor';
+	import { setIosHapticsEnabled, startIosHaptics } from '$lib/haptics';
 	
 	import '../app.css';
 	import svgSpriteDefs from 'virtual:svg-sprite';
@@ -494,6 +495,7 @@
 
 	// Когда закрывать нечего и включён предиктивный жест, «Назад» достаётся системе: она сама показывает анимацию выхода на главный экран
 	$effect(() => syncBackHandler(settings.value.predictiveBack));
+	$effect(() => setIosHapticsEnabled(settings.value.haptics !== false));
 
 	/** Раз в сутки перечитывает манифесты источников; о каждой новой версии один раз сообщает тема */
 	const checkSourceUpdates = () => void sourceUpdates.check();
@@ -517,6 +519,7 @@
 		});
 		const stopTracking = startTracking(() => statsContext);
 		const stopAutoSync = startAutoSync();
+		const stopIosHaptics = startIosHaptics();
 		// Долго открытая вкладка или приложение не перезапускаются: об обновлениях спрашиваем и при возвращении
 		const onReturn = () => {
 			if (document.visibilityState === 'visible' && launched) checkSourceUpdates();
@@ -561,6 +564,7 @@
 			notifications.clear();
 			stopTracking();
 			stopAutoSync();
+			stopIosHaptics();
 			document.removeEventListener('visibilitychange', onReturn);
 			stopPendingScroll();
 			(window.cancelIdleCallback ?? clearTimeout)(idle);

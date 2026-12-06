@@ -50,7 +50,7 @@ const SAMPLE_FIELDS: SettingField[] = [
 		type: 'toggle',
 		title: 'Тактильный отклик (вибрация)',
 		default: true,
-		platform: 'android'
+		platform: ['android', 'ios']
 	},
 	{
 		key: 'predictiveBack',
@@ -157,7 +157,7 @@ describe('settingsSearch', () => {
 			visibility: { device: 'mobile', touch: true, platform: 'ios', native: true },
 			hasGestures: true
 		});
-		expect(searchSettings(iosIndex, 'вибрация').some((m) => m.item.id === 'app:haptics')).toBe(false);
+		expect(searchSettings(iosIndex, 'вибрация').some((m) => m.item.id === 'app:haptics')).toBe(true);
 		expect(searchSettings(iosIndex, 'predictive')).toHaveLength(0);
 	});
 

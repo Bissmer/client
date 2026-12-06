@@ -146,13 +146,14 @@
 
 <ReactionPopup {reactions} {onreact} {onopenchange}>
 	{#if href}
-		<a {href} class={className} title={resolvedTitle} aria-label={ariaLabel} {onclick}>{@render content()}</a>
+		<a {href} class={className} title={resolvedTitle} aria-label={ariaLabel} data-haptic {onclick}>{@render content()}</a>
 	{:else}
 		<button
 			class={className}
 			title={resolvedTitle}
 			aria-label={ariaLabel}
 			aria-pressed={TOGGLES.has(kind) ? isVoteActive : undefined}
+			data-haptic
 			onclick={handleClick}
 			onmouseleave={() => (pressed = false)}
 		>

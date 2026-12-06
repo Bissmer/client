@@ -68,7 +68,7 @@
 <nav class="mobile-bar-container" aria-label="Навигация">
 	<div class="mobile-bar">
 		<div class="mobile-bar__link-wrapper">
-			<a href={resolve('/')} class={['mobile-bar__link', { 'mobile-bar__link--is-active': feedOpen }]} aria-label="Главная" onclick={handleFeed}>
+			<a href={resolve('/')} class={['mobile-bar__link', { 'mobile-bar__link--is-active': feedOpen }]} aria-label="Главная" data-haptic onclick={handleFeed}>
 				<svg height="28" width="28" class="icon" aria-hidden="true">
 					<use href="#v_home"></use>
 				</svg>
@@ -76,7 +76,7 @@
 		</div>
 		<!-- TODO: мессенджер у DTF по подписке, на аккаунте без неё его запросы не снять -->
 		<div class="mobile-bar__link-wrapper">
-			<a href={resolve('/messages')} class={['mobile-bar__link', { 'mobile-bar__link--is-active': messagesOpen }]} aria-label="Сообщения" onclick={handleMessages}>
+			<a href={resolve('/messages')} class={['mobile-bar__link', { 'mobile-bar__link--is-active': messagesOpen }]} aria-label="Сообщения" data-haptic onclick={handleMessages}>
 				<svg height="28" width="28" class="icon" aria-hidden="true">
 					<use href="#v_messenger"></use>
 				</svg>
@@ -84,7 +84,7 @@
 		</div>
 		<div class="mobile-bar__link-wrapper">
 			<!-- На мобильном вместо попапа — страница уведомлений -->
-			<a href={resolve('/notifications')} class={['mobile-bar__link mobile-bar__notifications', { 'mobile-bar__link--is-active': notificationsOpen }]} aria-label="Уведомления" onclick={handleNotifications}>
+			<a href={resolve('/notifications')} class={['mobile-bar__link mobile-bar__notifications', { 'mobile-bar__link--is-active': notificationsOpen }]} aria-label="Уведомления" data-haptic onclick={handleNotifications}>
 				<svg height="28" width="28" class="icon" aria-hidden="true">
 					<use href="#v_bell"></use>
 				</svg>
@@ -94,7 +94,7 @@
 			</a>
 		</div>
 		<div>
-			<button class="mobile-bar__link" aria-label={hasAccountPage ? 'Аккаунт' : authStorage.isAuthenticated ? 'Настройки' : 'Войти'} onclick={openAccount}>
+			<button class="mobile-bar__link" aria-label={hasAccountPage ? 'Аккаунт' : authStorage.isAuthenticated ? 'Настройки' : 'Войти'} data-haptic onclick={openAccount}>
 				<!-- Как у DTF 2023: вошедшему — аватарка, гостю — значок входа; на открытой странице аккаунта — подсветка -->
 				{#if avatarUrl}
 					<span class={['mobile-bar__profile-avatar', { 'mobile-bar__profile-avatar--is-active': accountOpen }]} style:background-image={cssUrl(avatarUrl)} {@attach animatedAvatar(avatarUrl)}></span>

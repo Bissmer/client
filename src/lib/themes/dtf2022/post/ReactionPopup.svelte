@@ -212,6 +212,7 @@
 							title={reactionAsset(item.id)?.name ?? `Реакция #${item.id}`}
 							aria-pressed={isActive}
 							aria-disabled={!REACTIONS[item.id]}
+							data-haptic
 							onclick={() => { if (REACTIONS[item.id]) pick(item.id); }}
 						>
 							<ReactionIcon id={item.id} size={18} />

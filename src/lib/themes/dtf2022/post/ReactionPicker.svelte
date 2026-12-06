@@ -67,7 +67,7 @@
 	{#each ids as id (id)}
 		{@const label = reactionAsset(id)?.name ?? `Реакция #${id}`}
 		<button type="button" class="reaction-choice" aria-pressed={id === active} aria-disabled={!REACTIONS[id]}
-			aria-label={label} title={label} onclick={() => { if (REACTIONS[id]) onpick(id); }}>
+			aria-label={label} title={label} data-haptic onclick={() => { if (REACTIONS[id]) onpick(id); }}>
 			<ReactionIcon {id} size={24} {lazy} />
 		</button>
 	{/each}
@@ -84,13 +84,13 @@
 		<div class="reaction-picker__divider" role="separator"></div>
 		<div class="reaction-picker__tabs" role="group" aria-label="Категории реакций" {@attach horizontalWheel}>
 			<button type="button" aria-label="Поиск реакций" title="Поиск реакций" aria-pressed={tab === 'search'}
-				onclick={() => selectTab('search')}>
+				data-haptic onclick={() => selectTab('search')}>
 				<svg class="icon" width="16" height="16" aria-hidden="true"><use href="#v_search"></use></svg>
 			</button>
-			<button type="button" aria-pressed={tab === 'classic'} onclick={() => selectTab('classic')}>Классические</button>
-			<button type="button" aria-pressed={tab === 'popular'} onclick={() => selectTab('popular')}>Популярные</button>
+			<button type="button" aria-pressed={tab === 'classic'} data-haptic onclick={() => selectTab('classic')}>Классические</button>
+			<button type="button" aria-pressed={tab === 'popular'} data-haptic onclick={() => selectTab('popular')}>Популярные</button>
 			{#each categories as category (category.id)}
-				<button type="button" aria-pressed={tab === category.id} onclick={() => selectTab(category.id)}>{category.title}</button>
+				<button type="button" aria-pressed={tab === category.id} data-haptic onclick={() => selectTab(category.id)}>{category.title}</button>
 			{/each}
 		</div>
 		{#if tab === 'search'}

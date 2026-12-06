@@ -70,7 +70,7 @@
 </script>
 
 {#snippet settingsRow()}
-	<a class="list row" href={resolve('/settings')} onclick={(e) => tap(() => openSettings(e))}>
+	<a class="list row" href={resolve('/settings')} data-haptic onclick={(e) => tap(() => openSettings(e))}>
 		<span class="row__icon"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#v_gear"></use></svg></span>
 		<span class="row__label">Настройки</span>
 		<svg class="icon row__end" width="16" height="16" aria-hidden="true"><use href="#v_chevron_right"></use></svg>
@@ -101,13 +101,13 @@
 					<div class="hero__cover-blur" style:background-image={cssUrl(user.avatarUrl)}></div>
 				{/if}
 				<!-- Только раздел профиля, без бокового меню настроек -->
-				<a class="edit-button" href="{resolve('/settings')}?page=account" onclick={editProfile} aria-label="Редактировать профиль">
+				<a class="edit-button" href="{resolve('/settings')}?page=account" data-haptic onclick={editProfile} aria-label="Редактировать профиль">
 					<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#v_pencil"></use></svg>
 				</a>
 			</div>
 
 			<div class="hero__body">
-				<a class="hero__avatar" href={resolve(getProfilePath(user.id) as any)} onclick={openMe} aria-label="Мой профиль" {@attach animatedAvatar(avatarUrl, true)}>
+				<a class="hero__avatar" href={resolve(getProfilePath(user.id) as any)} data-haptic onclick={openMe} aria-label="Мой профиль" {@attach animatedAvatar(avatarUrl, true)}>
 					{#if avatarUrl}
 						<img src={avatarUrl} alt="" />
 					{/if}
@@ -130,10 +130,10 @@
 				</div>
 
 				<div class="hero__actions">
-					<a class="action action--primary" href={resolve(getProfilePath(user.id) as any)} onclick={openMe}>
+					<a class="action action--primary" href={resolve(getProfilePath(user.id) as any)} data-haptic onclick={openMe}>
 						Мой профиль
 					</a>
-					<button type="button" class="action" onclick={() => tap(startWriting)}>
+					<button type="button" class="action" data-haptic onclick={() => tap(startWriting)}>
 						<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#v_pencil"></use></svg>
 						Написать
 					</button>
@@ -142,17 +142,17 @@
 		</section>
 
 		<nav class="list" aria-label="Мои материалы">
-			<a class="row" href={resolve('/drafts')} onclick={(e) => tap(() => openDrafts(e))}>
+			<a class="row" href={resolve('/drafts')} data-haptic onclick={(e) => tap(() => openDrafts(e))}>
 				<span class="row__icon"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#v_pen"></use></svg></span>
 				<span class="row__label">Черновики</span>
 				<svg class="icon row__end" width="16" height="16" aria-hidden="true"><use href="#v_chevron_right"></use></svg>
 			</a>
-			<a class="row" href={resolve('/bookmarks')} onclick={(e) => tap(() => openBookmarks(e))}>
+			<a class="row" href={resolve('/bookmarks')} data-haptic onclick={(e) => tap(() => openBookmarks(e))}>
 				<span class="row__icon"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#v_bookmark"></use></svg></span>
 				<span class="row__label">Закладки</span>
 				<svg class="icon row__end" width="16" height="16" aria-hidden="true"><use href="#v_chevron_right"></use></svg>
 			</a>
-			<a class="row" href={donationAccount.href} target="_blank" rel="noopener noreferrer" onclick={() => haptics.tick()}>
+			<a class="row" href={donationAccount.href} target="_blank" rel="noopener noreferrer" data-haptic onclick={() => haptics.tick()}>
 				<span class="row__icon"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#v_rouble"></use></svg></span>
 				<span class="row__label">Донаты</span>
 				{#if donationsSub}
@@ -164,7 +164,7 @@
 
 		{@render settingsRow()}
 
-		<button type="button" class="logout" onclick={() => tap(() => (confirmLogout = true))}>
+		<button type="button" class="logout" data-haptic onclick={() => tap(() => (confirmLogout = true))}>
 			<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#v_logout"></use></svg>
 			Выйти из аккаунта
 		</button>

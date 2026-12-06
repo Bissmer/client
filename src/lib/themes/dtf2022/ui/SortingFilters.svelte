@@ -33,7 +33,7 @@
 		align="left"
 		{label}
 	>
-		<button type="button" class="sorting-filters__button" aria-expanded={open} onclick={() => (open = !open)}>
+		<button type="button" class="sorting-filters__button" aria-expanded={open} data-haptic onclick={() => (open = !open)}>
 			<span>{activeLabel}</span>
 			<span class="sorting-filters__toggler">
 				<svg class="icon" width="16" height="16" aria-hidden="true">

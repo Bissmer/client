@@ -1,7 +1,7 @@
 import { activeTheme, themes } from '$lib/themes/index.svelte';
 import { activeThemeSettings } from '$lib/themes/settings.svelte';
 import { paletteSelection } from '$lib/themes/palette';
-import { EXPERIMENTAL, isFieldVisible, pickVisibility } from '$lib/themes/types';
+import { EXPERIMENTAL, getCurrentPlatform, isFieldVisible, pickVisibility } from '$lib/themes/types';
 import type { ChoiceField, SettingField, SettingValue, SettingVisibility, ToggleField, VisibilityContext } from '$lib/themes/types';
 import {
 	DEFAULT_THEME,
@@ -318,7 +318,7 @@ const hapticsField: ToggleField = {
 	type: 'toggle',
 	title: 'Тактильный отклик',
 	description: 'Таптик или вибрация при различных действиях',
-	platform: 'android',
+	platform: ['android', 'ios'],
 	default: true
 };
 
@@ -613,7 +613,7 @@ export function buildDeclarativePages(
 				},
 				{
 					id: 'android',
-					title: 'Управление на Android',
+					title: (visibility.platform ?? getCurrentPlatform()) === 'ios' ? 'Управление' : 'Управление на Android',
 					entries: [
 						{
 							field: hapticsField,

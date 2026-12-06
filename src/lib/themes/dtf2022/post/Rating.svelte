@@ -123,6 +123,7 @@
 		title={label}
 		aria-label={label}
 		aria-pressed={active}
+		data-haptic
 		onclick={() => vote(sign)}
 	>
 		<svg class={['icon', { 'icon--hidden': arrow?.vote === sign }]} aria-hidden="true">

@@ -211,6 +211,7 @@
 				href={item.href}
 				target={item.target}
 				rel={item.rel}
+				data-haptic
 				onclick={() => activateItem(item, state, false)}
 			>
 				{@render itemContent(item, reserveIcon)}
@@ -221,6 +222,7 @@
 				class={[itemClass, { 'context-menu__item--danger': item.danger }]}
 				role={keyboardMode ? 'menuitem' : undefined}
 				disabled={item.disabled}
+				data-haptic
 				onclick={(e) => activateItem(item, state, keyboardMode && e.detail === 0)}
 			>
 				{@render itemContent(item, reserveIcon)}

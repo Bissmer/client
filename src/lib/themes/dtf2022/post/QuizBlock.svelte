@@ -62,7 +62,7 @@
 			{@const result = results?.items[id]}
 			<div class={['quiz__item', { 'quiz__item--winner': result?.isWinner && total > 0, 'quiz__item--mine': userVoted === id }]}>
 				{#if mode === 'initial' && canVote}
-					<button class="quiz__item__label quiz__item__label--vote" onclick={() => vote(id)}>{@html sanitizeHtml(label)}</button>
+					<button class="quiz__item__label quiz__item__label--vote" data-haptic onclick={() => vote(id)}>{@html sanitizeHtml(label)}</button>
 				{:else}
 					<div class="quiz__item__label">
 						{@html sanitizeHtml(label)}
@@ -78,11 +78,11 @@
 
 		<div class="quiz__panel">
 			{#if mode === 'voted'}
-				<button class="quiz__button" onclick={() => vote()}>Отменить голос</button>
+				<button class="quiz__button" data-haptic onclick={() => vote()}>Отменить голос</button>
 			{:else if mode === 'revealed'}
-				<button class="quiz__button" onclick={() => (revealed = false)}>Скрыть результаты</button>
+				<button class="quiz__button" data-haptic onclick={() => (revealed = false)}>Скрыть результаты</button>
 			{:else if results && total > 0}
-				<button class="quiz__button" onclick={() => (revealed = true)}>Показать результаты</button>
+				<button class="quiz__button" data-haptic onclick={() => (revealed = true)}>Показать результаты</button>
 			{/if}
 			{#if total > 0}
 				<span class="quiz__label">{formatNumber(total)} {plural(total, ['голос', 'голоса', 'голосов'])}</span>

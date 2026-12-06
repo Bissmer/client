@@ -7,6 +7,14 @@ import type { HapticSignal, HapticsEngine } from './types';
 export type { HapticType, HapticSignal, HapticsEngine } from './types';
 export { HAPTIC_PATTERNS, canVibrateWeb, triggerWebHaptic, webHaptics } from './web';
 export { triggerNativeHaptic, nativeHaptics } from './native';
+export {
+	canUseIosSwitchHaptics,
+	attachIosOverlay,
+	detachIosOverlay,
+	setIosHapticsEnabled,
+	startIosHaptics,
+	hapticOverlay
+} from './ios';
 
 /**
  * Единая точка приёма сигнала тактильного отклика.
