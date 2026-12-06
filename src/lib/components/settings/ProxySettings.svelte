@@ -184,7 +184,11 @@
 							}}
 						>
 							<input
-								type="url"
+								type="text"
+								inputmode="url"
+								autocapitalize="none"
+								autocorrect="off"
+								spellcheck="false"
 								class="field-input url-edit-input"
 								bind:value={editUrlValue}
 								placeholder="https://..."
@@ -367,7 +371,11 @@
 
 				<div class="add-form__fields">
 					<input
-						type="url"
+						type="text"
+						inputmode="url"
+						autocapitalize="none"
+						autocorrect="off"
+						spellcheck="false"
 						class="field-input"
 						placeholder="https://my-proxy.workers.dev"
 						bind:value={customUrl}

@@ -426,7 +426,11 @@
 								</p>
 							{/if}
 							<Input
-								type="url"
+								type="text"
+								inputmode="url"
+								autocapitalize="none"
+								autocorrect="off"
+								spellcheck="false"
 								placeholder="https://my-proxy.workers.dev"
 								name="custom-proxy-url"
 								bind:value={customUrlInput}
