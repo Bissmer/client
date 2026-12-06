@@ -42,6 +42,7 @@ describe('auth & proxy failover', () => {
 				}
 			],
 			commentNesting: 'flatten',
+			hideComments: false,
 			collectStats: true,
 			hideSeen: false,
 			hideSeenFeeds: {},

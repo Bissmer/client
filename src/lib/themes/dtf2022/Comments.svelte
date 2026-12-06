@@ -19,7 +19,8 @@
 	import { bindCommentsView } from './comments/commentsView.svelte';
 	import { VirtualRows } from './comments/virtualRows.svelte';
 	import { reactionSettings } from '$lib/storage/reactions.svelte';
-	import CommentsSummary from './comments/CommentsSummary.svelte';
+	import CommentsBar from './comments/CommentsBar.svelte';
+	import { settings } from '$lib/storage/settings.svelte';
 
 	let {
 		postId,
@@ -103,6 +104,8 @@
 	let sending = $state(false);
 	let sendError = $state('');
 	let sortingOpen = $state(false);
+	/** Список скрыт кнопкой у формы; переход к конкретному комментарию (уведомление, ссылка) его всё равно показывает */
+	let listHidden = $derived(settings.value.hideComments && focusCommentId === undefined);
 	/** Подсветка ветки: линия line у подряд идущих комментариев from..to */
 	let highlight = $state<{ line: number; from: number; to: number } | null>(null);
 
@@ -282,14 +285,15 @@
 			{/if}
 		</div>
 
-		<CommentsSummary {postId} {sourceId} {postTitle} comments={logic.comments} />
+		<CommentsBar {postId} {sourceId} {postTitle} comments={logic.comments} />
 
-		<CommentFocusBanner {focus} />
+		{#if !listHidden}
+			<CommentFocusBanner {focus} />
 
-		{#if logic.comments.length === 0 && logic.loading}
-			<div class="comments-status"><Preloader /></div>
-		{:else if logic.comments.length === 0 && !logic.error && focus.status !== 'waiting'}
-			<p class="comments-status">Комментариев пока нет</p>
+			{#if logic.comments.length === 0 && logic.loading}
+				<div class="comments-status"><Preloader /></div>
+			{:else if logic.comments.length === 0 && !logic.error && focus.status !== 'waiting'}
+				<p class="comments-status">Комментариев пока нет</p>
 		{/if}
 
 		<div class="comments-list" style:--rows-above="{virtual.padTop}px" style:--rows-below="{virtual.padBottom}px" {@attach virtual.attach}>
@@ -326,6 +330,7 @@
 				<Preloader />
 			{/if}
 		</div>
+		{/if}
 	</div>
 </section>
 

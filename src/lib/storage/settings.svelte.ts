@@ -49,6 +49,8 @@ export interface AppSettings {
 	commentNesting: NestingMode;
 	/** Окно строк в списке комментариев: в DOM только строки около экрана */
 	commentVirtualization: CommentVirtualization;
+	/** Не показывать список комментариев под постом (форма и анализ обсуждения остаются) */
+	hideComments: boolean;
 	/** Рекомендации под постом: 'auto' (подгружать сами), 'button' (по кнопке) */
 	recommendations: RecommendationsMode;
 	/** Вести локальную статистику (см. stats.svelte.ts) */
@@ -183,6 +185,7 @@ export const settings = persistedState<AppSettings>(
 		proxies: DEFAULT_PROXIES,
 		commentNesting: 'flatten',
 		commentVirtualization: 'auto',
+		hideComments: false,
 		recommendations: 'auto',
 		collectStats: true,
 		hideSeen: false,

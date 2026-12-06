@@ -42,6 +42,7 @@ describe('settings & shouldVirtualizeComments', () => {
 			theme: 'dtf2022',
 			proxies: JSON.parse(JSON.stringify(DEFAULT_PROXIES)),
 			commentNesting: 'flatten',
+			hideComments: false,
 			collectStats: true,
 			hideSeen: false,
 			hideSeenFeeds: {},
