@@ -27,7 +27,12 @@
 				const saved = JSON.parse(localStorage.getItem('redtf:setup:completed'));
 				// Кто уже прошёл приветствие, видит короткую заставку: знак re:d наливается цветом, пока грузится приложение
 				if (saved?.v === 1 && saved.d === true) {
-					document.documentElement.dataset.splash = 'quick';
+					// В нативной оболочке и установленном PWA своя системная заставка: вторую не показываем
+					const standalone = window.Capacitor?.isNativePlatform?.() === true
+						|| navigator.standalone === true
+						|| matchMedia('(display-mode: standalone)').matches
+						|| matchMedia('(display-mode: window-controls-overlay)').matches;
+					document.documentElement.dataset.splash = standalone ? 'none' : 'quick';
 					// Заливка знака каждый раз своя
 					document.documentElement.dataset.splashFill = ['sweep', 'drop', 'ripple', 'outline'][Math.floor(Math.random() * 4)];
 				}
@@ -251,6 +256,7 @@
 			 * Если загрузка дольше заливки, знак мерно дышит; когда всё готово, $lib/splash.ts ускоряет
 			 * недоигранную заливку, а затем лента проступает из размытия.
 			 */
+			html[data-splash='none'] #splash { display: none; }
 			html[data-splash='quick'] #splash .splash-logo,
 			html:not([data-splash='quick']) #splash .splash-mark { display: none; }
 			html[data-splash='quick'] #splash .splash-bg { background: var(--app-background, rgb(var(--paper))); }

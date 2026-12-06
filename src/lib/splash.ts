@@ -13,6 +13,12 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 /** Через столько от начала загрузки страницы заставка предлагает не ждать */
 const HINT_AFTER = 7500;
 
+/** Заставка отключена: в нативной оболочке и установленном PWA есть системная (решает ранний скрипт app.html) */
+export const splashDisabled = () => document.documentElement.dataset.splash === 'none';
+
+/** Убрать заставку сразу, без растворения */
+export const dropSplash = () => splash()?.remove();
+
 /** Минимальное время показа прошло */
 export const introDone = () => wait(MIN_SHOW - performance.now());
 

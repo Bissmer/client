@@ -18,7 +18,7 @@
 	import ContextMenu from '$lib/components/ContextMenu.svelte';
 	import { coldLayers, layerHiding, openDtfUrl, overlayReuser, preloadLightbox } from '$lib/navigation';
 	import ModalShell from '$lib/components/overlays/ModalShell.svelte';
-	import { dotsAtRest, hideSplash, holdSplash, introDone, showWelcomeBackdrop } from '$lib/splash';
+	import { dotsAtRest, dropSplash, hideSplash, holdSplash, introDone, showWelcomeBackdrop, splashDisabled } from '$lib/splash';
 	import { assetsReady, nextPaint, pageReady } from '$lib/ready';
 	import { lockScroll } from '$lib/scrollLock';
 	import { watchUserScroll } from '$lib/watchUserScroll';
@@ -525,10 +525,18 @@
 
 		// Заставка из app.html: тем, кто здесь впервые, она переходит в приветствие, остальным растворяется в готовую страницу
 		const welcomeImport = setupCompleted.value ? undefined : import('$lib/components/Welcome.svelte');
+		// Ядро интерфейса: шапка, раскладка и панель экрана. Данных DTF повторная заставка не ждёт
+		const coreReady = () => Promise.all(['Header', 'MainLayout', 'ScreenBar'].map((name) => preloadThemeComponent(activeTheme.chain, name))).then(nextPaint);
 		(async () => {
+			if (splashDisabled()) {
+				dropSplash();
+				return onLaunched();
+			}
 			if (welcomeImport) await introDone();
 			// Если нужен выбор прокси, сначала показываем его: запросы приложения могут ждать ответа.
-			const ready = proxyChangeNotice.items ? nextPaint()
+			// Первый вход ждёт ещё и готовую ленту (или окно), повторный — только ядро
+			const ready = !welcomeImport ? coreReady()
+				: proxyChangeNotice.items ? nextPaint()
 				: startupModal ? startupModalReady.then(nextPaint)
 				: page.route.id === '/' ? pageReady() : nextPaint();
 			await holdSplash(ready);
