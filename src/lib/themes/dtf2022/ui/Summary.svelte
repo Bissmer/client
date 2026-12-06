@@ -35,7 +35,8 @@
 	let animated = $derived(Boolean(activeTheme.motion?.grow) && !reducedMotion());
 	const motion = () => ({ duration: animated ? 260 : 0, easing: cubicOut });
 
-	// Строки ответа: «• пункт» — пункт списка, остальное — абзац. Жирный из Markdown модели всё же иногда пишут
+	// Строки ответа: «• пункт» — пункт списка, «Метка: N/10 — пояснение» — оценка по шкале, остальное — абзац.
+	// Жирный из Markdown модели всё же иногда пишут
 	let lines = $derived(
 		text
 			.replace(/\*\*|__/g, '')
@@ -43,8 +44,10 @@
 			.map((line) => line.trim())
 			.filter(Boolean)
 			.map((line) => {
+				const scale = line.match(/^[•*\-–]?\s*([^:•]{3,24}):\s*(\d{1,2})\s*\/\s*10\b\s*[—–-]?\s*(.*)$/);
+				if (scale && Number(scale[2]) <= 10) return { item: false, text: scale[3], scale: { label: scale[1], value: Number(scale[2]) } };
 				const item = line.match(/^[•*\-–]\s+(.*)/);
-				return { item: Boolean(item), text: item ? item[1] : line };
+				return { item: Boolean(item), text: item ? item[1] : line, scale: undefined };
 			})
 	);
 
@@ -105,9 +108,21 @@
 				</div>
 			{:else}
 				{#each lines as line, i (i)}
-					<p class={['summary__line', { 'summary__line--item': line.item }]} in:fade={motion()}>
-						{line.text}{#if writing && i === lines.length - 1}<span class="summary__caret" aria-hidden="true"></span>{/if}
-					</p>
+					{#if line.scale}
+						{@const level = line.scale.value <= 2 ? 'low' : line.scale.value <= 5 ? 'mid' : line.scale.value <= 8 ? 'high' : 'max'}
+						<div class="summary__scale summary__scale--{level}" in:fade={motion()}>
+							<span class="summary__scale-label">{line.scale.label}</span>
+							<span class="summary__scale-bar" role="meter" aria-label={line.scale.label} aria-valuemin={0} aria-valuemax={10} aria-valuenow={line.scale.value}>
+								<span style:width="{line.scale.value * 10}%"></span>
+							</span>
+							<span class="summary__scale-value">{line.scale.value}/10</span>
+							{#if line.text}<span class="summary__scale-text">{line.text}</span>{/if}
+						</div>
+					{:else}
+						<p class={['summary__line', { 'summary__line--item': line.item }]} in:fade={motion()}>
+							{line.text}{#if writing && i === lines.length - 1}<span class="summary__caret" aria-hidden="true"></span>{/if}
+						</p>
+					{/if}
 				{/each}
 				{#if !writing}
 					<p class="summary__note" in:fade={motion()}>Пересказ нейросети, она может ошибаться</p>
@@ -231,6 +246,62 @@
 		height: 5px;
 		border-radius: 50%;
 		background: var(--color-blue, #3584e4);
+	}
+
+	/* Оценка по шкале: метка, полоса, число и пояснение */
+	.summary__scale {
+		--scale-color: var(--color-positive, #2ec27e);
+		display: grid;
+		grid-template-columns: auto minmax(60px, 1fr) auto;
+		align-items: center;
+		gap: 4px 10px;
+		margin-top: 12px;
+		padding: 10px 12px;
+		border-radius: 10px;
+		background: color-mix(in srgb, var(--scale-color) 10%, transparent);
+		font-size: 14px;
+		line-height: 20px;
+	}
+
+	.summary__scale--mid {
+		--scale-color: #e5a50a;
+	}
+
+	.summary__scale--high {
+		--scale-color: #e66100;
+	}
+
+	.summary__scale--max {
+		--scale-color: var(--color-negative, #c01c28);
+	}
+
+	.summary__scale-label {
+		font-weight: 600;
+	}
+
+	.summary__scale-bar {
+		height: 6px;
+		border-radius: 3px;
+		background: color-mix(in srgb, var(--scale-color) 20%, transparent);
+		overflow: hidden;
+	}
+
+	.summary__scale-bar span {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--scale-color);
+	}
+
+	.summary__scale-value {
+		color: var(--scale-color);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.summary__scale-text {
+		grid-column: 1 / -1;
+		color: var(--text-muted);
 	}
 
 	.summary__caret {
