@@ -68,7 +68,7 @@
 		{@const label = reactionAsset(id)?.name ?? `Реакция #${id}`}
 		<button type="button" class="reaction-choice" aria-pressed={id === active} aria-disabled={!REACTIONS[id]}
 			aria-label={label} title={label} data-haptic onclick={() => { if (REACTIONS[id]) onpick(id); }}>
-			<ReactionIcon {id} size={24} {lazy} />
+			<ReactionIcon {id} size={24} {lazy} deferAnimation />
 		</button>
 	{/each}
 {/snippet}

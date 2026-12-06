@@ -17,6 +17,7 @@ export type ClientBadgesMode = 'all' | 'redtf_only' | 'none';
 export type MobileBadgesPosition = 'author' | 'date';
 export type PlusBadgesMode = 'classic' | 'custom';
 export type AnimatedAvatarsMode = 'all' | 'hover' | 'off';
+export type AnimatedReactionsMode = 'auto' | 'always' | 'hover' | 'off';
 export type RestoreScope = 'all' | 'moderator';
 export type RemarkView = 'text' | 'plain' | 'dot' | 'off';
 export type MediaAutoplay = 'always' | 'auto' | 'off';
@@ -85,6 +86,8 @@ export interface AppSettings {
 	feedImageWidth: FeedImageWidth;
 	/** Режим воспроизведения анимированных аватарок: 'all' (везде), 'hover' (профиль и наведение), 'off' (выкл) */
 	animatedAvatars: AnimatedAvatarsMode;
+	/** Анимированные реакции каталога DTF: 'auto' (в постах, кроме экономии), 'always', 'hover', 'off' */
+	animatedReactions: AnimatedReactionsMode;
 	/** Видео (ролики со звуком) в постах и комментариях: грузить сразу или по нажатию на превью */
 	videoAutoplay: MediaAutoplay;
 	/** GIF (ролики без звука) в постах и комментариях: грузить сразу или по нажатию на превью */
@@ -206,6 +209,7 @@ export const settings = persistedState<AppSettings>(
 		dataSaver: 'auto',
 		feedImageWidth: 'auto',
 		animatedAvatars: 'all',
+		animatedReactions: 'auto',
 		videoAutoplay: 'auto',
 		gifAutoplay: 'auto',
 		feedMediaClick: 'post',

@@ -56,6 +56,7 @@ describe('settings & shouldVirtualizeComments', () => {
 			dataSaver: 'auto',
 			feedImageWidth: 'auto',
 			animatedAvatars: 'all',
+			animatedReactions: 'auto',
 			videoAutoplay: 'auto',
 			gifAutoplay: 'auto',
 			feedMediaClick: 'post',

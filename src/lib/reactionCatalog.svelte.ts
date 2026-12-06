@@ -17,9 +17,13 @@ export const reactionCatalog = {
 	}
 };
 
-export function reactionAsset(id: number): { url: string; name: string } | undefined {
+export function reactionAsset(id: number): { url: string; animatedUrl?: string; name: string } | undefined {
 	if (REACTIONS[id]) return REACTIONS[id];
 	const asset = byId.get(id);
 	if (!asset) return undefined;
-	return { url: asset.url, name: asset.tags.slice(0, 3).join(', ') || `Реакция #${id}` };
+	return {
+		url: asset.url,
+		animatedUrl: asset.animatedUrl,
+		name: asset.tags.slice(0, 3).join(', ') || `Реакция #${id}`
+	};
 }

@@ -1,4 +1,5 @@
-import { settings, type DataSaverMode, type FeedImageWidth, type MediaAutoplay } from '$lib/storage/settings.svelte';
+import { reducedMotion } from '$lib/motion';
+import { settings, type AnimatedReactionsMode, type DataSaverMode, type FeedImageWidth, type MediaAutoplay } from '$lib/storage/settings.svelte';
 
 interface Connection extends EventTarget {
 	saveData?: boolean;
@@ -29,4 +30,17 @@ export function shouldAutoplay(kind: 'gif' | 'video'): boolean {
 export function feedImageWidth(max = 1024, mode: FeedImageWidth = settings.value.feedImageWidth, saver = isDataSaverActive()): number {
 	const limit = mode === 'auto' ? (saver ? 680 : 1024) : Number(mode) || 1024;
 	return Math.min(max, limit);
+}
+
+/** Как отображать анимированную реакцию каталога с учётом экономии трафика и уменьшения движения */
+export function reactionAnimationMode(
+	mode: AnimatedReactionsMode = settings.value.animatedReactions,
+	defer = false,
+	saver = isDataSaverActive(),
+	reduced = reducedMotion()
+): 'animate' | 'hover' | 'off' {
+	if (reduced || mode === 'off') return 'off';
+	if (mode === 'always') return 'animate';
+	if (mode === 'hover') return 'hover';
+	return saver ? 'off' : defer ? 'hover' : 'animate';
 }

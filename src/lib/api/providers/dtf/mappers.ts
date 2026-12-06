@@ -57,16 +57,22 @@ export function mapBadges(raw: any): Badge[] {
 		.map((badge) => ({ id: badge.id, type: badge.type, url: getLeonardoUrl(badge.staticUuid, { width: 64 }) }));
 }
 
+const UUID_RE = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+
 export function mapReactionCatalog(raw: unknown): ReactionAsset[] {
 	if (!Array.isArray(raw)) return [];
 	const assets = new Map<number, ReactionAsset>();
 	for (const item of raw) {
 		if (!Number.isSafeInteger(item?.id) || item.id <= 0 || typeof item.staticUuid !== 'string'
-			|| !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(item.staticUuid)) continue;
+			|| !UUID_RE.test(item.staticUuid)) continue;
+		const animatedUrl = typeof item.animatedUuid === 'string' && UUID_RE.test(item.animatedUuid)
+			? getLeonardoUrl(item.animatedUuid, { scale_crop: '64x64', format: 'raw' })
+			: undefined;
 		const { category, tags, usageIndex } = item.meta ?? {};
 		assets.set(item.id, {
 			id: item.id,
 			url: getLeonardoUrl(item.staticUuid, { scale_crop: '64x64' }),
+			...(animatedUrl ? { animatedUrl } : {}),
 			category: typeof category?.id === 'string' && typeof category?.title === 'string'
 				? { id: category.id, title: category.title }
 				: undefined,

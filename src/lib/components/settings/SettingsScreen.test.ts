@@ -365,7 +365,7 @@ describe('SettingsScreen', () => {
 		});
 
 		expect(body).toContain('Экономия трафика');
-		expect(body).toMatch(/Автозапуск медиа[\s\S]*?data-setting-key="videoAutoplay"[\s\S]*?data-setting-key="gifAutoplay"/);
+		expect(body).toMatch(/Автозапуск и анимации[\s\S]*?data-setting-key="videoAutoplay"[\s\S]*?data-setting-key="gifAutoplay"[\s\S]*?data-setting-key="animatedReactions"/);
 		expect(body).toContain('Анимированные аватарки');
 		expect(body).toContain('Ширина картинок в ленте');
 		expect(body).toContain('Рекомендации под постом');

@@ -107,7 +107,10 @@ interface AppSettings {
 	clientBadges: 'all' | 'redtf_only' | 'none'; // отображение бейджей клиентов комментариев
 	mobileBadgesPosition: 'author' | 'date';     // позиция бейджей клиентов
 	plusBadges: 'classic' | 'custom';
+	dataSaver: 'auto' | 'on' | 'off';
+	feedImageWidth: 'auto' | '1024' | '680' | '480';
 	animatedAvatars: 'all' | 'hover' | 'off';
+	animatedReactions: 'auto' | 'always' | 'hover' | 'off';
 	videoAutoplay: 'always' | 'auto' | 'off'; // видео в постах и комментариях: всегда, авто (с учётом экономии трафика), по нажатию
 	gifAutoplay: 'always' | 'auto' | 'off';   // то же для GIF (роликов без звука)
 	feedMediaClick: 'image' | 'post' | 'none'; // нажатие на картинку, GIF или кадр галереи в карточке поста

@@ -8,6 +8,7 @@ import {
 	DEFAULT_SHARE_SERVICE_URL,
 	settings,
 	type AnimatedAvatarsMode,
+	type AnimatedReactionsMode,
 	type DataSaverMode,
 	type FeedImageWidth,
 	type MediaAutoplay,
@@ -156,7 +157,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
 	'theme-select': 'оформление внешний вид скин палитра светлая тёмная amoled',
 	supporters: 'спонсоры донатеры благодарности',
 	network: 'прокси proxy cors failover вход',
-	traffic: 'трафик экономия загрузка видео гиф gif автозапуск аватарки рекомендации данные ширина картинки качество',
+	traffic: 'трафик экономия загрузка видео гиф gif автозапуск аватарки реакции анимации рекомендации данные ширина картинки качество',
 	stats: 'статистика время посты графики',
 	backup: 'резервная копия бэкап экспорт импорт файл перенос настроек сохранить восстановить пароль кодовая фраза шифрование синхронизация устройства',
 	animations: 'анимация движение переход слайд material скорость темп',
@@ -511,6 +512,20 @@ const gifAutoplayField: ChoiceField = {
 	options: autoplayOptions
 };
 
+const animatedReactionsField: ChoiceField = {
+	key: 'animatedReactions',
+	type: 'select',
+	title: 'Анимированные реакции',
+	description: 'Реакции из каталога DTF. В пикере в режиме «Авто» включаются при наведении.',
+	default: 'auto',
+	options: [
+		{ value: 'auto', title: 'Авто (без экономии)' },
+		{ value: 'always', title: 'Всегда' },
+		{ value: 'hover', title: 'При наведении' },
+		{ value: 'off', title: 'Выключено' }
+	]
+};
+
 const feedImageWidthField: ChoiceField = {
 	key: 'feedImageWidth',
 	type: 'select',
@@ -761,7 +776,7 @@ export function buildDeclarativePages(
 				},
 				{
 					id: 'autoplay',
-					title: 'Автозапуск медиа',
+					title: 'Автозапуск и анимации',
 					description: 'В режиме «Авто» учитывает экономию трафика.',
 					entries: [
 						{
@@ -773,6 +788,11 @@ export function buildDeclarativePages(
 							field: gifAutoplayField,
 							getValue: () => settings.value.gifAutoplay,
 							setValue: (value) => settings.patch({ gifAutoplay: value as MediaAutoplay })
+						},
+						{
+							field: animatedReactionsField,
+							getValue: () => settings.value.animatedReactions,
+							setValue: (value) => settings.patch({ animatedReactions: value as AnimatedReactionsMode })
 						}
 					]
 				},
