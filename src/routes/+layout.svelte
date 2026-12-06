@@ -153,7 +153,8 @@
 	};
 
 	// Модалки и просмотр картинок закрывают страницу целиком: она под ними не прокручивается
-	let hasModalActive = $derived(overlays.some(o => o.presentation !== 'page'));
+	// Окно под верхней страницей (настройки → профиль) скрыто и не блокирует её прокрутку
+	let hasModalActive = $derived(overlays.some((o, i) => o.presentation !== 'page' && i > topmostPageOverlayIndex));
 	// Не `style:overflow` у <svelte:body>: там Svelte его молча отбрасывает
 	$effect(() => {
 		if (hasModalActive || showWelcome || proxyChangeNotice.items) return lockScroll();
@@ -647,6 +648,7 @@
 		{#if overlay.presentation === 'modal'}
 			<ModalShell
 				{index}
+				covered={index < topmostPageOverlayIndex}
 				preload={MODAL_COMPONENT[overlay.type]}
 				load={overlay.type === 'settings' ? loadSettings : undefined}
 				onready={overlay.type === startupModal ? markStartupModalReady : undefined}

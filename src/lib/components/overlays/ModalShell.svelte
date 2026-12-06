@@ -6,6 +6,7 @@
 	import { closeOverlay } from '$lib/navigation';
 	import { assetsReady } from '$lib/ready';
 	import { backdropShow, modalShow, modalHide } from './modalMotion';
+	import { provideCovered } from './covered';
 
 	/*
 	 * Подложка и окно модального оверлея. Подложка появляется сразу, а окно показывается
@@ -13,9 +14,12 @@
 	 * `load` — ленивый код самого окна, он тоже нужен до показа.
 	 * Если окно не готово за SPINNER_DELAY, на подложке появляется спиннер.
 	 * Анимации окна берутся из motion активной темы (см. docs/architecture/motion.md).
+	 * `covered`: поверх окна открыта страница. Окно остаётся в стеке со своим состоянием, гаснет и не принимает ввод;
+	 * содержимое узнаёт об этом через `useCovered()`.
 	 */
-	let { index, preload, load, onready, children }: {
+	let { index, covered = false, preload, load, onready, children }: {
 		index: number;
+		covered?: boolean;
 		preload?: keyof ThemeComponents;
 		load?: () => Promise<unknown>;
 		onready?: () => void;
@@ -28,6 +32,22 @@
 	let ready = $state(false);
 	let slow = $state(false);
 	let body = $state<HTMLElement>();
+	let previousFocus: HTMLElement | undefined;
+
+	provideCovered(() => covered);
+
+	$effect.pre(() => {
+		if (covered) {
+			const focused = document.activeElement;
+			if (focused instanceof HTMLElement && body?.contains(focused)) previousFocus = focused;
+		} else if (previousFocus) {
+			const focused = previousFocus;
+			previousFocus = undefined;
+			tick().then(() => {
+				if (!covered) focused.focus({ preventScroll: true });
+			});
+		}
+	});
 
 	onMount(() => {
 		const timer = setTimeout(() => (slow = true), SPINNER_DELAY);
@@ -49,6 +69,8 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	class="modal"
+	class:covered
+	inert={covered}
 	style:z-index={100 + index}
 	out:modalHide|global
 	{@attach backdropShow}
@@ -83,7 +105,14 @@
 		box-sizing: border-box;
 		transition:
 			background-color 0.45s cubic-bezier(0.2, 0, 0, 1),
-			backdrop-filter 0.45s cubic-bezier(0.2, 0, 0, 1);
+			backdrop-filter 0.45s cubic-bezier(0.2, 0, 0, 1),
+			opacity 0.3s cubic-bezier(0.2, 0, 0, 1);
+	}
+
+	/* Окно и его прокрутка сохраняются, пока поверх него открыта страница: оно гаснет вместе с её появлением */
+	.modal.covered {
+		opacity: 0;
+		pointer-events: none;
 	}
 
 	/* Окно настроек гасит затемнение, пока зажат ползунок (SettingsSlider) или окно скрыто кнопкой, чтобы видеть страницу под ним */
