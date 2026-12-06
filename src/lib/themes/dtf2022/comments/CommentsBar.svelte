@@ -30,10 +30,19 @@
 		</button>
 	{/if}
 	{#if canDeleted}
-		<label class="comments-bar__pill comments-bar__check">
-			<input type="checkbox" bind:checked={() => settings.value.analyzeDeletedComments, (v) => settings.patch({ analyzeDeletedComments: v })} />
+		<!-- Кнопка, а не флажок: app.css снимает с полей ввода системный вид (appearance: none), и флажок не виден -->
+		<button
+			type="button"
+			class={['comments-bar__pill', { 'comments-bar__pill--accent': deleted }]}
+			aria-pressed={deleted}
+			onclick={() => settings.patch({ analyzeDeletedComments: !deleted })}
+		>
+			<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<rect x="2" y="2" width="12" height="12" rx="3" />
+				{#if deleted}<path d="M5 8.2l2 2 4-4.4" />{/if}
+			</svg>
 			Учитывать удалённые
-		</label>
+		</button>
 	{/if}
 	<button type="button" class="comments-bar__pill" aria-pressed={hidden} onclick={() => settings.patch({ hideComments: !hidden })}>
 		<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -77,11 +86,6 @@
 		font-size: 14px;
 		font-weight: 500;
 		cursor: pointer;
-	}
-
-	.comments-bar__check input {
-		margin: 0;
-		accent-color: var(--color-blue, #3584e4);
 	}
 
 	.comments-bar__pill--accent {
