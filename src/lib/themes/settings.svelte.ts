@@ -1,7 +1,8 @@
 import { THEME_SETTINGS_VERSION } from '$lib/storage/defaults';
 import { persistedState } from '$lib/storage/persisted.svelte';
 import { activeTheme } from './index.svelte';
-import { themeSettingsSchema, themes } from './registry';
+import { migrateThemeSettings } from './palette';
+import { themePalettes, themeSettingsSchema, themes } from './registry';
 import type { SettingValue } from './types';
 
 type Values = Record<string, SettingValue>;
@@ -12,8 +13,19 @@ const stores = new Map<string, ReturnType<typeof persistedState<Values>>>();
 export function getThemeSettings(themeId: string) {
 	let store = stores.get(themeId);
 	if (!store) {
-		const defaults: Values = { ...Object.fromEntries(themeSettingsSchema(themeId).map((field) => [field.key, field.default])), palette: 'auto' };
-		store = persistedState<Values>(`redtf:theme:${themeId}`, defaults, THEME_SETTINGS_VERSION);
+		const palettes = themePalettes(themeId);
+		const defaults: Values = {
+			...Object.fromEntries(themeSettingsSchema(themeId).map((field) => [field.key, field.default])),
+			paletteMode: 'auto',
+			lightPalette: palettes.system.light,
+			darkPalette: palettes.system.dark
+		};
+		store = persistedState<Values>(
+			`redtf:theme:${themeId}`,
+			defaults,
+			THEME_SETTINGS_VERSION,
+			(saved, oldVersion) => migrateThemeSettings(saved, oldVersion, palettes) as Values
+		);
 		stores.set(themeId, store);
 	}
 	return store;

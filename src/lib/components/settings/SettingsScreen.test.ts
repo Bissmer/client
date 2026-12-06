@@ -252,7 +252,7 @@ describe('SettingsScreen', () => {
 		}
 	});
 
-	it('меняет местами блоки в выборе темы: сначала тема, затем цветовая схема', () => {
+	it('меняет местами блоки в выборе темы: сначала тема, затем режим и палитра', () => {
 		const { body } = render(SettingsScreen, {
 			props: {
 				onclose: () => {},
@@ -261,10 +261,13 @@ describe('SettingsScreen', () => {
 		});
 
 		const themeIndex = body.indexOf('Выбор темы');
-		const colorSchemeIndex = body.indexOf('Цветовая палитра');
+		const modeIndex = body.indexOf('Оформление');
+		const darkPaletteIndex = body.indexOf('Тёмная палитра');
 		expect(themeIndex).toBeGreaterThan(-1);
-		expect(colorSchemeIndex).toBeGreaterThan(-1);
-		expect(themeIndex).toBeLessThan(colorSchemeIndex);
+		expect(modeIndex).toBeGreaterThan(-1);
+		expect(darkPaletteIndex).toBeGreaterThan(-1);
+		expect(themeIndex).toBeLessThan(modeIndex);
+		expect(modeIndex).toBeLessThan(darkPaletteIndex);
 	});
 
 	it('рендерит раздел Приложение с нужными параметрами и фильтрует их по платформе и Capacitor', () => {

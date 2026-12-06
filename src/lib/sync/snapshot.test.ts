@@ -99,7 +99,7 @@ describe('collect', () => {
 		expect(d).not.toHaveProperty('haptics');
 		expect(d.proxies).toEqual([ownProxy]);
 		expect(all.keys[SOURCES].d).toEqual([incoming(source('s'))]);
-		expect(all.keys['redtf:theme:removed'].d).toEqual({ palette: 'dark' });
+		expect(all.keys['redtf:theme:removed'].d).toEqual({ paletteMode: 'dark', darkPalette: 'dark' });
 		expect(all.keys).not.toHaveProperty(REMARKS);
 		expect(Object.keys(all.keys).filter((key) => /secrets|cache|setup/.test(key))).toEqual([]);
 		expect(JSON.stringify(all)).not.toContain('secret-token');
@@ -422,8 +422,8 @@ describe('apply: неудачная запись и чужие данные', ()
 		'redtf:data:hidden-posts': { v: 1, d: [{ id: 1, authorId: 2, authorName: 'x', hiddenAt: '2026-01-02' }, { id: 3, hiddenAt: '2026-01-01' }] },
 		[SEEN]: { v: 1, d: ['dtf_1', 'src_2'] },
 		[DEVICES_KEY]: { v: 2, d: { other: STATS } },
-		'redtf:theme:redtf': { v: 1, d: { palette: 'dark' } },
-		'redtf:theme:my-fork': { v: 1, d: { palette: 'dark', accent: '#f00', dense: true, size: 2 } }
+		'redtf:theme:redtf': { v: 2, d: { paletteMode: 'dark', darkPalette: 'dark' } },
+		'redtf:theme:my-fork': { v: 2, d: { paletteMode: 'dark', darkPalette: 'dark', accent: '#f00', dense: true, size: 2 } }
 	};
 
 	it('законные значения всех ключей принимаются как есть', () => {
@@ -441,13 +441,13 @@ describe('apply: неудачная запись и чужие данные', ()
 
 	it('негодные поля остаются локальными, лишние темы и картинки с чужих адресов не принимаются', () => {
 		const previous = device.use(new Map());
-		const foreign = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`redtf:theme:fork-${i}`, { v: 1, d: { palette: 'dark' } }]));
+		const foreign = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`redtf:theme:fork-${i}`, { v: 2, d: { paletteMode: 'dark', darkPalette: 'dark' } }]));
 		apply(
 			{
 				keys: {
 					...foreign,
-					'redtf:theme:huge': { v: 1, d: { x: 'a'.repeat(5000) } },
-					'redtf:theme:nested': { v: 1, d: { x: { y: 1 } } },
+					'redtf:theme:huge': { v: 2, d: { x: 'a'.repeat(5000) } },
+					'redtf:theme:nested': { v: 2, d: { x: { y: 1 } } },
 					[SETTINGS_KEY]: { v: 7, d: { watermark: 'yes', theme: 5, remarkView: 'dot' } },
 					'redtf:settings:pinned-subsites': { v: 1, d: { items: [{ id: 1, name: 'a', avatarUrl: 'https://evil.test/p.png' }, { id: 1, name: 'b' }, null] } },
 					'redtf:settings:filter': { v: 1, d: { tags: ['a', 'a', 5], users: [null, { id: 1, name: 'n' }, { id: 1, name: 'm' }] } },

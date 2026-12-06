@@ -16,6 +16,8 @@
 	import { endPreview, preview } from '$lib/storage/persisted.svelte';
 	import { remarks } from '$lib/storage/remarks.svelte';
 	import { DISTANCE, gesturesAllowed, glide as springTo, rubber, settle, swipe, translate, type Glide } from '$lib/swipe';
+	import { activeTheme } from '$lib/themes/index.svelte';
+	import { activeThemeSettings } from '$lib/themes/settings.svelte';
 	import ThemeLoader from '$lib/themes/ThemeLoader.svelte';
 	import { hasTouchInput, type SettingValue } from '$lib/themes/types';
 	import SettingsIcon from '../SettingsIcon.svelte';
@@ -86,8 +88,7 @@
 	let samplePalette = $state<string>();
 	let comments = $derived(sampleComments(currentUser.value, badges.plusSample, { own, longNames }));
 	let post = $derived(samplePost(badges.plusSample, { longNames }));
-	let paletteEntry = $derived(byKey.get('palette'));
-	let palettes = $derived(paletteEntry?.field.type === 'radio' ? paletteEntry.field.options.filter((option) => option.value !== 'auto') : []);
+	let palettes = $derived(activeTheme.palettes.options);
 
 	// Значения до редактора по всем элементам: к ним возвращает кнопка «Как было»
 	const initial = new Map(
@@ -716,10 +717,19 @@
 	}
 
 	function setPalette(value: string | undefined) {
-		const entry = paletteEntry;
-		samplePalette = value;
-		if (value && entry) preview(PALETTE, () => entry.setValue(value));
-		else endPreview(PALETTE);
+		const palette = palettes.find((option) => option.id === value);
+		samplePalette = palette?.id;
+		if (palette) {
+			preview(PALETTE, () =>
+				activeThemeSettings().patch(
+					palette.mode === 'light'
+						? { paletteMode: 'light', lightPalette: palette.id }
+						: { paletteMode: 'dark', darkPalette: palette.id }
+				)
+			);
+		} else {
+			endPreview(PALETTE);
+		}
 	}
 
 	function showToast(label: string) {
@@ -1310,8 +1320,8 @@
 						{#if palettes.length > 1}
 							<p class="bp-popover__title">Палитра</p>
 							<div role="radiogroup" aria-label="Палитра образца">
-								{#each [{ value: undefined, title: 'Как в приложении' }, ...palettes] as option (option.value ?? '')}
-									<button class="bp-row" type="button" role="radio" aria-checked={samplePalette === option.value} onclick={() => setPalette(option.value)}>
+								{#each [{ id: undefined, title: 'Как в приложении' }, ...palettes] as option (option.id ?? '')}
+									<button class="bp-row" type="button" role="radio" aria-checked={samplePalette === option.id} onclick={() => setPalette(option.id)}>
 										<span class="bp-row__title">{option.title}</span>
 										<svg class="bp-row__check" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
 											<path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />

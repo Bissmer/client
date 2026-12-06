@@ -15,6 +15,7 @@
 import { untrack } from 'svelte';
 import { THEME_SETTINGS_VERSION } from './defaults';
 import { readPersisted } from './readPersisted';
+import { migrateThemeSettings } from '$lib/themes/palette';
 
 /** Значение так, как оно лежит в localStorage */
 export interface RawValue {
@@ -201,7 +202,7 @@ export function listKeys(prefix: string): string[] {
 }
 
 const schemaOf = (key: string): Pick<Registered, 'version' | 'migrate'> | undefined =>
-	registry.get(key) ?? (key.startsWith('redtf:theme:') ? { version: THEME_SETTINGS_VERSION } : undefined);
+	registry.get(key) ?? (key.startsWith('redtf:theme:') ? { version: THEME_SETTINGS_VERSION, migrate: migrateThemeSettings } : undefined);
 
 export const defaultsOf = (key: string): unknown => registry.get(key)?.defaults;
 

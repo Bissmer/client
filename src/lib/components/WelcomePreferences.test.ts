@@ -10,14 +10,15 @@ it('быстрая настройка отражает значения акти
 	const store = activeThemeSettings();
 	const previousValues = store.value;
 	try {
-		store.patch({ votes: 'reactions', contentWidth: 820, palette: 'amoled' });
+		store.patch({ votes: 'reactions', contentWidth: 820, paletteMode: 'auto', darkPalette: 'amoled' });
 		const { body } = render(WelcomePreferences);
 		expect(body).toMatch(/aria-pressed="true"[^>]*>\s*Реакции/);
 		expect(body).toContain('820px');
+		expect(body).toContain('Системная');
 		expect(body).toContain('AMOLED');
 		expect(body).not.toContain('<select');
 		expect(body).not.toContain('Стрелки оценки');
-		expect(store.value).toEqual({ ...previousValues, votes: 'reactions', contentWidth: 820, palette: 'amoled' });
+		expect(store.value).toEqual({ ...previousValues, votes: 'reactions', contentWidth: 820, paletteMode: 'auto', darkPalette: 'amoled' });
 
 		activeTheme.set('dtf2022');
 		const original = render(WelcomePreferences).body;

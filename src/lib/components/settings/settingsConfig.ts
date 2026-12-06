@@ -1,6 +1,6 @@
 import { activeTheme, themes } from '$lib/themes/index.svelte';
 import { activeThemeSettings } from '$lib/themes/settings.svelte';
-import { paletteSelection } from '$lib/themes/palette';
+import { modePaletteSelection, paletteModeSelection, palettesForMode } from '$lib/themes/palette';
 import { EXPERIMENTAL, getCurrentPlatform, isFieldVisible, pickVisibility } from '$lib/themes/types';
 import type { ChoiceField, SettingField, SettingValue, SettingVisibility, ToggleField, VisibilityContext } from '$lib/themes/types';
 import {
@@ -154,7 +154,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
 	intelligence: 'нейросеть ии ai llm кратко пересказ сокращение ключ gemini openai mistral openrouter ollama модели',
 	notifications: 'оповещения ответы комментарии лайки почта push',
 	pinned: 'подсайты показывать боковое меню панель сообщества блоги избранные',
-	'theme-select': 'оформление внешний вид скин палитра светлая тёмная amoled',
+	'theme-select': 'оформление внешний вид скин режим тема палитра цветовая схема светлая тёмная авто системная amoled',
 	supporters: 'спонсоры донатеры благодарности',
 	network: 'прокси proxy cors failover вход',
 	traffic: 'трафик экономия загрузка видео гиф gif автозапуск аватарки реакции анимации рекомендации данные ширина картинки качество',
@@ -606,15 +606,37 @@ export function buildDeclarativePages(
 	const themeFieldSet = new Set(themeFields);
 	const transparencyField = themeFields.find((f) => f.key === 'transparencyEffects') ?? defaultTransparencyField;
 
-	const paletteField: ChoiceField = {
-		key: 'palette',
+	const palettes = activeTheme.palettes;
+	const lightPalettes = palettesForMode(palettes, 'light');
+	const darkPalettes = palettesForMode(palettes, 'dark');
+	const hasBothModes = lightPalettes.length > 0 && darkPalettes.length > 0;
+
+	const paletteModeField: ChoiceField = {
+		key: 'paletteMode',
 		type: 'radio',
-		title: 'Цветовая палитра',
+		title: 'Оформление',
 		default: 'auto',
 		options: [
 			{ value: 'auto', title: 'Системная', description: 'Следовать настройкам системы' },
-			...activeTheme.palettes.options.map((palette) => ({ value: palette.id, title: palette.title }))
+			{ value: 'light', title: 'Светлая' },
+			{ value: 'dark', title: 'Тёмная' }
 		]
+	};
+
+	const lightPaletteField: ChoiceField = {
+		key: 'lightPalette',
+		type: 'radio',
+		title: 'Светлая палитра',
+		default: palettes.system.light,
+		options: lightPalettes.map((palette) => ({ value: palette.id, title: palette.title }))
+	};
+
+	const darkPaletteField: ChoiceField = {
+		key: 'darkPalette',
+		type: 'radio',
+		title: 'Тёмная палитра',
+		default: palettes.system.dark,
+		options: darkPalettes.map((palette) => ({ value: palette.id, title: palette.title }))
 	};
 
 	const pages: DeclarativePageConfig[] = [
@@ -631,14 +653,30 @@ export function buildDeclarativePages(
 						setValue: (value) => activeTheme.set(String(value))
 					}]
 				},
-				{
-					id: 'palette',
+				...(hasBothModes ? [{
+					id: 'palette-mode',
 					entries: [{
-						field: paletteField,
-						getValue: () => paletteSelection(activeTheme.palettes, activeThemeSettings().value.palette),
-						setValue: (value) => activeThemeSettings().patch({ palette: String(value) })
+						field: paletteModeField,
+						getValue: () => paletteModeSelection(themeValues.value.paletteMode),
+						setValue: (value: SettingValue) => themeValues.patch({ paletteMode: String(value) })
 					}]
-				}
+				}] : []),
+				...(lightPalettes.length > 1 ? [{
+					id: 'light-palette',
+					entries: [{
+						field: lightPaletteField,
+						getValue: () => modePaletteSelection(palettes, 'light', themeValues.value.lightPalette),
+						setValue: (value: SettingValue) => themeValues.patch({ lightPalette: String(value) })
+					}]
+				}] : []),
+				...(darkPalettes.length > 1 ? [{
+					id: 'dark-palette',
+					entries: [{
+						field: darkPaletteField,
+						getValue: () => modePaletteSelection(palettes, 'dark', themeValues.value.darkPalette),
+						setValue: (value: SettingValue) => themeValues.patch({ darkPalette: String(value) })
+					}]
+				}] : [])
 			]
 		},
 		{

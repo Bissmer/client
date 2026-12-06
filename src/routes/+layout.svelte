@@ -42,7 +42,7 @@
 	
 	import '../app.css';
 	import svgSpriteDefs from 'virtual:svg-sprite';
-	import { applyPalette, resolvePalette, paletteSelection } from '$lib/themes/palette';
+	import { applyPalette, paletteModeSelection, resolvePalette, type PaletteSettings } from '$lib/themes/palette';
 	import { activeTheme } from '$lib/themes/index.svelte';
 	import { play, playChildren, reducedMotion } from '$lib/motion';
 	import { feed } from '$lib/feed.svelte';
@@ -430,15 +430,21 @@
 	// Настройки читаются реактивно, эффект синхронизирует только DOM и нативную панель.
 	$effect(() => {
 		const palettes = activeTheme.palettes;
-		const selected = paletteSelection(palettes, activeThemeSettings().value.palette);
+		const themeValues = activeThemeSettings().value;
+		const selection: PaletteSettings = {
+			paletteMode: themeValues.paletteMode,
+			lightPalette: themeValues.lightPalette,
+			darkPalette: themeValues.darkPalette
+		};
+		const mode = paletteModeSelection(selection.paletteMode);
 		const mql = window.matchMedia('(prefers-color-scheme: dark)');
 		const update = () => {
-			const palette = resolvePalette(palettes, selected, mql.matches);
+			const palette = resolvePalette(palettes, selection, mql.matches);
 			applyPalette(palette);
 			updateStatusBar(palette.mode === 'dark').catch(() => {});
 		};
 		update();
-		if (selected === 'auto') {
+		if (mode === 'auto') {
 			mql.addEventListener('change', update);
 			return () => mql.removeEventListener('change', update);
 		}

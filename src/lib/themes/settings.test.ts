@@ -22,24 +22,64 @@ describe('настройки темы', () => {
 	beforeEach(() => localStorage.clear());
 
 	it('значения по умолчанию берутся из схемы темы', () => {
-		expect(getThemeSettings('dtf2022').value).toEqual({ votes: 'likes', reactionOverflow: 'scroll', arrowsSide: 'right', arrowsOrder: 'down-up', repostsView: 'page', liveEnabled: false, liveContent: 'comments', liveCollapsed: false, palette: 'auto' });
+		expect(getThemeSettings('dtf2022').value).toEqual({
+			votes: 'likes',
+			reactionOverflow: 'scroll',
+			arrowsSide: 'right',
+			arrowsOrder: 'down-up',
+			repostsView: 'page',
+			liveEnabled: false,
+			liveContent: 'comments',
+			liveCollapsed: false,
+			paletteMode: 'auto',
+			lightPalette: 'light',
+			darkPalette: 'light'
+		});
 	});
 
 	it('у каждой темы свой ключ, настройки не смешиваются', () => {
 		getThemeSettings('dtf2022').patch({ votes: 'rating', reactionOverflow: 'more' });
 
-		expect(JSON.parse(localStorage.getItem('redtf:theme:dtf2022')!).d).toEqual({ votes: 'rating', reactionOverflow: 'more', arrowsSide: 'right', arrowsOrder: 'down-up', repostsView: 'page', liveEnabled: false, liveContent: 'comments', liveCollapsed: false, palette: 'auto' });
+		expect(JSON.parse(localStorage.getItem('redtf:theme:dtf2022')!).d).toEqual({
+			votes: 'rating',
+			reactionOverflow: 'more',
+			arrowsSide: 'right',
+			arrowsOrder: 'down-up',
+			repostsView: 'page',
+			liveEnabled: false,
+			liveContent: 'comments',
+			liveCollapsed: false,
+			paletteMode: 'auto',
+			lightPalette: 'light',
+			darkPalette: 'light'
+		});
 		expect(getThemeSettings('redtf').value.reactionOverflow).toBe('scroll');
 	});
 
-	it('выбор палитры сохраняется отдельно для каждой темы', () => {
-		getThemeSettings('redtf').patch({ palette: 'dark' });
-		getThemeSettings('dtf2022').patch({ palette: 'light' });
+	it('выбор режима и палитры сохраняется отдельно для каждой темы', () => {
+		getThemeSettings('redtf').patch({ paletteMode: 'auto', darkPalette: 'amoled' });
+		getThemeSettings('dtf2022').patch({ paletteMode: 'light' });
 		activeTheme.set('redtf');
-		expect(activeThemeSettings().value.palette).toBe('dark');
+		expect(activeThemeSettings().value.paletteMode).toBe('auto');
+		expect(activeThemeSettings().value.darkPalette).toBe('amoled');
 		activeTheme.set('dtf2022');
-		expect(activeThemeSettings().value.palette).toBe('light');
-		expect(JSON.parse(localStorage.getItem('redtf:theme:redtf')!).d.palette).toBe('dark');
+		expect(activeThemeSettings().value.paletteMode).toBe('light');
+		expect(JSON.parse(localStorage.getItem('redtf:theme:redtf')!).d.darkPalette).toBe('amoled');
+	});
+
+	it('мигрирует v1 настройки темы с сохранением выбранной палитры', async () => {
+		localStorage.clear();
+		localStorage.setItem('redtf:theme:redtf', JSON.stringify({ v: 1, d: { palette: 'amoled', votes: 'reactions' } }));
+		vi.resetModules();
+		const loaded = await import('./settings.svelte');
+		const redtf = loaded.getThemeSettings('redtf').value;
+		expect(redtf.paletteMode).toBe('dark');
+		expect(redtf.darkPalette).toBe('amoled');
+		expect(redtf.lightPalette).toBe('light');
+		expect(redtf.votes).toBe('reactions');
+		const stored = JSON.parse(localStorage.getItem('redtf:theme:redtf')!);
+		expect(stored.v).toBe(2);
+		expect(stored.d.palette).toBeUndefined();
 	});
 
 	it('один и тот же стор отдаётся для одной темы', () => {
