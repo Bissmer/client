@@ -35,20 +35,36 @@
 	let animated = $derived(Boolean(activeTheme.motion?.grow) && !reducedMotion());
 	const motion = () => ({ duration: animated ? 260 : 0, easing: cubicOut });
 
-	// Строки ответа: «• пункт» — пункт списка, «Метка: N/10 — пояснение» — оценка по шкале, остальное — абзац.
-	// Жирный из Markdown модели всё же иногда пишут
+	interface Scale {
+		label: string;
+		value: number;
+		text: string;
+	}
+	type Line = { item: boolean; text: string; scales?: undefined } | { scales: Scale[] };
+
+	const scaleLevel = (value: number) => (value <= 2 ? 'low' : value <= 5 ? 'mid' : value <= 8 ? 'high' : 'max');
+
+	// Строки ответа: «• пункт» — пункт списка, «Метка: N/10 — пояснение» — оценка по шкале (подряд идущие — один блок),
+	// остальное — абзац. Жирный из Markdown модели всё же иногда пишут
 	let lines = $derived(
 		text
 			.replace(/\*\*|__/g, '')
 			.split('\n')
 			.map((line) => line.trim())
 			.filter(Boolean)
-			.map((line) => {
+			.reduce<Line[]>((lines, line) => {
 				const scale = line.match(/^[•*\-–]?\s*([^:•]{3,24}):\s*(\d{1,2})\s*\/\s*10\b\s*[—–-]?\s*(.*)$/);
-				if (scale && Number(scale[2]) <= 10) return { item: false, text: scale[3], scale: { label: scale[1], value: Number(scale[2]) } };
-				const item = line.match(/^[•*\-–]\s+(.*)/);
-				return { item: Boolean(item), text: item ? item[1] : line, scale: undefined };
-			})
+				if (scale && Number(scale[2]) <= 10) {
+					const item = { label: scale[1], value: Number(scale[2]), text: scale[3] };
+					const last = lines.at(-1);
+					if (last?.scales) last.scales.push(item);
+					else lines.push({ scales: [item] });
+				} else {
+					const item = line.match(/^[•*\-–]\s+(.*)/);
+					lines.push({ item: Boolean(item), text: item ? item[1] : line });
+				}
+				return lines;
+			}, [])
 	);
 
 	async function run() {
@@ -108,15 +124,19 @@
 				</div>
 			{:else}
 				{#each lines as line, i (i)}
-					{#if line.scale}
-						{@const level = line.scale.value <= 2 ? 'low' : line.scale.value <= 5 ? 'mid' : line.scale.value <= 8 ? 'high' : 'max'}
-						<div class="summary__scale summary__scale--{level}" in:fade={motion()}>
-							<span class="summary__scale-label">{line.scale.label}</span>
-							<span class="summary__scale-bar" role="meter" aria-label={line.scale.label} aria-valuemin={0} aria-valuemax={10} aria-valuenow={line.scale.value}>
-								<span style:width="{line.scale.value * 10}%"></span>
-							</span>
-							<span class="summary__scale-value">{line.scale.value}/10</span>
-							{#if line.text}<span class="summary__scale-text">{line.text}</span>{/if}
+					{#if line.scales}
+						<!-- Первая оценка — главная, на её уровень окрашен блок; остальные — её составляющие -->
+						<div class="summary__scales summary__scale--{scaleLevel(line.scales[0].value)}" in:fade={motion()}>
+							{#each line.scales as scale, s (s)}
+								<div class={['summary__scale', `summary__scale--${scaleLevel(scale.value)}`, { 'summary__scale--main': s === 0 }]}>
+									<span class="summary__scale-label">{scale.label}</span>
+									<span class="summary__scale-bar" role="meter" aria-label={scale.label} aria-valuemin={0} aria-valuemax={10} aria-valuenow={scale.value}>
+										<span style:width="{scale.value * 10}%"></span>
+									</span>
+									<span class="summary__scale-value">{scale.value}/10</span>
+									{#if scale.text}<span class="summary__scale-text">{scale.text}</span>{/if}
+								</div>
+							{/each}
 						</div>
 					{:else}
 						<p class={['summary__line', { 'summary__line--item': line.item }]} in:fade={motion()}>
@@ -248,19 +268,41 @@
 		background: var(--color-blue, #3584e4);
 	}
 
-	/* Оценка по шкале: метка, полоса, число и пояснение */
-	.summary__scale {
-		--scale-color: var(--color-positive, #2ec27e);
+	/* Оценки по шкале одним блоком: метка, полоса, число; колонки общие, полосы встают ровно */
+	.summary__scales {
 		display: grid;
 		grid-template-columns: auto minmax(60px, 1fr) auto;
-		align-items: center;
-		gap: 4px 10px;
+		gap: 6px 10px;
 		margin-top: 12px;
 		padding: 10px 12px;
 		border-radius: 10px;
 		background: color-mix(in srgb, var(--scale-color) 10%, transparent);
+		font-size: 13px;
+		line-height: 18px;
+	}
+
+	.summary__scale {
+		display: grid;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
+		align-items: center;
+		row-gap: 2px;
+	}
+
+	/* Главная оценка крупнее и отделена от составляющих */
+	.summary__scale--main {
 		font-size: 14px;
 		line-height: 20px;
+	}
+
+	.summary__scale--main:not(:last-child) {
+		padding-bottom: 8px;
+		margin-bottom: 2px;
+		border-bottom: 1px solid color-mix(in srgb, var(--scale-color) 20%, transparent);
+	}
+
+	.summary__scale--low {
+		--scale-color: var(--color-positive, #2ec27e);
 	}
 
 	.summary__scale--mid {
@@ -276,6 +318,11 @@
 	}
 
 	.summary__scale-label {
+		color: var(--text-muted);
+	}
+
+	.summary__scale--main .summary__scale-label {
+		color: inherit;
 		font-weight: 600;
 	}
 
