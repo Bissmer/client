@@ -718,25 +718,62 @@
 	--bg-sidebar-deep: #000000;
 	--bg-card: #000000;
 	--bg-header: #000000;
-	--bg-secondary: #101012;
-	--bg-tertiary: #18181b;
-	--bg-modal: #08080a;
-	--bg-search-field-focus: #18181b;
+	/* Ступени поверхностей: чёрный → secondary → tertiary → кнопка, каждая заметно светлее предыдущей */
+	--bg-secondary: #0e0e10;
+	--bg-tertiary: #161619;
+	--bg-modal: #0e0e11;
+	--bg-search-field-focus: #161619;
 	--bg-read-hover: #141416;
-	--bg-editor-dragover-preview: #18181b;
-	--bg-button: #18181b;
-	--border-color: #2c2c30;
+	--bg-editor-dragover-preview: #161619;
+	--bg-button: #1d1d21;
+
+	/* Цветные подложки тёмной палитры на чёрном светились ярче tertiary: здесь они тёмные, цвет угадывается по оттенку */
+	--bg-warning: #1e1b0f;
+	--bg-hidden-block: #0b121c;
+	--bg-unread: #0b121c;
+	--bg-unread-hover: #111b29;
+	--bg-ac-modal: #0b121c;
+	--bg-pinned: rgba(70, 131, 217, 0.1);
+
+	/* Подсказки и приглушённый текст: на чёрном нужен контраст не ниже 4.5:1 */
+	--text-placeholder: #7c7c84;
+	--text-subtle-dim: rgba(255, 255, 255, 0.5);
+
+	--border-color: #303036;
 	--border-subtle: rgba(255, 255, 255, 0.12);
 	--shadow-card: 0 0 0 1px var(--border-subtle);
-	--shadow-popup: 0 0 0 1px var(--border-color), 0 8px 24px rgba(0, 0, 0, 0.6);
+	--shadow-popup: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 8px 24px rgba(0, 0, 0, 0.6);
 	--shadow-dropdown: var(--shadow-popup);
 	--shadow-picker: var(--shadow-popup);
 	--shadow-toast: var(--shadow-popup);
 	--theme-st-bg: #000000;
 	--theme-st-side: #08080a;
 	--theme-st-card: #101012;
+	--theme-st-card-shadow-soft: 0 0 0 1px rgba(255, 255, 255, 0.1);
+	--theme-st-card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+	--theme-st-separator: rgba(255, 255, 255, 0.12);
+	--theme-st-hover: rgba(255, 255, 255, 0.07);
 	--theme-st-side-border: var(--border-subtle);
 	--theme-st-track: #303034;
+}
+
+/* Карточка и фон в AMOLED оба чёрные, поэтому края карточек рисует тонкий контур. Это outline внутрь, а не box-shadow:
+   у карточек ленты content-visibility обрезает всё, что выходит за их рамку, и внешнее кольцо видно только в углах */
+:root[data-theme~="redtf"][data-palette="amoled"] :is(
+	.post-card:not(.post-card--embed),
+	.filtered-card,
+	.post-page,
+	.comments-section,
+	.island,
+	.profile-sidebar-block,
+	.profile-comment,
+	.news-widget,
+	.notifications-page,
+	.search-simple,
+	.messages-page
+) {
+	outline: 1px solid var(--border-subtle);
+	outline-offset: -1px;
 }
 
 /* Панель инструментов над клавиатурой (EditorToolbar) заменяет на телефоне плавающий «+» и строчный тулбар EditorJS.
