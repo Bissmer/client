@@ -99,7 +99,6 @@ describe('navigation', () => {
 
 		beforeEach(() => {
 			clearSubstates();
-			listeners.clear();
 			backCount = 0;
 			goDeltas = [];
 
@@ -144,6 +143,50 @@ describe('navigation', () => {
 			expect(popSubstate()).toBe(true);
 			expect(backCount).toBe(1);
 			expect(called).toBe(true);
+		});
+
+		// SvelteKit на popstate ещё держит прежний стек оверлеев и обновляет его уже после слушателей
+		const popstate = (href: string, overlays: any[]) => {
+			window.location.href = href;
+			const before = mockPageState.overlays;
+			mockPageState.overlays = overlays;
+			for (const listener of listeners.get('popstate') ?? []) listener();
+			mockPageState.overlays = before;
+		};
+
+		it('возврат из профиля к настройкам не закрывает их вложенный шаг', () => {
+			const onBack = vi.fn();
+			const settings = mockPageState.overlays;
+			const profile = { id: 'profile-1', type: 'profile', presentation: 'page' };
+			pushSubstate(onBack);
+
+			// «Назад» с профиля на запись настроек: стек ещё [настройки, профиль]
+			popstate('http://localhost/settings', [...settings, profile]);
+			mockPageState.overlays = settings;
+
+			expect(onBack).not.toHaveBeenCalled();
+			expect(popSubstate()).toBe(true);
+			expect(onBack).toHaveBeenCalledTimes(1);
+		});
+
+		it('переход «Вперёд» на профиль не считается возвратом из вложенного шага', () => {
+			const onBack = vi.fn();
+			pushSubstate(onBack);
+
+			// «Вперёд» к профилю: стек ещё [настройки], но адрес уже другой
+			popstate('http://localhost/u/42', mockPageState.overlays);
+
+			expect(onBack).not.toHaveBeenCalled();
+		});
+
+		it('вложенный шаг сбрасывается, когда его оверлей закрыт снаружи', () => {
+			const onBack = vi.fn();
+			pushSubstate(onBack);
+
+			popstate('http://localhost/settings', [{ id: 'post-1', type: 'post', presentation: 'page' }]);
+
+			expect(popSubstate()).toBe(false);
+			expect(onBack).not.toHaveBeenCalled();
 		});
 
 		it('popSubstate возвращает false, если шагов нет', () => {

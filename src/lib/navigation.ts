@@ -370,6 +370,7 @@ export function takeLightboxOrigins(): (HTMLImageElement | undefined)[] | undefi
 
 interface SubstateEntry {
 	overlayId: string;
+	url: string;
 	onBack: () => void;
 }
 
@@ -389,15 +390,16 @@ function initPopstateListener() {
 	if (popstateListening || typeof window === 'undefined') return;
 	popstateListening = true;
 	window.addEventListener('popstate', () => {
-		if (substateStack.length === 0) return;
-		const currentTop = getCurrentTopOverlay();
-		const topEntry = substateStack[substateStack.length - 1];
+		const topEntry = substateStack.at(-1);
+		if (!topEntry || topEntry.url !== window.location.href) return;
+		const overlays = page.state.overlays ?? [];
 
-		if (topEntry && topEntry.overlayId === (currentTop?.id ?? '')) {
+		// На popstate SvelteKit ещё хранит исходный стек. Возврат с верхнего
+		// оверлея показывает окно под ним, не закрывая его вложенный шаг.
+		if (topEntry.overlayId === (overlays.at(-1)?.id ?? '')) {
 			substateStack.pop();
 			topEntry.onBack();
-		} else if (topEntry && (!currentTop || topEntry.overlayId !== currentTop.id)) {
-			// Оверлей закрылся или сменился снаружи — сбрасываем устаревшие шаги
+		} else if (!overlays.some((overlay) => overlay.id === topEntry.overlayId)) {
 			substateStack.length = 0;
 		}
 	});
@@ -412,7 +414,7 @@ export function pushSubstate(onBack: () => void) {
 	initPopstateListener();
 	const currentTop = getCurrentTopOverlay();
 	const overlayId = currentTop?.id ?? '';
-	substateStack.push({ overlayId, onBack });
+	substateStack.push({ overlayId, url: window.location.href, onBack });
 	let currentState: App.PageState = {};
 	try {
 		currentState = page.state;
