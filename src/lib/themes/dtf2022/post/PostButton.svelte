@@ -298,14 +298,12 @@
 		--bg-hover: var(--color-negative);
 	}
 
-	@media (hover: hover) {
-		.post-button:hover:not(.post-button--pressed) {
-			color: var(--text-hover);
-		}
+	.post-button:hover:not(.post-button--pressed) {
+		color: var(--text-hover);
+	}
 
-		.post-button:hover:not(.post-button--pressed) .post-button__icon::before {
-			opacity: 0.12;
-		}
+	.post-button:hover:not(.post-button--pressed) .post-button__icon::before {
+		opacity: 0.12;
 	}
 
 	/* Расширенная зона нажатия оценок на мобильных / тач-экранах */

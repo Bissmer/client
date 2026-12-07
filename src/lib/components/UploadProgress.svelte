@@ -128,10 +128,8 @@
 			transform var(--duration-base, 200ms) cubic-bezier(0.2, 0, 0, 1);
 	}
 
-	@media (hover: hover) {
-		.upload-progress__cancel:hover {
-			background: rgba(18, 20, 24, 0.85);
-		}
+	.upload-progress__cancel:hover {
+		background: rgba(18, 20, 24, 0.85);
 	}
 
 	.upload-progress__cancel:active {

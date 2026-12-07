@@ -959,10 +959,8 @@
 		fill: currentColor;
 	}
 
-	@media (hover: hover) {
-		.post-hidden__button:hover {
-			opacity: 0.8;
-		}
+	.post-hidden__button:hover {
+		opacity: 0.8;
 	}
 
 	/*

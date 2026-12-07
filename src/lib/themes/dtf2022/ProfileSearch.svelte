@@ -99,9 +99,7 @@
 		cursor: pointer;
 	}
 
-	@media (hover: hover) {
-		.profile-search__close:hover {
-			opacity: 1;
-		}
+	.profile-search__close:hover {
+		opacity: 1;
 	}
 </style>

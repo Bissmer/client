@@ -140,14 +140,12 @@
 		}
 	}
 
-	@media (hover: hover) {
-		.comment-focus-banner__action:not(:disabled):hover {
-			color: var(--text-link-subtle);
-		}
+	.comment-focus-banner__action:not(:disabled):hover {
+		color: var(--text-link-subtle);
+	}
 
-		.comment-focus-banner__close:hover {
-			color: var(--text-primary);
-		}
+	.comment-focus-banner__close:hover {
+		color: var(--text-primary);
 	}
 
 	@media (max-width: 520px) {

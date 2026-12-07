@@ -125,9 +125,7 @@
 		line-height: 18px;
 	}
 
-	@media (hover: hover) {
-		.blog__link:hover .blog__name span {
-			color: var(--text-link);
-		}
+	.blog__link:hover .blog__name span {
+		color: var(--text-link);
 	}
 </style>

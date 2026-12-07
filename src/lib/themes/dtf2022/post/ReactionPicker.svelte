@@ -145,10 +145,8 @@
 		background-color: var(--bg-reaction-active);
 	}
 
-	@media (hover: hover) {
-		.reaction-choice:not([aria-disabled='true']):hover {
-			background-color: var(--bg-card-hover-2);
-		}
+	.reaction-choice:not([aria-disabled='true']):hover {
+		background-color: var(--bg-card-hover-2);
 	}
 
 	.reaction-picker__divider {

@@ -955,10 +955,8 @@
 		background-color: var(--color-blue);
 	}
 
-	@media (hover: hover) {
-		.profile-tabs__item:hover {
-			color: var(--color-blue);
-		}
+	.profile-tabs__item:hover {
+		color: var(--color-blue);
 	}
 
 	/* Лента профиля */
@@ -1004,10 +1002,8 @@
 		box-shadow: var(--shadow-sorting-button);
 	}
 
-	@media (hover: hover) {
-		.profile-feed-sorting__button:hover {
-			background: var(--bg-card);
-		}
+	.profile-feed-sorting__button:hover {
+		background: var(--bg-card);
 	}
 
 	/* Лупа прижата вправо и по размеру равна плашке; с поиском строка переносится: на телефоне поле на всю ширину, плашки под ним */
@@ -1024,11 +1020,9 @@
 		cursor: pointer;
 	}
 
-	@media (hover: hover) {
-		.profile-feed-sorting__search:hover {
-			background: var(--bg-card);
-			color: var(--color-accent);
-		}
+	.profile-feed-sorting__search:hover {
+		background: var(--bg-card);
+		color: var(--color-accent);
 	}
 
 	.profile-feed-sorting--search {

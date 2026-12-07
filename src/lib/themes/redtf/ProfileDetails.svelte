@@ -336,10 +336,8 @@
 		background: var(--bg-card-active);
 	}
 
-	@media (hover: hover) {
-		.person:hover {
-			background: var(--bg-card-hover);
-		}
+	.person:hover {
+		background: var(--bg-card-hover);
 	}
 
 	.avatar {

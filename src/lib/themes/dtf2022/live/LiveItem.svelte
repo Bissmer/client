@@ -340,15 +340,13 @@
 		white-space: nowrap;
 	}
 
-	@media (hover: hover) {
-		.user:hover .name,
-		.date:hover,
-		.footer a:hover {
-			color: var(--text-link);
-		}
+	.user:hover .name,
+	.date:hover,
+	.footer a:hover {
+		color: var(--text-link);
+	}
 
-		.live-item--notification:hover {
-			background-color: var(--bg-unread-hover);
-		}
+	.live-item--notification:hover {
+		background-color: var(--bg-unread-hover);
 	}
 </style>

@@ -200,14 +200,12 @@
 		fill: rgba(0, 0, 0, 0.6);
 	}
 
-	@media (hover: hover) {
-		.comment-video__play:hover .comment-video__youtube {
-			fill: #f00;
-		}
+	.comment-video__play:hover .comment-video__youtube {
+		fill: #f00;
+	}
 
-		.comment-video--coub .comment-video__play:hover svg {
-			fill: #0332ff;
-		}
+	.comment-video--coub .comment-video__play:hover svg {
+		fill: #0332ff;
 	}
 
 	@media (max-width: 859px) {

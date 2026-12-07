@@ -371,11 +371,9 @@
 		pointer-events: auto;
 	}
 
-	@media (hover: hover) {
-		.collage__cell:hover .collage__cell-tools {
-			opacity: 1;
-			pointer-events: auto;
-		}
+	.collage__cell:hover .collage__cell-tools {
+		opacity: 1;
+		pointer-events: auto;
 	}
 
 	.collage__tool {

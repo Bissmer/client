@@ -324,10 +324,8 @@
 		padding: 0 16px;
 	}
 
-	@media (hover: hover) {
-		.subsite-item__main:hover {
-			color: var(--text-link);
-		}
+	.subsite-item__main:hover {
+		color: var(--text-link);
 	}
 
 	.subsite-item__image {
@@ -460,15 +458,13 @@
 		opacity: 0;
 	}
 
-	@media (hover: hover) {
-		.nav-tab:hover {
-			background-color: var(--bg-nav-tab-hover);
-		}
+	.nav-tab:hover {
+		background-color: var(--bg-nav-tab-hover);
+	}
 
-		.nav-tab:hover .nav-tab__label::after,
-		.nav-tab:hover + .nav-tab .nav-tab__label::after {
-			opacity: 0;
-		}
+	.nav-tab:hover .nav-tab__label::after,
+	.nav-tab:hover + .nav-tab .nav-tab__label::after {
+		opacity: 0;
 	}
 
 	/* Мобильная панель: только на узких экранах */

@@ -204,11 +204,9 @@
 		text-overflow: ellipsis;
 	}
 
-	@media (hover: hover) {
-		.rail-comment__user:hover .rail-comment__name,
-		.rail-comment__time:hover,
-		.rail-comment__post:hover {
-			color: var(--text-link);
-		}
+	.rail-comment__user:hover .rail-comment__name,
+	.rail-comment__time:hover,
+	.rail-comment__post:hover {
+		color: var(--text-link);
 	}
 </style>

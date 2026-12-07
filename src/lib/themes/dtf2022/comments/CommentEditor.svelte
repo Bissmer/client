@@ -1163,10 +1163,8 @@
 		color: var(--color-gif);
 	}
 
-	@media (hover: hover) {
-		.comment-editor-box__attach-btn:hover {
-			background-color: var(--bg-main);
-		}
+	.comment-editor-box__attach-btn:hover {
+		background-color: var(--bg-main);
 	}
 
 	/* Прикреплённый донат: фиолетовая плашка с суммой над панелью */

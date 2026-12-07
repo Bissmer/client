@@ -560,42 +560,40 @@
 		color: var(--text-primary);
 	}
 
-	@media (hover: hover) {
-		.profile-comment__reveal-btn:hover {
-			text-decoration: underline;
-		}
+	.profile-comment__reveal-btn:hover {
+		text-decoration: underline;
+	}
 
-		.profile-comment__title:hover,
-		.profile-comment__user:hover,
-		.profile-comment__date:hover,
-		.profile-comment__reply:hover {
-			color: var(--text-link);
-		}
+	.profile-comment__title:hover,
+	.profile-comment__user:hover,
+	.profile-comment__date:hover,
+	.profile-comment__reply:hover {
+		color: var(--text-link);
+	}
 
-		.profile-comment__bookmark:hover:not(.profile-comment__bookmark--pressed) {
-			color: var(--color-comments-hover);
-		}
+	.profile-comment__bookmark:hover:not(.profile-comment__bookmark--pressed) {
+		color: var(--color-comments-hover);
+	}
 
-		.profile-comment__bookmark--flat:hover:not(.profile-comment__bookmark--pressed) {
-			color: var(--color-blue);
-		}
+	.profile-comment__bookmark--flat:hover:not(.profile-comment__bookmark--pressed) {
+		color: var(--color-blue);
+	}
 
-		.profile-comment__bookmark:hover:not(.profile-comment__bookmark--pressed)::before {
-			opacity: 0.12;
-		}
+	.profile-comment__bookmark:hover:not(.profile-comment__bookmark--pressed)::before {
+		opacity: 0.12;
+	}
 
-		.profile-comment__time-badge:hover {
-			opacity: 0.9;
-		}
+	.profile-comment__time-badge:hover {
+		opacity: 0.9;
+	}
 
-		.profile-comment__text a:hover {
-			border-bottom-color: var(--color-danger-subtle);
-			color: var(--color-danger);
-		}
+	.profile-comment__text a:hover {
+		border-bottom-color: var(--color-danger-subtle);
+		color: var(--color-danger);
+	}
 
-		.profile-comment__etc:hover {
-			color: var(--text-primary);
-		}
+	.profile-comment__etc:hover {
+		color: var(--text-primary);
 	}
 
 	/* Расширенная зона нажатия на тач-экранах без перекрытия соседних кнопок */

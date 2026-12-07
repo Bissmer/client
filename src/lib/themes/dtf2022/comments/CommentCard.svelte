@@ -659,46 +659,44 @@
 		color: var(--text-primary);
 	}
 
-	@media (hover: hover) {
-		.comment-card__reveal-btn:hover {
-			text-decoration: underline;
-		}
+	.comment-card__reveal-btn:hover {
+		text-decoration: underline;
+	}
 
-		.comment-card__post-title:hover,
-		.comment-card__owner:hover .comment-card__author,
-		a.comment-card__time:hover,
-		.comment-card__reply:hover {
-			color: var(--text-link);
-		}
+	.comment-card__post-title:hover,
+	.comment-card__owner:hover .comment-card__author,
+	a.comment-card__time:hover,
+	.comment-card__reply:hover {
+		color: var(--text-link);
+	}
 
-		.comment-card__text a:hover {
-			border-bottom-color: var(--color-danger-subtle);
-			color: var(--color-danger);
-		}
+	.comment-card__text a:hover {
+		border-bottom-color: var(--color-danger-subtle);
+		color: var(--color-danger);
+	}
 
-		.comment-card__badge:hover {
-			opacity: 0.85;
-		}
+	.comment-card__badge:hover {
+		opacity: 0.85;
+	}
 
-		.comment-card__time-badge:hover {
-			opacity: 0.9;
-		}
+	.comment-card__time-badge:hover {
+		opacity: 0.9;
+	}
 
-		.comment-card__bookmark:hover:not(.comment-card__bookmark--pressed) {
-			color: var(--color-comments-hover);
-		}
+	.comment-card__bookmark:hover:not(.comment-card__bookmark--pressed) {
+		color: var(--color-comments-hover);
+	}
 
-		.comment-card__bookmark--flat:hover:not(.comment-card__bookmark--pressed) {
-			color: var(--color-blue);
-		}
+	.comment-card__bookmark--flat:hover:not(.comment-card__bookmark--pressed) {
+		color: var(--color-blue);
+	}
 
-		.comment-card__bookmark:hover:not(.comment-card__bookmark--pressed)::before {
-			opacity: 0.12;
-		}
+	.comment-card__bookmark:hover:not(.comment-card__bookmark--pressed)::before {
+		opacity: 0.12;
+	}
 
-		.comment-card__etc:hover {
-			color: var(--text-primary);
-		}
+	.comment-card__etc:hover {
+		color: var(--text-primary);
 	}
 
 	@media (pointer: coarse), (max-width: 859px) {

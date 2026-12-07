@@ -155,10 +155,8 @@
 		cursor: pointer;
 	}
 
-	@media (hover: hover) {
-		.notice__quiet:hover {
-			color: var(--text-primary);
-		}
+	.notice__quiet:hover {
+		color: var(--text-primary);
 	}
 
 	@media (max-width: 859px) {

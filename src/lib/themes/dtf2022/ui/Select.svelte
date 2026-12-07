@@ -59,12 +59,10 @@
 		transition: background-color 0.1s linear, border-color 0.1s linear, box-shadow 0.1s linear;
 	}
 
-	@media (hover: hover) {
-		.select__field:hover {
-			border-color: var(--border-focus);
-			background-color: var(--bg-card);
-			box-shadow: var(--focus-ring);
-		}
+	.select__field:hover {
+		border-color: var(--border-focus);
+		background-color: var(--bg-card);
+		box-shadow: var(--focus-ring);
 	}
 
 	.select__field--focused {

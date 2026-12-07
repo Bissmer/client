@@ -71,9 +71,7 @@
 		cursor: pointer;
 	}
 
-	@media (hover: hover) {
-		.widget__retry:hover {
-			color: var(--color-danger);
-		}
+	.widget__retry:hover {
+		color: var(--color-danger);
 	}
 </style>

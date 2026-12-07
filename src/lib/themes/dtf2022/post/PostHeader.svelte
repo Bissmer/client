@@ -552,13 +552,11 @@
 		}
 	}
 
-	@media (hover: hover) {
-		.post-header__etc-button:not(:disabled):hover {
-			color: var(--text-primary);
-		}
+	.post-header__etc-button:not(:disabled):hover {
+		color: var(--text-primary);
+	}
 
-		a.post-header-time:hover {
-			color: var(--text-link);
-		}
+	a.post-header-time:hover {
+		color: var(--text-link);
 	}
 </style>

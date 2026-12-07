@@ -157,14 +157,12 @@
 		border-radius: inherit;
 	}
 
-	@media (hover: hover) {
-		.search-simple:has(> .search-simple__link:hover, .search-simple__time:hover) {
-			background: color-mix(in srgb, var(--bg-card) 97%, var(--text-primary));
-		}
+	.search-simple:has(> .search-simple__link:hover, .search-simple__time:hover) {
+		background: color-mix(in srgb, var(--bg-card) 97%, var(--text-primary));
+	}
 
-		.search-simple__owner:hover .search-simple__author {
-			color: var(--text-link);
-		}
+	.search-simple__owner:hover .search-simple__author {
+		color: var(--text-link);
 	}
 
 	.search-simple__body {

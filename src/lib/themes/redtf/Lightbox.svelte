@@ -220,12 +220,10 @@
 		transform: none;
 	}
 
-	@media (hover: hover) {
-		:global(.pswp.pswp--redtf .pswp__button:hover) {
-			border-color: var(--lv-border-strong);
-			background: var(--lv-surface-hover);
-			color: #ffffff;
-		}
+	:global(.pswp.pswp--redtf .pswp__button:hover) {
+		border-color: var(--lv-border-strong);
+		background: var(--lv-surface-hover);
+		color: #ffffff;
 	}
 
 	:global(.pswp.pswp--redtf .pswp__button:active) {

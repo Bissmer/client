@@ -239,14 +239,12 @@
 		transform: scale(0.96);
 	}
 
-	@media (hover: hover) {
-		.post-reaction:hover {
-			background-color: var(--bg-reaction-hover);
-		}
+	.post-reaction:hover {
+		background-color: var(--bg-reaction-hover);
+	}
 
-		.post-reaction--active:hover {
-			background-color: var(--color-blue-hover);
-		}
+	.post-reaction--active:hover {
+		background-color: var(--color-blue-hover);
 	}
 
 	.post-reaction--active {

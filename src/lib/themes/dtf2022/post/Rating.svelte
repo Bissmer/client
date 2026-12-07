@@ -192,15 +192,13 @@
 	}
 
 	/* Наведение подсвечивает круг; цвет поставленной стрелки под курсором не меняется */
-	@media (hover: hover) {
-		.vote__button:hover {
-			--color-background: var(--bg-card-hover);
-		}
+	.vote__button:hover {
+		--color-background: var(--bg-card-hover);
+	}
 
-		/* Пока играет анимация клика, подсветки нет */
-		.vote--animating-button-click .vote__button:hover {
-			--color-background: transparent;
-		}
+	/* Пока играет анимация клика, подсветки нет */
+	.vote--animating-button-click .vote__button:hover {
+		--color-background: transparent;
 	}
 
 	.vote__button .icon {
