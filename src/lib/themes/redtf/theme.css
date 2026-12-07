@@ -758,7 +758,8 @@
 }
 
 /* Карточка и фон в AMOLED оба чёрные, поэтому края карточек рисует тонкий контур. Это outline внутрь, а не box-shadow:
-   у карточек ленты content-visibility обрезает всё, что выходит за их рамку, и внешнее кольцо видно только в углах */
+   у карточек ленты content-visibility обрезает всё, что выходит за их рамку, и внешнее кольцо видно только в углах.
+   На мобильных (≤639px) карточки идут от края до края без скруглений, поэтому там оставляем линии только сверху и снизу */
 :root[data-theme~="redtf"][data-palette="amoled"] :is(
 	.post-card:not(.post-card--embed),
 	.filtered-card,
@@ -774,6 +775,11 @@
 ) {
 	outline: 1px solid var(--border-subtle);
 	outline-offset: -1px;
+
+	@media (max-width: 639px) {
+		outline: none;
+		box-shadow: inset 0 1px 0 var(--border-subtle), inset 0 -1px 0 var(--border-subtle);
+	}
 }
 
 /* Панель инструментов над клавиатурой (EditorToolbar) заменяет на телефоне плавающий «+» и строчный тулбар EditorJS.
