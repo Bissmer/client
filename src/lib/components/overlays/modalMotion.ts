@@ -28,18 +28,32 @@ export function findUnderScreen(modalEl: Element): HTMLElement | null {
 	return (document.querySelector?.('[data-layer]:not([data-hidden])')?.firstElementChild as HTMLElement | null) ?? null;
 }
 
-/** Временно ограничить прокрученный экран видимой областью, чтобы `zoom`/`blur` не масштабировали всю длинную ленту */
+/**
+ * Временно ограничить прокрученный экран видимой областью, чтобы `zoom`/`blur` не масштабировали всю длинную ленту,
+ * и вернуть затронутые анимацией инлайн-стили (`filter`, `transform`, `opacity` после `commitStyles`) при сбросе.
+ */
 export function pinViewport(el: HTMLElement | null): (() => void) | undefined {
-	if (!el || typeof el.getBoundingClientRect !== 'function' || el.hasAttribute?.('data-modal-layer')) return;
-	const rect = el.getBoundingClientRect();
-	const winHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
-	const clipTop = Math.max(0, -rect.top);
-	const prev = { clipPath: el.style.clipPath, transformOrigin: el.style.transformOrigin, willChange: el.style.willChange };
-	Object.assign(el.style, {
-		clipPath: `inset(${clipTop}px -100vw ${Math.max(0, rect.height - clipTop - winHeight)}px)`,
-		transformOrigin: `50% ${Math.round(clipTop + winHeight * 0.4)}px`,
-		willChange: 'transform, opacity'
-	});
+	if (!el || typeof el.getBoundingClientRect !== 'function') return;
+	const prev: Partial<CSSStyleDeclaration> = {
+		filter: el.style.filter,
+		transform: el.style.transform,
+		opacity: el.style.opacity
+	};
+	if (!el.hasAttribute?.('data-modal-layer')) {
+		const rect = el.getBoundingClientRect();
+		const winHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
+		const clipTop = Math.max(0, -rect.top);
+		Object.assign(prev, {
+			clipPath: el.style.clipPath,
+			transformOrigin: el.style.transformOrigin,
+			willChange: el.style.willChange
+		});
+		Object.assign(el.style, {
+			clipPath: `inset(${clipTop}px -100vw ${Math.max(0, rect.height - clipTop - winHeight)}px)`,
+			transformOrigin: `50% ${Math.round(clipTop + winHeight * 0.4)}px`,
+			willChange: 'transform, opacity'
+		});
+	}
 	return () => Object.assign(el.style, prev);
 }
 
@@ -53,10 +67,20 @@ export function modalShow(parent: Element) {
 const leaving = new WeakSet<Element>();
 // Шторка или полноэкранная модалка, уже уехавшая свайпом, не должна проигрывать уход повторно при размонтировании
 const dismissed = new WeakSet<Element>();
+// Сброс незавершённой анимации входа (ModalShell), чтобы уход снял blur/clip до запуска pageBack
+const enterCleanups = new WeakMap<Element, () => void>();
 
 /** Помечает оверлей как уже закрытый жестом, чтобы `modalHide` вернул `duration: 0` */
 export function skipHide(node: Element) {
 	dismissed.add(node);
+}
+
+/** Регистрирует сброс анимации входа оверлея для вызова при досрочном закрытии; возвращает функцию снятия */
+export function registerEnterCleanup(node: Element, cleanup: () => void): () => void {
+	enterCleanups.set(node, cleanup);
+	return () => {
+		if (enterCleanups.get(node) === cleanup) enterCleanups.delete(node);
+	};
 }
 
 /**
@@ -66,6 +90,11 @@ export function skipHide(node: Element) {
  */
 export function modalHide(node: Element) {
 	if (dismissed.has(node) || reducedMotion()) return { duration: 0 };
+	const abortEnter = enterCleanups.get(node);
+	if (abortEnter) {
+		enterCleanups.delete(node);
+		abortEnter();
+	}
 	const fullscreen = node.hasAttribute?.('data-fullscreen');
 	if (fullscreen && node.querySelector?.('.body:not(.ready)')) return { duration: 0 };
 	const motion = activeTheme.motion;

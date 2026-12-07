@@ -8,7 +8,7 @@
 	import { PEEK_FILL, RECEDE_DELAY, waitProgress } from '$lib/pageTransition.svelte';
 	import { assetsReady } from '$lib/ready';
 	import { swipeBack } from '$lib/swipeBack.svelte';
-	import { backdropShow, findUnderScreen, modalHide, modalShow, pinViewport } from './modalMotion';
+	import { backdropShow, findUnderScreen, modalHide, modalShow, pinViewport, registerEnterCleanup } from './modalMotion';
 	import { provideCovered } from './covered';
 
 	/*
@@ -63,6 +63,7 @@
 		const isFullscreen = untrack(() => fullscreen);
 		const id = untrack(() => overlayId);
 		let destroyed = false;
+		let cleaned = false;
 		let receded = false;
 		let progressRaf = 0;
 		let under: HTMLElement | null = null;
@@ -70,7 +71,9 @@
 		let underRecedeAnim: Animation | undefined;
 		let underDepartAnim: Animation | undefined;
 		let peekAnim: Animation | undefined;
+		let approachAnims: Animation[] = [];
 		let recedeTimer: ReturnType<typeof setTimeout> | undefined;
+		let unregisterEnter: (() => void) | undefined;
 
 		const stopProgress = () => {
 			if (!progressRaf) return;
@@ -79,16 +82,32 @@
 		};
 
 		const cleanupTransition = () => {
+			if (cleaned) return;
+			cleaned = true;
+			clearTimeout(recedeTimer);
+			recedeTimer = undefined;
 			stopProgress();
+			for (const anim of approachAnims) anim.cancel();
+			approachAnims = [];
 			underRecedeAnim?.cancel();
 			underDepartAnim?.cancel();
 			peekAnim?.cancel();
 			underRecedeAnim = underDepartAnim = peekAnim = undefined;
 			restoreUnder?.();
 			restoreUnder = undefined;
+			under = null;
 			peeking = false;
+			modalEl?.removeAttribute('data-entering');
+			unregisterEnter?.();
+			unregisterEnter = undefined;
 		};
 
+		if (isFullscreen && modalEl) {
+			unregisterEnter = registerEnterCleanup(modalEl, () => {
+				destroyed = true;
+				cleanupTransition();
+			});
+		}
 		if (!isFullscreen && modalEl) backdropShow(modalEl);
 
 		const motion = untrack(() => activeTheme.motion);
@@ -174,7 +193,10 @@
 			if (destroyed) return;
 
 			const anims: Animation[] = [];
-			if (body) anims.push(...playChildren(body, approachAnim));
+			if (body) {
+				approachAnims = playChildren(body, approachAnim);
+				anims.push(...approachAnims);
+			}
 			if (under && departAnim) {
 				try {
 					underRecedeAnim?.commitStyles?.();
@@ -189,13 +211,13 @@
 			}
 			if (peekAnim) anims.push(peekAnim);
 
+			if (anims.length > 0 && modalEl) modalEl.setAttribute('data-entering', '');
 			await Promise.all(anims.map((a) => a.finished.catch(() => {})));
 			if (!destroyed) cleanupTransition();
 		})();
 
 		return () => {
 			destroyed = true;
-			clearTimeout(recedeTimer);
 			clearTimeout(spinnerTimer);
 			cleanupTransition();
 			swipeBack.landModal(id);

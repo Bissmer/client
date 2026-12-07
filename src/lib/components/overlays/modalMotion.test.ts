@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { backdropHide, backdropShow, modalHide, modalShow, skipHide } from './modalMotion';
+import { backdropHide, backdropShow, modalHide, modalShow, pinViewport, registerEnterCleanup, skipHide } from './modalMotion';
 import { fluent } from '$lib/motion';
 import { activeTheme } from '$lib/themes/index.svelte';
 import { activeThemeSettings } from '$lib/themes/settings.svelte';
@@ -176,5 +176,86 @@ describe('modalMotion', () => {
 		} as unknown as HTMLElement;
 		skipHide(readyNode);
 		expect(modalHide(readyNode).duration).toBe(0);
+	});
+
+	it('pinViewport возвращает filter, transform и opacity после commitStyles даже у data-modal-layer', () => {
+		vi.stubGlobal('window', { innerHeight: 844 });
+		const pageEl = {
+			style: { filter: '', transform: '', opacity: '', clipPath: '', transformOrigin: '', willChange: '' },
+			hasAttribute: () => false,
+			getBoundingClientRect: () => ({ top: -100, height: 2000 })
+		} as unknown as HTMLElement;
+
+		const restorePage = pinViewport(pageEl)!;
+		expect(pageEl.style.clipPath).toContain('inset(100px');
+		pageEl.style.filter = 'blur(6px)';
+		pageEl.style.opacity = '0.7';
+		pageEl.style.transform = 'translateX(-30%)';
+		restorePage();
+		expect(pageEl.style.filter).toBe('');
+		expect(pageEl.style.opacity).toBe('');
+		expect(pageEl.style.transform).toBe('');
+		expect(pageEl.style.clipPath).toBe('');
+
+		const modalLayer = {
+			style: { filter: '', transform: '', opacity: '' },
+			hasAttribute: (name: string) => name === 'data-modal-layer',
+			getBoundingClientRect: () => ({ top: 0, height: 844 })
+		} as unknown as HTMLElement;
+		const restoreModal = pinViewport(modalLayer)!;
+		modalLayer.style.filter = 'blur(6px)';
+		modalLayer.style.opacity = '0.7';
+		restoreModal();
+		expect(modalLayer.style.filter).toBe('');
+		expect(modalLayer.style.opacity).toBe('');
+	});
+
+	it('modalHide сбрасывает незавершённую анимацию входа до чтения стилей нижнего экрана', () => {
+		vi.stubGlobal('window', { matchMedia: (q: string) => ({ matches: q.includes('max-width') }), scrollY: 0, innerHeight: 844 });
+		activeThemeSettings().patch({ mobileTransition: 'slide', transitionSpeed: 'fast' });
+
+		let resolveUnder!: () => void;
+		const underScreen = {
+			animate: vi.fn(() => ({ finished: new Promise<void>((r) => (resolveUnder = r)) })),
+			style: { filter: '', opacity: '', transform: '', clipPath: '', transformOrigin: '', willChange: '' },
+			hasAttribute: () => false,
+			getBoundingClientRect: () => ({ top: 0, height: 844 })
+		} as unknown as HTMLElement;
+		vi.stubGlobal('document', {
+			documentElement: { dataset: {} },
+			querySelector: (s: string) => (s === '[data-layer]:not([data-hidden])' ? { firstElementChild: underScreen } : null)
+		});
+
+		const child = { animate: vi.fn(), children: [] } as unknown as HTMLElement;
+		const node = {
+			animate: vi.fn(),
+			children: [child],
+			style: {},
+			previousElementSibling: null,
+			hasAttribute: (name: string) => name === 'data-fullscreen',
+			querySelector: () => null
+		} as unknown as HTMLElement;
+
+		const staleCleanup = vi.fn();
+		const unregisterStale = registerEnterCleanup(node, staleCleanup);
+		unregisterStale();
+		expect(staleCleanup).not.toHaveBeenCalled();
+
+		const enterRestore = pinViewport(underScreen)!;
+		// Имитируем оставшиеся после commitStyles стили незавершённого входа
+		underScreen.style.filter = 'blur(6px)';
+		underScreen.style.opacity = '0.7';
+		const onEnterCleanup = vi.fn(() => enterRestore());
+		registerEnterCleanup(node, onEnterCleanup);
+
+		modalHide(node);
+		expect(onEnterCleanup).toHaveBeenCalledTimes(1);
+		expect(underScreen.style.filter).toBe('');
+		// pinViewport внутри modalHide уже должен видеть чистые стили без blur(6px)
+		resolveUnder();
+		return Promise.resolve().then(() => {
+			expect(underScreen.style.filter).toBe('');
+			expect(underScreen.style.clipPath).toBe('');
+		});
 	});
 });

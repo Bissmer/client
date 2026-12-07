@@ -248,7 +248,7 @@ function layers(mobile: boolean) {
 	}
 	if (!isFullscreenModal(top)) return;
 	const topEl = modalLayerOf(top.id);
-	if (!topEl || topEl.querySelector('.body:not(.ready), [data-modal-swipe-lock], .ce-popover--opened, .backdrop[role="presentation"]')) return;
+	if (!topEl || topEl.hasAttribute?.('data-entering') || topEl.querySelector('.body:not(.ready), [data-modal-swipe-lock], .ce-popover--opened, .backdrop[role="presentation"]')) return;
 	if (document.querySelector('.popup-overlay, dialog[open]')) return;
 	const below = overlays.at(-2);
 	if (isFullscreenModal(below)) {
