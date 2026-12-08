@@ -660,6 +660,10 @@
 							{#await import('./BackupSettings.svelte') then { default: Page }}
 								<Page />
 							{/await}
+						{:else if selectedPageId === 'persona'}
+							{#await import('./PersonaSettings.svelte') then { default: Page }}
+								<Page />
+							{/await}
 						{:else if selectedPageId === 'stats'}
 							{#await import('./StatsSettings.svelte') then { default: Page }}
 								<Page />

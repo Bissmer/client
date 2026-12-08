@@ -397,6 +397,29 @@ const CUSTOM_SEARCH_ITEMS: SettingsSearchItem[] = [
 		keywords: 'прокси proxy cors сеть failover вход авторизация valtown cloudflare'
 	},
 
+	// Персона
+	{
+		id: 'persona:persona',
+		pageId: 'persona',
+		icon: 'persona',
+		path: 'Персонализация › Персона',
+		title: 'Персона',
+		subtitle: 'Манера письма по вашим комментариям для предлагаемых ответов',
+		keywords: 'стиль манера письма персона нейросеть ии ai ответ комментарии',
+		settingKey: 'persona'
+	},
+	{
+		id: 'persona:tone',
+		pageId: 'persona',
+		icon: 'persona',
+		path: 'Персонализация › Персона',
+		title: 'Тон предлагаемых ответов',
+		subtitle: 'Токсичный, нейтральный или позитивный',
+		options: ['Токсичный', 'Нейтральный', 'Позитивный'],
+		keywords: 'тон ответ токсичный нейтральный позитивный нейросеть',
+		settingKey: 'reply-tone'
+	},
+
 	// Моя статистика
 	{
 		id: 'stats:collect',
