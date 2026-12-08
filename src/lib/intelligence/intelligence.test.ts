@@ -14,7 +14,7 @@ vi.hoisted(() => {
 
 import { intelligence } from '$lib/storage/intelligence.svelte';
 import { readRaw, writeRaw } from '$lib/storage/persisted.svelte';
-import { branchText, cachedSummary, commentsText, decide, hasRestoredComments, embed, generate, listModels, postImages, postText, relativeScores, stripThinking, summarizePost } from './index';
+import { branchText, cachedSummary, commentsText, personaText, decide, hasRestoredComments, embed, generate, listModels, postImages, postText, relativeScores, stripThinking, summarizePost } from './index';
 
 /** Ответ потоком: куски режутся где попало, в том числе посреди строки */
 function stream(...chunks: string[]) {
@@ -390,6 +390,18 @@ describe('текст обсуждения', () => {
 		const target = node('Вова', 'А ты докажи', [node('Гена', 'не по теме')]);
 		const root = node('Аня', 'Игра вышла сырой', [node('Боря', 'соседняя ветка'), target], rated(4));
 		expect(branchText([root, target], 'Релиз')).toBe('Пост: Релиз\n\nАня (+4): Игра вышла сырой\n  Вова: А ты докажи');
+	});
+
+	it('свои комментарии для персоны: без удалённых, пустяков, медиа и повторов', () => {
+		const text = personaText([
+			{ content: 'ну такое, графон мыльный' },
+			{ content: 'ну такое, графон мыльный' },
+			{ content: 'удалил', isRemoved: true },
+			{ content: '+' },
+			{ content: 'https://media.tenor.com/x.gif' },
+			{ content: '[@5|Вова] сам такой))' }
+		]);
+		expect(text).toBe('— ну такое, графон мыльный\n— @Вова сам такой))');
 	});
 
 	it('удалённые с текстом из архива — только по просьбе, с пометкой и настоящим автором', () => {

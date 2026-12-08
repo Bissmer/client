@@ -1,8 +1,10 @@
 <script lang="ts">
 	import type { CommentTreeItem } from '$lib/api/types';
 	import { suggestReply } from '$lib/intelligence';
+	import { persona } from '$lib/intelligence/persona.svelte';
 	import { intelligence } from '$lib/storage/intelligence.svelte';
 	import { settings, type ReplyTone } from '$lib/storage/settings.svelte';
+	import PersonaCard from './PersonaCard.svelte';
 
 	/**
 	 * Ответ от нейросети у формы комментария: тон на выбор, текст потоком пишется прямо в форму (ontext).
@@ -29,13 +31,14 @@
 	let controller = $state<AbortController | null>(null);
 	let error = $state('');
 	let tone = $derived(settings.value.replyTone);
+	let personaOpen = $state(false);
 
 	async function suggest() {
 		const current = new AbortController();
 		controller = current;
 		error = '';
 		try {
-			const request = { post, comments, path, tone, deleted: settings.value.analyzeDeletedComments };
+			const request = { post, comments, path, tone, deleted: settings.value.analyzeDeletedComments, persona: persona.active };
 			ontext(await suggestReply(request, { signal: current.signal, onText: ontext }));
 		} catch (e) {
 			if (!current.signal.aborted) error = (e as Error).message;
@@ -72,8 +75,18 @@
 				{path?.length ? 'Предложить ответ' : 'Предложить комментарий'}
 			</button>
 		{/if}
+		<button
+			type="button"
+			class={['reply-suggest__action', { 'reply-suggest__action--accent': !!persona.active }]}
+			aria-expanded={personaOpen}
+			title={persona.active ? 'Ответы пишутся в вашем стиле' : 'Персона: ваша манера письма для ответов'}
+			onclick={() => (personaOpen = !personaOpen)}
+		>
+			Мой стиль{persona.active ? ' ✓' : ''}
+		</button>
 		{#if error}<p class="reply-suggest__error">{error}</p>{/if}
 	</div>
+	{#if personaOpen}<PersonaCard onclose={() => (personaOpen = false)} />{/if}
 {/if}
 
 <style>

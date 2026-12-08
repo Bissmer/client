@@ -628,7 +628,7 @@ export function branchText(path: CommentNode[], title = '', deleted = false): st
 /** Модели любят обрамлять ответ кавычками */
 const unquote = (text: string) => text.trim().replace(/^[«"“](.*)[»"”]$/s, '$1');
 
-/** Что нужно для предлагаемого ответа */
+/** Что нужно для предлагаемого ответа. persona — описание манеры пользователя (`buildPersona`), чтобы ответ звучал как он */
 export interface ReplyRequest {
 	post: CommentsPost;
 	comments: CommentNode[];
@@ -637,17 +637,60 @@ export interface ReplyRequest {
 	tone: ReplyTone;
 	/** С удалёнными комментариями из архива */
 	deleted?: boolean;
+	persona?: string;
 }
 
 /**
  * Предлагаемый ответ: на последний комментарий ветки или, без неё, новый комментарий к посту по обсуждению.
  * С `onText` текст приходит потоком
  */
-export async function suggestReply({ post, comments, path, tone, deleted = false }: ReplyRequest, options: SummaryOptions = {}): Promise<string> {
+export async function suggestReply({ post, comments, path, tone, deleted = false, persona = '' }: ReplyRequest, options: SummaryOptions = {}): Promise<string> {
 	// Комментариев ещё нет — пишем по одному заголовку
 	const text = path?.length ? branchText(path, post.title, deleted) : commentsText(comments, post.title, deleted) || (post.title ? `Пост: ${plain(post.title)}` : '');
 	if (!text) throw new Error(path?.length ? 'В ветке нет текста' : 'В комментариях нет текста');
-	const system = REPLY_PROMPT + REPLY_TASK[path?.length ? 'branch' : 'post'] + REPLY_TONE[tone] + REPLY_STYLE;
+	let system = REPLY_PROMPT + REPLY_TASK[path?.length ? 'branch' : 'post'] + REPLY_TONE[tone] + REPLY_STYLE;
+	if (persona.trim()) system += REPLY_PERSONA + persona.trim();
 	const onText = options.onText;
 	return unquote(await generate(text, { system, temperature: 0.8, signal: options.signal, onText: onText && ((part) => onText(unquote(part))) }));
+}
+
+const REPLY_PERSONA =
+	'\n\nПиши в манере пользователя, от чьего имени ответ: длина и строение фраз, словечки, пунктуация, юмор, привычные взгляды. ' +
+	'Выбранный тон важнее манеры, а длина — не больше трёх предложений. Характерные выражения не вставляй в каждый ответ. Описание манеры:\n';
+
+const PERSONA_PROMPT =
+	'Ниже — комментарии одного пользователя DTF, каждый с новой строки после «— ». Опиши его манеру письма так, чтобы по описанию ' +
+	'можно было писать новые комментарии неотличимо от него. Коротко, по пунктам, каждый с новой строки после «• »: ' +
+	'длина и строение фраз; регистр, пунктуация, эмодзи и скобочки; лексика, сленг, мат, мемы; юмор и обычный тон; ' +
+	'как спорит и обращается к собеседникам; любимые темы и устойчивые взгляды; в конце 3–5 характерных выражений дословно. ' +
+	'Не пересказывай комментарии, не оценивай человека и не пиши о нём личного: только манера. По-русски, без другой разметки.';
+
+/** Сколько символов своих комментариев отдаём на персону: манеры хватает и на сотню-другую реплик */
+const MAX_PERSONA_TEXT = 16_000;
+/** Длинная реплика манеру не добавляет, а бюджет съедает */
+const MAX_PERSONA_COMMENT = 400;
+
+/** Свои комментарии для персоны: по реплике на строку, без медиа, пустяков, удалённых и повторов */
+export function personaText(comments: Pick<Comment, 'content' | 'isRemoved'>[]): string {
+	const seen = new Set<string>();
+	const lines: string[] = [];
+	let length = 0;
+	for (const comment of comments) {
+		if (comment.isRemoved) continue;
+		let text = commentPlain(comment.content ?? '').replace(/\s+/g, ' ').trim();
+		if (isTrivial(text) || seen.has(text)) continue;
+		seen.add(text);
+		if (text.length > MAX_PERSONA_COMMENT) text = text.slice(0, MAX_PERSONA_COMMENT).trimEnd() + '…';
+		if (length + text.length + 3 > MAX_PERSONA_TEXT) break;
+		lines.push(`— ${text}`);
+		length += text.length + 3;
+	}
+	return lines.join('\n');
+}
+
+/** Описание манеры по своим комментариям; с `onText` приходит потоком */
+export async function buildPersona(comments: Pick<Comment, 'content' | 'isRemoved'>[], options: SummaryOptions = {}): Promise<string> {
+	const text = personaText(comments);
+	if (!text) throw new Error('Нет комментариев с текстом');
+	return generate(text, { system: PERSONA_PROMPT, ...options });
 }
