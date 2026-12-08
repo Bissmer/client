@@ -10,6 +10,7 @@ import type { SettingValue } from '$lib/themes/types';
  */
 export type Step =
 	| { do: 'click' | 'rightclick' | 'hover' | 'longpress'; target: string }
+	| { do: 'attach'; target: string; files: string[] }
 	| { do: 'type'; text: string }
 	| { do: 'press'; key: string }
 	| { do: 'scroll'; px?: number; target?: string }

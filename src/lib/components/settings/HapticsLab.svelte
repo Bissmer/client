@@ -72,31 +72,31 @@
 
 	<SettingsRow title="Новый адаптивный движок reDTF" subtitle="Умный выбор оптимального эффекта для текущего смартфона">
 		<div class="haptic-buttons">
-			<button type="button" class="haptic-btn haptic-btn--accent" onclick={() => testAction('tick (микро-щелчок)', () => nativeHapticsEngine.tick())}>
+			<button type="button" class="haptic-btn haptic-btn--accent" data-haptic onclick={() => testAction('tick (микро-щелчок)', () => nativeHapticsEngine.tick())}>
 				tick
 			</button>
-			<button type="button" class="haptic-btn haptic-btn--accent" onclick={() => testAction('soft (мягкое снятие)', () => nativeHapticsEngine.soft())}>
+			<button type="button" class="haptic-btn haptic-btn--accent" data-haptic onclick={() => testAction('soft (мягкое снятие)', () => nativeHapticsEngine.soft())}>
 				soft
 			</button>
-			<button type="button" class="haptic-btn haptic-btn--accent" onclick={() => testAction('click (обычный клик)', () => nativeHapticsEngine.click())}>
+			<button type="button" class="haptic-btn haptic-btn--accent" data-haptic onclick={() => testAction('click (обычный клик)', () => nativeHapticsEngine.click())}>
 				click
 			</button>
-			<button type="button" class="haptic-btn haptic-btn--accent" onclick={() => testAction('like (лайк вверх)', () => nativeHapticsEngine.like())}>
+			<button type="button" class="haptic-btn haptic-btn--accent" data-haptic onclick={() => testAction('like (лайк вверх)', () => nativeHapticsEngine.like())}>
 				like
 			</button>
-			<button type="button" class="haptic-btn haptic-btn--accent" onclick={() => testAction('dislike (дизлайк вниз)', () => nativeHapticsEngine.dislike())}>
+			<button type="button" class="haptic-btn haptic-btn--accent" data-haptic onclick={() => testAction('dislike (дизлайк вниз)', () => nativeHapticsEngine.dislike())}>
 				dislike
 			</button>
-			<button type="button" class="haptic-btn haptic-btn--accent" onclick={() => testAction('heavy (акцент)', () => nativeHapticsEngine.heavy())}>
+			<button type="button" class="haptic-btn haptic-btn--accent" data-haptic onclick={() => testAction('heavy (акцент)', () => nativeHapticsEngine.heavy())}>
 				heavy
 			</button>
-			<button type="button" class="haptic-btn haptic-btn--accent" onclick={() => testAction('double (успех)', () => nativeHapticsEngine.double())}>
+			<button type="button" class="haptic-btn haptic-btn--accent" data-haptic onclick={() => testAction('double (успех)', () => nativeHapticsEngine.double())}>
 				double
 			</button>
-			<button type="button" class="haptic-btn haptic-btn--accent" onclick={() => testAction('tension (натяжение Resist)', () => nativeHapticsEngine.tension())}>
+			<button type="button" class="haptic-btn haptic-btn--accent" data-haptic onclick={() => testAction('tension (натяжение Resist)', () => nativeHapticsEngine.tension())}>
 				tension
 			</button>
-			<button type="button" class="haptic-btn haptic-btn--danger" onclick={() => testAction('error (ошибка)', () => nativeHapticsEngine.error())}>
+			<button type="button" class="haptic-btn haptic-btn--danger" data-haptic onclick={() => testAction('error (ошибка)', () => nativeHapticsEngine.error())}>
 				error
 			</button>
 		</div>

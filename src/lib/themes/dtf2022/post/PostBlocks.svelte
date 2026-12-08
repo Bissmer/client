@@ -8,6 +8,7 @@
 	import { lazyVideo } from '$lib/actions/lazyVideo';
 	import { mediaContextMenu } from '$lib/actions/mediaContextMenu';
 	import MediaGate from '$lib/components/MediaGate.svelte';
+	import { feedImageWidth } from '$lib/dataSaver.svelte';
 	import { getLeonardoUrl, isAnimatedMedia, isGifMedia } from '$lib/api/utils';
 	import { resolve } from '$app/paths';
 	import { openDtfLink, openLightbox, preloadLightbox } from '$lib/navigation';
@@ -183,7 +184,7 @@
 					{@const menu = mediaContextMenu({ ...image.data, kind: gif ? 'gif' : 'video' })}
 					<!-- Меню GIF в карточке висит на слое поверх ролика: на ссылке на пост или на mediaCover -->
 					{@const overlaid = gif && variant !== 'page' && (mediaClick !== 'post' || !!mediaLink)}
-					<MediaGate media={image.data} kind={gif ? 'gif' : 'video'} fill {menu}>
+					<MediaGate media={image.data} kind={gif ? 'gif' : 'video'} fill {menu} stillWidth={variant === 'page' ? 800 : feedImageWidth(800)}>
 						<video
 							src={getLeonardoUrl(image.data.uuid, { format: 'mp4' })}
 							muted
@@ -206,7 +207,7 @@
 			{:else}
 				{#if !evictMedia}
 					<img
-						src={getLeonardoUrl(image.data.uuid, { width: variant === 'page' ? pageImageWidth() : 1024 })}
+						src={getLeonardoUrl(image.data.uuid, { width: variant === 'page' ? pageImageWidth() : feedImageWidth() })}
 						alt={caption || ''}
 						loading="lazy"
 					/>
@@ -268,7 +269,7 @@
 							{@attach mediaClick === 'post' && mediaLink ? undefined : menu}
 						>
 							{#if !evictMedia}
-								<img bind:this={thumbEls[image.data.uuid]} src={getLeonardoUrl(image.data.uuid, { width: 680, format: video ? 'jpg' : undefined })} alt="" loading="lazy" />
+								<img bind:this={thumbEls[image.data.uuid]} src={getLeonardoUrl(image.data.uuid, { width: variant === 'page' ? 680 : feedImageWidth(680), format: video ? 'jpg' : undefined })} alt="" loading="lazy" />
 							{/if}
 							{#if more}
 								<span class="media-gallery__more" aria-hidden="true">+{more}</span>
@@ -302,7 +303,7 @@
 					></iframe>
 				{:else}
 					{#if video.thumbnail?.data?.uuid && !evictMedia}
-						<img src={getLeonardoUrl(video.thumbnail.data.uuid, { width: 1024 })} alt="" loading="lazy" />
+						<img src={getLeonardoUrl(video.thumbnail.data.uuid, { width: variant === 'page' ? 1024 : feedImageWidth() })} alt="" loading="lazy" />
 					{/if}
 					<button
 						class="media-placeholder__play"
@@ -958,10 +959,8 @@
 		fill: currentColor;
 	}
 
-	@media (hover: hover) {
-		.post-hidden__button:hover {
-			opacity: 0.8;
-		}
+	.post-hidden__button:hover {
+		opacity: 0.8;
 	}
 
 	/*

@@ -434,10 +434,8 @@
 		transition: background-color 0.15s ease;
 	}
 
-	@media (hover: hover) {
-		.search-subsite:hover {
-			background: color-mix(in srgb, var(--bg-card) 97%, var(--text-primary));
-		}
+	.search-subsite:hover {
+		background: color-mix(in srgb, var(--bg-card) 97%, var(--text-primary));
 	}
 
 	.search-subsite__avatar {

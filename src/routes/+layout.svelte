@@ -2,6 +2,7 @@
 	import ThemeLoader, { preloadThemeComponent } from '$lib/themes/ThemeLoader.svelte';
 	import PostOverlay from '$lib/components/PostOverlay.svelte';
 	import ProfileContent from '$lib/components/ProfileContent.svelte';
+	import ProfileDetailsContent from '$lib/components/ProfileDetailsContent.svelte';
 	import RepostsContent from '$lib/components/RepostsContent.svelte';
 	import { loadSettingsOverlay } from '$lib/components/settings/load';
 	import TagContent from '$lib/components/TagContent.svelte';
@@ -18,16 +19,18 @@
 	import ContextMenu from '$lib/components/ContextMenu.svelte';
 	import { coldLayers, layerHiding, openDtfUrl, overlayReuser, preloadLightbox } from '$lib/navigation';
 	import ModalShell from '$lib/components/overlays/ModalShell.svelte';
-	import { dotsAtRest, hideSplash, holdSplash, introDone, showWelcomeBackdrop } from '$lib/splash';
+	import { dotsAtRest, dropSplash, hideSplash, holdSplash, introDone, showWelcomeBackdrop, splashDisabled } from '$lib/splash';
 	import { assetsReady, nextPaint, pageReady } from '$lib/ready';
 	import { lockScroll } from '$lib/scrollLock';
 	import { watchUserScroll } from '$lib/watchUserScroll';
 	import { setupCompleted } from '$lib/storage/setup.svelte';
 	import { page } from '$app/state';
 	import { onMount, tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
 	import { dev } from '$app/env';
 	import type { ThemeComponents } from '$lib/themes/contract';
+	import { MOBILE_BREAKPOINT } from '$lib/themes/types';
 	import { cleanupHangingBio } from '$lib/api/sources/bio-auth';
 	import { sourceUpdates } from '$lib/api/sources/updates.svelte';
 	import { startTracking, type TickContext } from '$lib/storage/stats.svelte';
@@ -37,10 +40,11 @@
 	import { pwa } from '$lib/pwa.svelte';
 	import { push } from '$lib/push.svelte';
 	import { initCapacitor, syncBackHandler, updateStatusBar } from '$lib/capacitor';
+	import { setIosHapticsEnabled, startIosHaptics } from '$lib/haptics';
 	
 	import '../app.css';
 	import svgSpriteDefs from 'virtual:svg-sprite';
-	import { applyPalette, resolvePalette, paletteSelection } from '$lib/themes/palette';
+	import { applyPalette, paletteModeSelection, resolvePalette, type PaletteSettings } from '$lib/themes/palette';
 	import { activeTheme } from '$lib/themes/index.svelte';
 	import { play, playChildren, reducedMotion } from '$lib/motion';
 	import { feed } from '$lib/feed.svelte';
@@ -61,6 +65,8 @@
 	let SettingsComp = $state<typeof import('$lib/components/SettingsOverlay.svelte').default>();
 	const loadSettings = () => loadSettingsOverlay().then((m) => void (SettingsComp = m.default));
 
+	const mobile = new MediaQuery(`max-width: ${MOBILE_BREAKPOINT}px`);
+	const FULLSCREEN_MODALS = new Set<App.OverlayData['type']>(['settings', 'login', 'editor']);
 	const startupModal = untrack(() => page.data.linkedModal?.type);
 	const { promise: startupModalReady, resolve: markStartupModalReady } = Promise.withResolvers<void>();
 
@@ -117,7 +123,7 @@
 		const theme = activeTheme.id;
 		const top = overlays.findLast(o => o.presentation === 'page');
 		if (top?.type === 'post') return { area: 'post', theme, post: `${top.data.sourceId ?? 'dtf'}_${top.data.postId}` };
-		if (top) return { area: top.type === 'profile' ? 'profile' : 'other', theme };
+		if (top) return { area: top.type === 'profile' || top.type === 'profileDetails' ? 'profile' : 'other', theme };
 
 		const route = page.route.id ?? '';
 		if (route === '/') return { area: 'feed', theme };
@@ -153,7 +159,8 @@
 	};
 
 	// Модалки и просмотр картинок закрывают страницу целиком: она под ними не прокручивается
-	let hasModalActive = $derived(overlays.some(o => o.presentation !== 'page'));
+	// Окно под верхней страницей (настройки → профиль) скрыто и не блокирует её прокрутку
+	let hasModalActive = $derived(overlays.some((o, i) => o.presentation !== 'page' && i > topmostPageOverlayIndex));
 	// Не `style:overflow` у <svelte:body>: там Svelte его молча отбрасывает
 	$effect(() => {
 		if (hasModalActive || showWelcome || proxyChangeNotice.items) return lockScroll();
@@ -427,15 +434,21 @@
 	// Настройки читаются реактивно, эффект синхронизирует только DOM и нативную панель.
 	$effect(() => {
 		const palettes = activeTheme.palettes;
-		const selected = paletteSelection(palettes, activeThemeSettings().value.palette);
+		const themeValues = activeThemeSettings().value;
+		const selection: PaletteSettings = {
+			paletteMode: themeValues.paletteMode,
+			lightPalette: themeValues.lightPalette,
+			darkPalette: themeValues.darkPalette
+		};
+		const mode = paletteModeSelection(selection.paletteMode);
 		const mql = window.matchMedia('(prefers-color-scheme: dark)');
 		const update = () => {
-			const palette = resolvePalette(palettes, selected, mql.matches);
+			const palette = resolvePalette(palettes, selection, mql.matches);
 			applyPalette(palette);
 			updateStatusBar(palette.mode === 'dark').catch(() => {});
 		};
 		update();
-		if (selected === 'auto') {
+		if (mode === 'auto') {
 			mql.addEventListener('change', update);
 			return () => mql.removeEventListener('change', update);
 		}
@@ -493,6 +506,7 @@
 
 	// Когда закрывать нечего и включён предиктивный жест, «Назад» достаётся системе: она сама показывает анимацию выхода на главный экран
 	$effect(() => syncBackHandler(settings.value.predictiveBack));
+	$effect(() => setIosHapticsEnabled(settings.value.haptics !== false));
 
 	/** Раз в сутки перечитывает манифесты источников; о каждой новой версии один раз сообщает тема */
 	const checkSourceUpdates = () => void sourceUpdates.check();
@@ -516,6 +530,7 @@
 		});
 		const stopTracking = startTracking(() => statsContext);
 		const stopAutoSync = startAutoSync();
+		const stopIosHaptics = startIosHaptics();
 		// Долго открытая вкладка или приложение не перезапускаются: об обновлениях спрашиваем и при возвращении
 		const onReturn = () => {
 			if (document.visibilityState === 'visible' && launched) checkSourceUpdates();
@@ -524,10 +539,18 @@
 
 		// Заставка из app.html: тем, кто здесь впервые, она переходит в приветствие, остальным растворяется в готовую страницу
 		const welcomeImport = setupCompleted.value ? undefined : import('$lib/components/Welcome.svelte');
+		// Ядро интерфейса: шапка, раскладка и панель экрана. Данных DTF повторная заставка не ждёт
+		const coreReady = () => Promise.all(['Header', 'MainLayout', 'ScreenBar'].map((name) => preloadThemeComponent(activeTheme.chain, name))).then(nextPaint);
 		(async () => {
+			if (splashDisabled()) {
+				dropSplash();
+				return onLaunched();
+			}
 			if (welcomeImport) await introDone();
 			// Если нужен выбор прокси, сначала показываем его: запросы приложения могут ждать ответа.
-			const ready = proxyChangeNotice.items ? nextPaint()
+			// Первый вход ждёт ещё и готовую ленту (или окно), повторный — только ядро
+			const ready = !welcomeImport ? coreReady()
+				: proxyChangeNotice.items ? nextPaint()
 				: startupModal ? startupModalReady.then(nextPaint)
 				: page.route.id === '/' ? pageReady() : nextPaint();
 			await holdSplash(ready);
@@ -543,7 +566,7 @@
 
 		// Пока пользователь смотрит ленту, догружаем то, что откроется следующим: пост не должен начинаться со спиннера компонента
 		const idle = (window.requestIdleCallback ?? setTimeout)(() => {
-			for (const name of ['Post', 'Comments', 'Profile', 'Notifications', 'AccountPage', 'PagePeek', 'Lightbox'] as const) preloadThemeComponent(activeTheme.chain, name);
+			for (const name of ['Post', 'Comments', 'Profile', 'ProfileDetails', 'Notifications', 'AccountPage', 'PagePeek', 'Lightbox'] as const) preloadThemeComponent(activeTheme.chain, name);
 			preloadLightbox();
 			loadSettings();
 		});
@@ -552,6 +575,7 @@
 			notifications.clear();
 			stopTracking();
 			stopAutoSync();
+			stopIosHaptics();
 			document.removeEventListener('visibilitychange', onReturn);
 			stopPendingScroll();
 			(window.cancelIdleCallback ?? clearTimeout)(idle);
@@ -564,6 +588,8 @@
 		<PostOverlay {...overlay.data} {depth} />
 	{:else if overlay.type === 'profile'}
 		<ProfileContent {...overlay.data} />
+	{:else if overlay.type === 'profileDetails'}
+		<ProfileDetailsContent {...overlay.data} />
 	{:else if overlay.type === 'settings'}
 		{#if SettingsComp}
 			<SettingsComp {...overlay.data} />
@@ -647,6 +673,10 @@
 		{#if overlay.presentation === 'modal'}
 			<ModalShell
 				{index}
+				overlayId={overlay.id}
+				fullscreen={mobile.current && FULLSCREEN_MODALS.has(overlay.type)}
+				covered={index < topmostPageOverlayIndex}
+				obscured={index < overlays.length - 1}
 				preload={MODAL_COMPONENT[overlay.type]}
 				load={overlay.type === 'settings' ? loadSettings : undefined}
 				onready={overlay.type === startupModal ? markStartupModalReady : undefined}

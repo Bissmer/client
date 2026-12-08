@@ -49,8 +49,8 @@ export function getLeonardoUrl(
 	options: { format?: string; width?: number; scale_crop?: string; original?: boolean; animated?: boolean } = {}
 ): string {
 	if (!uuid) return '';
-	// Готовый адрес (http или data:) оставляем как есть
-	if (/^(https?:\/\/|data:)/.test(uuid)) return uuid;
+	// Готовый адрес (http, data: или локальный blob:) оставляем как есть
+	if (/^(https?:\/\/|data:|blob:)/.test(uuid)) return uuid;
 	if (options.original) {
 		return `https://leonardo.osnova.io/${uuid}/`;
 	}

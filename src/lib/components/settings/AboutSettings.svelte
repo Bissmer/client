@@ -94,6 +94,7 @@
 	<button
 		type="button"
 		class="hero__version"
+		data-haptic
 		onclick={handleVersionClick}
 	>
 		Версия {isNative() && otaUpdater.activeBundleId !== 'builtin' ? `${otaUpdater.currentVersion} (OTA)` : version}

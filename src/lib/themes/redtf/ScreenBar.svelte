@@ -5,7 +5,7 @@
 	import { feed } from '$lib/feed.svelte';
 	import { scrollBehavior } from '$lib/motion';
 	import { closeOverlay, openFeed } from '$lib/navigation';
-	import { authorMenuItems, runAuthorAction, shareLink, sharePost, startWriting, tagMenuItems, tagTitle, toggleIgnoredTag } from '../dtf2022/actions.svelte';
+	import { authorMenuItems, runAuthorAction, shareLink, sharePost, startWriting, startWritingIn, tagMenuItems, tagTitle, toggleIgnoredTag } from '../dtf2022/actions.svelte';
 	import SearchBar from '../dtf2022/SearchBar.svelte';
 	import { sidebar } from '../dtf2022/sidebar.svelte';
 	import Popover from '../dtf2022/ui/Popover.svelte';
@@ -20,6 +20,8 @@
 	/** Уведомления и сообщения лежат на карточке --bg-card, а не прямо на фоне страницы */
 	let bareCard = $derived(screen === 'notifications' || screen === 'messages');
 	let isMe = $derived(!!profile && currentUser.value?.id === profile.id);
+	/** Писать «сюда» можно в свой блог и в тему; у чужого пользователя нечего предлагать */
+	let canWriteHere = $derived(!!profile && (isMe || !!profile.isCommunity));
 	let menuOpen = $state(false);
 
 	// Заголовок поста появляется, когда его собственный заголовок ушёл за верх экрана
@@ -116,7 +118,7 @@
 							{@render control('Поиск', 'v_search', () => { sidebar.close(); toggle(); }, expanded)}
 						{/snippet}
 					</SearchBar>
-					{@render control('Написать пост', 'v_pen', () => { sidebar.close(); startWriting(); })}
+					{@render control('Написать пост', 'v_plus', () => { sidebar.close(); startWriting(); })}
 				{:else if screen === 'post' && post && !post.isDraft}
 					{@const shared = post}
 					{@render control('Поделиться постом', 'v_share', () => sharePost(shared))}
@@ -127,8 +129,8 @@
 					</Popover>
 				{:else if screen === 'profile' && profile}
 					{@const shared = profile}
-					{#if isMe}
-						{@render control('Написать пост', 'v_pen', startWriting)}
+					{#if canWriteHere}
+						{@render control(isMe ? 'Написать пост' : `Написать в «${shared.name}»`, 'v_plus', () => startWritingIn(shared.id))}
 					{/if}
 					{@render control('Поделиться профилем', 'v_share', () => shareLink(shared.url ?? `https://dtf.ru/u/${shared.id}`, shared.name))}
 					{#if !isMe}

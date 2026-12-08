@@ -2,7 +2,7 @@
 	import { activeTheme } from '$lib/themes/index.svelte';
 	import { activeThemeSettings } from '$lib/themes/settings.svelte';
 	import { themeSettingsSchema } from '$lib/themes/registry';
-	import { paletteSelection } from '$lib/themes/palette';
+	import { modePaletteSelection, paletteModeSelection, palettesForMode } from '$lib/themes/palette';
 	import { isFieldVisible, MOBILE_BREAKPOINT, type SettingDevice } from '$lib/themes/types';
 	import { MediaQuery } from 'svelte/reactivity';
 	import SettingsGroup from './settings/SettingsGroup.svelte';
@@ -17,6 +17,9 @@
 	let device = $derived<SettingDevice>(mobile.current ? 'mobile' : 'desktop');
 	let votes = $derived(fields.find((field) => field.key === 'votes' && isFieldVisible(field, {}, fields, { device })));
 	let width = $derived(fields.find((field) => field.key === 'contentWidth' && isFieldVisible(field, {}, fields, { device })));
+	let lightPalettes = $derived(palettesForMode(activeTheme.palettes, 'light'));
+	let darkPalettes = $derived(palettesForMode(activeTheme.palettes, 'dark'));
+	let hasBothModes = $derived(lightPalettes.length > 0 && darkPalettes.length > 0);
 </script>
 
 <div class="preferences" {@attach () => { document.getElementById('splash')?.setAttribute('data-preferences', ''); }}>
@@ -49,18 +52,46 @@
 		</SettingsGroup>
 	{/if}
 
-	<div class="choice-field">
-		<SettingsGroup>
-			<SettingsRow title="Палитра">
-				<SettingsSelect
-					options={[{ value: 'auto', title: 'Системная' }, ...activeTheme.palettes.options.map((palette) => ({ value: palette.id, title: palette.title }))]}
-					value={paletteSelection(activeTheme.palettes, activeThemeSettings().value.palette)}
-					label="Палитра"
-					onchange={(palette) => activeThemeSettings().patch({ palette })}
-				/>
-			</SettingsRow>
-		</SettingsGroup>
-	</div>
+	{#if hasBothModes || lightPalettes.length > 1 || darkPalettes.length > 1}
+		<div class="choice-field">
+			<SettingsGroup>
+				{#if hasBothModes}
+					<SettingsRow title="Оформление">
+						<SettingsSelect
+							options={[
+								{ value: 'auto', title: 'Системная' },
+								{ value: 'light', title: 'Светлая' },
+								{ value: 'dark', title: 'Тёмная' }
+							]}
+							value={paletteModeSelection(activeThemeSettings().value.paletteMode)}
+							label="Оформление"
+							onchange={(paletteMode) => activeThemeSettings().patch({ paletteMode })}
+						/>
+					</SettingsRow>
+				{/if}
+				{#if lightPalettes.length > 1}
+					<SettingsRow title="Светлая палитра">
+						<SettingsSelect
+							options={lightPalettes.map((palette) => ({ value: palette.id, title: palette.title }))}
+							value={modePaletteSelection(activeTheme.palettes, 'light', activeThemeSettings().value.lightPalette)}
+							label="Светлая палитра"
+							onchange={(lightPalette) => activeThemeSettings().patch({ lightPalette })}
+						/>
+					</SettingsRow>
+				{/if}
+				{#if darkPalettes.length > 1}
+					<SettingsRow title="Тёмная палитра">
+						<SettingsSelect
+							options={darkPalettes.map((palette) => ({ value: palette.id, title: palette.title }))}
+							value={modePaletteSelection(activeTheme.palettes, 'dark', activeThemeSettings().value.darkPalette)}
+							label="Тёмная палитра"
+							onchange={(darkPalette) => activeThemeSettings().patch({ darkPalette })}
+						/>
+					</SettingsRow>
+				{/if}
+			</SettingsGroup>
+		</div>
+	{/if}
 </div>
 
 <style>

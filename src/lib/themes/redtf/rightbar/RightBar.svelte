@@ -241,9 +241,7 @@
 		color: var(--color-negative);
 	}
 
-	@media (hover: hover) {
-		.right-bar__more:hover {
-			color: var(--color-danger);
-		}
+	.right-bar__more:hover {
+		color: var(--color-danger);
 	}
 </style>

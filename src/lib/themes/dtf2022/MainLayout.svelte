@@ -28,7 +28,7 @@
 			if (outgoing) top = outgoing;
 			else if (pageTransition.outgoingId === '__feed__') top = undefined;
 		}
-		if (top) return top.type === 'profile';
+		if (top) return top.type === 'profile' || top.type === 'profileDetails';
 		return page.route.id?.startsWith('/u/') ?? false;
 	});
 </script>

@@ -223,12 +223,10 @@
 		transition: background-color 0.1s linear, border-color 0.1s linear, box-shadow 0.1s linear;
 	}
 
-	@media (hover: hover) {
-		.field:hover {
-			border-color: var(--border-search-hover);
-			box-shadow: 0 0 0 3px var(--shadow-search-ring);
-			background-color: var(--bg-search-field-focus);
-		}
+	.field:hover {
+		border-color: var(--border-search-hover);
+		box-shadow: 0 0 0 3px var(--shadow-search-ring);
+		background-color: var(--bg-search-field-focus);
 	}
 
 	.field--focused {

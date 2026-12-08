@@ -1,5 +1,6 @@
 import type { Attachment } from 'svelte/attachments';
 import { getAnimatedVideoUrl } from '$lib/api/utils';
+import { isDataSaverActive } from '$lib/dataSaver.svelte';
 import { reducedMotion } from '$lib/motion';
 import { settings } from '$lib/storage/settings.svelte';
 
@@ -348,8 +349,9 @@ export function animatedAvatar(url?: string, isProfile = false): Attachment<HTML
 	const videoUrl = getAnimatedVideoUrl(url);
 	if (!videoUrl) return undefined;
 
-	const mode = settings.value.animatedAvatars;
-	if (mode === 'off' || reducedMotion()) return undefined;
+	const settingMode = settings.value.animatedAvatars;
+	if (settingMode === 'off' || reducedMotion()) return undefined;
+	const mode = settingMode === 'all' && isDataSaverActive() ? 'hover' : settingMode;
 
 	if (mode === 'hover' && !isProfile) {
 		return (node: HTMLElement) => {

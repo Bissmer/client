@@ -179,7 +179,7 @@
 	}
 </script>
 
-<div class="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+<div class="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-modal-title" data-modal-swipe-lock={mode !== 'selector' ? '' : undefined}>
 	<!-- обложка окна входа (котик) -->
 	<div class="login-modal__cover" style:background-image="url('{COVER_IMAGE}')">
 		<svg class="icon" width="100" height="16" aria-hidden="true">
@@ -426,7 +426,11 @@
 								</p>
 							{/if}
 							<Input
-								type="url"
+								type="text"
+								inputmode="url"
+								autocapitalize="none"
+								autocorrect="off"
+								spellcheck="false"
 								placeholder="https://my-proxy.workers.dev"
 								name="custom-proxy-url"
 								bind:value={customUrlInput}

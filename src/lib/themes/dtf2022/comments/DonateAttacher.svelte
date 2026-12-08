@@ -122,10 +122,8 @@
 		background-color: var(--bg-main);
 	}
 
-	@media (hover: hover) {
-		.attacher__button:hover {
-			background-color: var(--bg-main);
-		}
+	.attacher__button:hover {
+		background-color: var(--bg-main);
 	}
 
 	.attacher__form {

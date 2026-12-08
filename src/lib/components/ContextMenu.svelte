@@ -211,6 +211,7 @@
 				href={item.href}
 				target={item.target}
 				rel={item.rel}
+				data-haptic
 				onclick={() => activateItem(item, state, false)}
 			>
 				{@render itemContent(item, reserveIcon)}
@@ -221,6 +222,7 @@
 				class={[itemClass, { 'context-menu__item--danger': item.danger }]}
 				role={keyboardMode ? 'menuitem' : undefined}
 				disabled={item.disabled}
+				data-haptic
 				onclick={(e) => activateItem(item, state, keyboardMode && e.detail === 0)}
 			>
 				{@render itemContent(item, reserveIcon)}
@@ -400,7 +402,8 @@
 		align-items: flex-end;
 		justify-content: center;
 		padding: 0;
-		background-color: var(--modal-backdrop, rgba(0, 0, 0, 0.6));
+		background-color: var(--modal-backdrop, rgba(0, 0, 0, 0.5));
+		backdrop-filter: var(--modal-backdrop-filter, blur(4px));
 		overscroll-behavior: contain;
 	}
 
@@ -569,6 +572,7 @@
 	.context-menu-overlay--touch {
 		display: block;
 		background: transparent;
+		backdrop-filter: none;
 		touch-action: none;
 	}
 

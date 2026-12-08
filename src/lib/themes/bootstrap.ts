@@ -1,6 +1,6 @@
 import { DEFAULT_THEME, SETTINGS_VERSION, THEME_SETTINGS_VERSION } from '$lib/storage/defaults';
 import { readPersisted } from '$lib/storage/readPersisted';
-import { applyPalette, DEFAULT_PALETTES, resolvePalette } from './palette';
+import { applyPalette, DEFAULT_PALETTES, migrateThemeSettings, resolvePalette, type PaletteSettings } from './palette';
 import type { ThemePalettes } from './types';
 
 interface PaletteMeta {
@@ -28,5 +28,11 @@ function findPalettes(id: string): ThemePalettes {
 
 const settings = readPersisted('redtf:settings', { theme: DEFAULT_THEME }, SETTINGS_VERSION);
 const theme = byId.has(settings.theme) ? settings.theme : DEFAULT_THEME;
-const values = readPersisted(`redtf:theme:${theme}`, { palette: 'auto' }, THEME_SETTINGS_VERSION);
-applyPalette(resolvePalette(findPalettes(theme), values.palette, window.matchMedia('(prefers-color-scheme: dark)').matches));
+const palettes = findPalettes(theme);
+const values = readPersisted<PaletteSettings>(
+	`redtf:theme:${theme}`,
+	{ paletteMode: 'auto', lightPalette: palettes.system.light, darkPalette: palettes.system.dark },
+	THEME_SETTINGS_VERSION,
+	(saved, oldVersion) => migrateThemeSettings(saved, oldVersion, palettes)
+);
+applyPalette(resolvePalette(palettes, values, window.matchMedia('(prefers-color-scheme: dark)').matches));

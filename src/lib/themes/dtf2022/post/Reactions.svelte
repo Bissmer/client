@@ -113,6 +113,7 @@
 					title={reactionAsset(reaction.id)?.name ?? `Реакция #${reaction.id}`}
 					aria-pressed={isActive}
 					aria-disabled={!onreact || !REACTIONS[reaction.id]}
+					data-haptic
 					onclick={() => { if (REACTIONS[reaction.id]) onreact?.(reaction.id); }}
 					in:fade={{ duration: ms(200) }}
 				>
@@ -138,6 +139,7 @@
 				title="Добавить реакцию"
 				aria-label="Добавить реакцию"
 				aria-expanded={picking}
+				data-haptic
 				bind:this={addButton}
 				onclick={() => (picking = !picking)}
 			>
@@ -237,14 +239,12 @@
 		transform: scale(0.96);
 	}
 
-	@media (hover: hover) {
-		.post-reaction:hover {
-			background-color: var(--bg-reaction-hover);
-		}
+	.post-reaction:hover {
+		background-color: var(--bg-reaction-hover);
+	}
 
-		.post-reaction--active:hover {
-			background-color: var(--color-blue-hover);
-		}
+	.post-reaction--active:hover {
+		background-color: var(--color-blue-hover);
 	}
 
 	.post-reaction--active {

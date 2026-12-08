@@ -8,6 +8,7 @@ import path from 'path';
 import { execSync } from 'child_process';
 import { createHash } from 'crypto';
 import { buildSvgSpriteDefs, collectUsedSymbolIds, parseSvgSprites } from './src/lib/assets/svgSprite.ts';
+import { guardHoverPlugin } from './scripts/guardHover.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
@@ -189,6 +190,11 @@ export default defineConfig(async ({ command }) => {
 		resolve: {
 			alias: {
 				'$lib': path.resolve('./src/lib')
+			}
+		},
+		css: {
+			postcss: {
+				plugins: [guardHoverPlugin() as any]
 			}
 		},
 		server: {

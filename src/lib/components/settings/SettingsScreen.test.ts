@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render } from 'svelte/server';
 import SettingsScreen from './SettingsScreen.svelte';
 import FilterSettings from './FilterSettings.svelte';
@@ -7,6 +7,7 @@ import SupportersSettings from './SupportersSettings.svelte';
 import DebugSettings from './DebugSettings.svelte';
 import { authStorage } from '$lib/storage/auth.svelte';
 import { activeTheme } from '$lib/themes/index.svelte';
+import { activeThemeSettings } from '$lib/themes/settings.svelte';
 import { resolveInitialNav } from './settingsConfig';
 
 describe('SettingsScreen', () => {
@@ -252,7 +253,7 @@ describe('SettingsScreen', () => {
 		}
 	});
 
-	it('меняет местами блоки в выборе темы: сначала тема, затем цветовая схема', () => {
+	it('меняет местами блоки в выборе темы: сначала тема, затем режим и палитра', () => {
 		const { body } = render(SettingsScreen, {
 			props: {
 				onclose: () => {},
@@ -261,10 +262,13 @@ describe('SettingsScreen', () => {
 		});
 
 		const themeIndex = body.indexOf('Выбор темы');
-		const colorSchemeIndex = body.indexOf('Цветовая палитра');
+		const modeIndex = body.indexOf('Оформление');
+		const darkPaletteIndex = body.indexOf('Тёмная палитра');
 		expect(themeIndex).toBeGreaterThan(-1);
-		expect(colorSchemeIndex).toBeGreaterThan(-1);
-		expect(themeIndex).toBeLessThan(colorSchemeIndex);
+		expect(modeIndex).toBeGreaterThan(-1);
+		expect(darkPaletteIndex).toBeGreaterThan(-1);
+		expect(themeIndex).toBeLessThan(modeIndex);
+		expect(modeIndex).toBeLessThan(darkPaletteIndex);
 	});
 
 	it('рендерит раздел Приложение с нужными параметрами и фильтрует их по платформе и Capacitor', () => {
@@ -322,7 +326,9 @@ describe('SettingsScreen', () => {
 			}
 		}).body;
 
-		expect(iosNative).not.toContain('Тактильный отклик');
+		expect(iosNative).toContain('Тактильный отклик');
+		expect(iosNative).toContain('Управление');
+		expect(iosNative).not.toContain('Управление на Android');
 		expect(iosNative).not.toContain('Поддержка Predictive Gesture');
 	});
 
@@ -339,7 +345,7 @@ describe('SettingsScreen', () => {
 		expect(body).toContain('Блюр верхней панели');
 	});
 
-	it('рендерит раздел Лента и контент с рекомендациями и соло-ссылкой на фильтрацию', () => {
+	it('рендерит раздел Лента и контент с соло-ссылками на трафик и фильтрацию', () => {
 		const { body } = render(SettingsScreen, {
 			props: {
 				onclose: () => {},
@@ -349,9 +355,24 @@ describe('SettingsScreen', () => {
 
 		expect(body).not.toContain('Сортировать по моему рейтингу');
 		expect(body).toContain('Ширина медиа');
-		expect(body).toContain('Рекомендации под постом');
+		expect(body).toContain('Трафик и загрузка');
 		expect(body).toContain('Фильтрация и стоп-слова');
-		expect(body).toMatch(/Автозапуск медиа[\s\S]*?data-setting-key="videoAutoplay"[\s\S]*?data-setting-key="gifAutoplay"/);
+		expect(body).not.toContain('data-setting-key="videoAutoplay"');
+	});
+
+	it('рендерит раздел Трафик и загрузка с экономией трафика, автозапуском и рекомендациями', () => {
+		const { body } = render(SettingsScreen, {
+			props: {
+				onclose: () => {},
+				page: 'traffic'
+			}
+		});
+
+		expect(body).toContain('Экономия трафика');
+		expect(body).toMatch(/Автозапуск и анимации[\s\S]*?data-setting-key="videoAutoplay"[\s\S]*?data-setting-key="gifAutoplay"[\s\S]*?data-setting-key="animatedReactions"/);
+		expect(body).toContain('Анимированные аватарки');
+		expect(body).toContain('Ширина картинок в ленте');
+		expect(body).toContain('Рекомендации под постом');
 	});
 
 	it('разделяет страницы «Фильтрация» и «Чёрный список»', () => {
@@ -522,5 +543,36 @@ describe('SettingsScreen', () => {
 			props: { onclose: () => {}, device: 'mobile', page: 'sources' }
 		});
 		expect(mobilePage.body).toContain('data-view="page"');
+	});
+
+	it('на мобильном внутренние переходы Настроек слушаются mobileTransition и transitionSpeed темы', () => {
+		const previousTheme = activeTheme.id;
+		try {
+			vi.stubGlobal('window', {
+				matchMedia: (q: string) => ({ matches: q.includes('max-width') })
+			});
+			activeTheme.set('redtf');
+			activeThemeSettings().patch({ mobileTransition: 'material', transitionSpeed: 'fast' });
+			const material = render(SettingsScreen, { props: { onclose: () => {}, device: 'mobile' } }).body;
+			expect(material).toContain('data-transition="material"');
+			expect(material).toContain('--slide-duration: 300ms');
+			expect(material).not.toContain('data-modal-swipe-lock');
+
+			activeThemeSettings().patch({ mobileTransition: 'zoom' });
+			const zoom = render(SettingsScreen, { props: { onclose: () => {}, device: 'mobile', page: 'sources' } }).body;
+			expect(zoom).toContain('data-transition="zoom"');
+			expect(zoom).toContain('--slide-duration: 400ms');
+			expect(zoom).toContain('data-modal-swipe-lock');
+
+			activeTheme.set('dtf2022');
+			const plain = render(SettingsScreen, { props: { onclose: () => {}, device: 'mobile' } }).body;
+			expect(plain).toContain('--slide-duration: 0ms');
+			expect(plain).toContain('--slide-move: none');
+		} finally {
+			vi.unstubAllGlobals();
+			activeTheme.set('redtf');
+			activeThemeSettings().patch({ mobileTransition: 'slide', transitionSpeed: 'smooth' });
+			activeTheme.set(previousTheme);
+		}
 	});
 });

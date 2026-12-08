@@ -1,13 +1,16 @@
 import { activeTheme, themes } from '$lib/themes/index.svelte';
 import { activeThemeSettings } from '$lib/themes/settings.svelte';
-import { paletteSelection } from '$lib/themes/palette';
-import { EXPERIMENTAL, isFieldVisible, pickVisibility } from '$lib/themes/types';
+import { modePaletteSelection, paletteModeSelection, palettesForMode } from '$lib/themes/palette';
+import { EXPERIMENTAL, getCurrentPlatform, isFieldVisible, pickVisibility } from '$lib/themes/types';
 import type { ChoiceField, SettingField, SettingValue, SettingVisibility, ToggleField, VisibilityContext } from '$lib/themes/types';
 import {
 	DEFAULT_THEME,
 	DEFAULT_SHARE_SERVICE_URL,
 	settings,
 	type AnimatedAvatarsMode,
+	type AnimatedReactionsMode,
+	type DataSaverMode,
+	type FeedImageWidth,
 	type MediaAutoplay,
 	type RemarkView,
 	type ClientBadgesMode,
@@ -112,6 +115,7 @@ const BASE_ROOT_NAVIGATION: RootNavSection[] = [
 	{
 		title: 'Данные',
 		items: [
+			{ id: 'traffic', type: 'page', title: 'Трафик и загрузка', icon: 'traffic' },
 			{ id: 'network', type: 'page', title: 'Сеть и прокси', icon: 'network', native: false },
 			{ id: 'stats', type: 'page', title: 'Моя статистика', icon: 'stats' },
 			{ id: 'backup', type: 'page', title: backupPageTitle(), icon: 'backup' }
@@ -150,9 +154,10 @@ const PAGE_KEYWORDS: Record<string, string> = {
 	intelligence: 'нейросеть ии ai llm кратко пересказ сокращение ключ gemini openai mistral openrouter ollama модели',
 	notifications: 'оповещения ответы комментарии лайки почта push',
 	pinned: 'подсайты показывать боковое меню панель сообщества блоги избранные',
-	'theme-select': 'оформление внешний вид скин палитра светлая тёмная amoled',
+	'theme-select': 'оформление внешний вид скин режим тема палитра цветовая схема светлая тёмная авто системная amoled',
 	supporters: 'спонсоры донатеры благодарности',
 	network: 'прокси proxy cors failover вход',
+	traffic: 'трафик экономия загрузка видео гиф gif автозапуск аватарки реакции анимации рекомендации данные ширина картинки качество',
 	stats: 'статистика время посты графики',
 	backup: 'резервная копия бэкап экспорт импорт файл перенос настроек сохранить восстановить пароль кодовая фраза шифрование синхронизация устройства',
 	animations: 'анимация движение переход слайд material скорость темп',
@@ -208,6 +213,10 @@ const PAGE_ALIASES: Record<string, { folderId: string | null; pageId: string; se
 	legal: { folderId: null, pageId: 'about', section: 'documents' },
 	documents: { folderId: null, pageId: 'about', section: 'documents' },
 	proxy: { folderId: null, pageId: 'network' },
+	traffic: { folderId: null, pageId: 'traffic' },
+	'data-saver': { folderId: null, pageId: 'traffic' },
+	saver: { folderId: null, pageId: 'traffic' },
+	autoplay: { folderId: null, pageId: 'traffic' },
 	supporters: { folderId: null, pageId: 'supporters' },
 	donations: { folderId: null, pageId: 'supporters' },
 	backers: { folderId: null, pageId: 'supporters' }
@@ -318,7 +327,7 @@ const hapticsField: ToggleField = {
 	type: 'toggle',
 	title: 'Тактильный отклик',
 	description: 'Таптик или вибрация при различных действиях',
-	platform: 'android',
+	platform: ['android', 'ios'],
 	default: true
 };
 
@@ -441,6 +450,18 @@ const plusBadgesField: ChoiceField = {
 	]
 };
 
+const dataSaverField: ChoiceField = {
+	key: 'dataSaver',
+	type: 'radio',
+	title: 'Экономия трафика',
+	default: 'auto',
+	options: [
+		{ value: 'auto', title: 'Авто (как в системе)', description: 'Учитывает режим экономии трафика браузера или устройства' },
+		{ value: 'on', title: 'Включена', description: 'Экономить трафик в reDTF независимо от настроек системы' },
+		{ value: 'off', title: 'Выключена', description: 'Игнорировать системный режим экономии трафика' }
+	]
+};
+
 const animatedAvatarsField: ChoiceField = {
 	key: 'animatedAvatars',
 	type: 'radio',
@@ -448,7 +469,7 @@ const animatedAvatarsField: ChoiceField = {
 	description: 'Для аватарок подписчиков Плюса. Обложки профилей анимируются всегда.',
 	default: 'all',
 	options: [
-		{ value: 'all', title: 'Везде (по умолчанию)', description: 'В ленте, постах, комментариях и профилях (только на экране)' },
+		{ value: 'all', title: 'Везде (по умолчанию)', description: 'В ленте, постах и комментариях (при экономии трафика — статика)' },
 		{ value: 'hover', title: 'Только профиль и при наведении', description: 'В шапке профиля и при наведении курсора в ленте и комментариях' },
 		{ value: 'off', title: 'Выключено', description: 'Всегда показывать статичный кадр' }
 	]
@@ -489,6 +510,34 @@ const gifAutoplayField: ChoiceField = {
 	description: 'Включая ролики без звука',
 	default: 'auto',
 	options: autoplayOptions
+};
+
+const animatedReactionsField: ChoiceField = {
+	key: 'animatedReactions',
+	type: 'select',
+	title: 'Анимированные реакции',
+	description: 'Реакции из каталога DTF. В пикере в режиме «Авто» включаются при наведении.',
+	default: 'auto',
+	options: [
+		{ value: 'auto', title: 'Авто (без экономии)' },
+		{ value: 'always', title: 'Всегда' },
+		{ value: 'hover', title: 'При наведении' },
+		{ value: 'off', title: 'Выключено' }
+	]
+};
+
+const feedImageWidthField: ChoiceField = {
+	key: 'feedImageWidth',
+	type: 'select',
+	title: 'Ширина картинок в ленте',
+	description: 'Открытый пост и просмотр остаются в полном качестве',
+	default: 'auto',
+	options: [
+		{ value: 'auto', title: 'Авто (680 px при экономии)' },
+		{ value: '1024', title: 'Высокое (1024 px)' },
+		{ value: '680', title: 'Среднее (680 px)' },
+		{ value: '480', title: 'Экономное (480 px)' }
+	]
 };
 
 const remarkViewField: ChoiceField = {
@@ -557,15 +606,37 @@ export function buildDeclarativePages(
 	const themeFieldSet = new Set(themeFields);
 	const transparencyField = themeFields.find((f) => f.key === 'transparencyEffects') ?? defaultTransparencyField;
 
-	const paletteField: ChoiceField = {
-		key: 'palette',
+	const palettes = activeTheme.palettes;
+	const lightPalettes = palettesForMode(palettes, 'light');
+	const darkPalettes = palettesForMode(palettes, 'dark');
+	const hasBothModes = lightPalettes.length > 0 && darkPalettes.length > 0;
+
+	const paletteModeField: ChoiceField = {
+		key: 'paletteMode',
 		type: 'radio',
-		title: 'Цветовая палитра',
+		title: 'Оформление',
 		default: 'auto',
 		options: [
 			{ value: 'auto', title: 'Системная', description: 'Следовать настройкам системы' },
-			...activeTheme.palettes.options.map((palette) => ({ value: palette.id, title: palette.title }))
+			{ value: 'light', title: 'Светлая' },
+			{ value: 'dark', title: 'Тёмная' }
 		]
+	};
+
+	const lightPaletteField: ChoiceField = {
+		key: 'lightPalette',
+		type: 'radio',
+		title: 'Светлая палитра',
+		default: palettes.system.light,
+		options: lightPalettes.map((palette) => ({ value: palette.id, title: palette.title }))
+	};
+
+	const darkPaletteField: ChoiceField = {
+		key: 'darkPalette',
+		type: 'radio',
+		title: 'Тёмная палитра',
+		default: palettes.system.dark,
+		options: darkPalettes.map((palette) => ({ value: palette.id, title: palette.title }))
 	};
 
 	const pages: DeclarativePageConfig[] = [
@@ -582,14 +653,30 @@ export function buildDeclarativePages(
 						setValue: (value) => activeTheme.set(String(value))
 					}]
 				},
-				{
-					id: 'palette',
+				...(hasBothModes ? [{
+					id: 'palette-mode',
 					entries: [{
-						field: paletteField,
-						getValue: () => paletteSelection(activeTheme.palettes, activeThemeSettings().value.palette),
-						setValue: (value) => activeThemeSettings().patch({ palette: String(value) })
+						field: paletteModeField,
+						getValue: () => paletteModeSelection(themeValues.value.paletteMode),
+						setValue: (value: SettingValue) => themeValues.patch({ paletteMode: String(value) })
 					}]
-				}
+				}] : []),
+				...(lightPalettes.length > 1 ? [{
+					id: 'light-palette',
+					entries: [{
+						field: lightPaletteField,
+						getValue: () => modePaletteSelection(palettes, 'light', themeValues.value.lightPalette),
+						setValue: (value: SettingValue) => themeValues.patch({ lightPalette: String(value) })
+					}]
+				}] : []),
+				...(darkPalettes.length > 1 ? [{
+					id: 'dark-palette',
+					entries: [{
+						field: darkPaletteField,
+						getValue: () => modePaletteSelection(palettes, 'dark', themeValues.value.darkPalette),
+						setValue: (value: SettingValue) => themeValues.patch({ darkPalette: String(value) })
+					}]
+				}] : [])
 			]
 		},
 		{
@@ -613,7 +700,7 @@ export function buildDeclarativePages(
 				},
 				{
 					id: 'android',
-					title: 'Управление на Android',
+					title: (visibility.platform ?? getCurrentPlatform()) === 'ios' ? 'Управление' : 'Управление на Android',
 					entries: [
 						{
 							field: hapticsField,
@@ -674,37 +761,12 @@ export function buildDeclarativePages(
 			sections: [
 				{ id: 'content', entries: themeEntries(group(THEME_GROUP_KEYS.content), themeValues) },
 				{
-					id: 'recommendations',
-					entries: [{
-						field: recommendationsField,
-						getValue: () => settings.value.recommendations,
-						setValue: (value) => settings.patch({ recommendations: value as RecommendationsMode })
-					}]
-				},
-				{
 					id: 'media-click',
 					entries: [{
 						field: feedMediaClickField,
 						getValue: () => settings.value.feedMediaClick,
 						setValue: (value) => settings.patch({ feedMediaClick: value as FeedMediaClick })
 					}]
-				},
-				{
-					id: 'autoplay',
-					title: 'Автозапуск медиа',
-					description: 'Режим «Авто» учитывает экономию трафика, если браузер её поддерживает.',
-					entries: [
-						{
-							field: videoAutoplayField,
-							getValue: () => settings.value.videoAutoplay,
-							setValue: (value) => settings.patch({ videoAutoplay: value as MediaAutoplay })
-						},
-						{
-							field: gifAutoplayField,
-							getValue: () => settings.value.gifAutoplay,
-							setValue: (value) => settings.patch({ gifAutoplay: value as MediaAutoplay })
-						}
-					]
 				},
 				{ id: 'other-theme-fields', entries: themeEntries(otherFields, themeValues) },
 				{
@@ -716,6 +778,16 @@ export function buildDeclarativePages(
 					}]
 				},
 				{
+					id: 'traffic',
+					entries: [],
+					link: {
+						title: 'Трафик и загрузка',
+						subtitle: 'Экономия трафика, автозапуск медиа и рекомендации',
+						targetPageId: 'traffic',
+						backTarget: { folderId: 'interface', pageId: 'interface-content', title: 'Лента и контент' }
+					}
+				},
+				{
 					id: 'filters',
 					entries: [],
 					link: {
@@ -724,6 +796,68 @@ export function buildDeclarativePages(
 						targetPageId: 'filters',
 						backTarget: { folderId: 'interface', pageId: 'interface-content', title: 'Лента и контент' }
 					}
+				}
+			]
+		},
+		{
+			pageId: 'traffic',
+			icon: 'traffic',
+			searchPath: 'Данные › Трафик и загрузка',
+			sections: [
+				{
+					id: 'data-saver',
+					entries: [{
+						field: dataSaverField,
+						getValue: () => settings.value.dataSaver,
+						setValue: (value) => settings.patch({ dataSaver: value as DataSaverMode })
+					}]
+				},
+				{
+					id: 'autoplay',
+					title: 'Автозапуск и анимации',
+					description: 'В режиме «Авто» учитывает экономию трафика.',
+					entries: [
+						{
+							field: videoAutoplayField,
+							getValue: () => settings.value.videoAutoplay,
+							setValue: (value) => settings.patch({ videoAutoplay: value as MediaAutoplay })
+						},
+						{
+							field: gifAutoplayField,
+							getValue: () => settings.value.gifAutoplay,
+							setValue: (value) => settings.patch({ gifAutoplay: value as MediaAutoplay })
+						},
+						{
+							field: animatedReactionsField,
+							getValue: () => settings.value.animatedReactions,
+							setValue: (value) => settings.patch({ animatedReactions: value as AnimatedReactionsMode })
+						}
+					]
+				},
+				{
+					id: 'animated-avatars',
+					entries: [{
+						field: animatedAvatarsField,
+						getValue: () => settings.value.animatedAvatars,
+						setValue: (value) => settings.patch({ animatedAvatars: value as AnimatedAvatarsMode })
+					}]
+				},
+				{
+					id: 'loading',
+					title: 'Загрузка контента',
+					entries: [{
+						field: feedImageWidthField,
+						getValue: () => settings.value.feedImageWidth,
+						setValue: (value) => settings.patch({ feedImageWidth: value as FeedImageWidth })
+					}]
+				},
+				{
+					id: 'recommendations',
+					entries: [{
+						field: recommendationsField,
+						getValue: () => settings.value.recommendations,
+						setValue: (value) => settings.patch({ recommendations: value as RecommendationsMode })
+					}]
 				}
 			]
 		},
@@ -739,11 +873,6 @@ export function buildDeclarativePages(
 						field: plusBadgesField,
 						getValue: () => settings.value.plusBadges,
 						setValue: (value) => settings.patch({ plusBadges: value as PlusBadgesMode })
-					},
-					{
-						field: animatedAvatarsField,
-						getValue: () => settings.value.animatedAvatars,
-						setValue: (value) => settings.patch({ animatedAvatars: value as AnimatedAvatarsMode })
 					},
 					{
 						field: remarkViewField,

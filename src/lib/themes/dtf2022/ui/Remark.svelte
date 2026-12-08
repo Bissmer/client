@@ -110,6 +110,7 @@
 		title={view !== 'dot' ? remark.text : undefined}
 		aria-label="Заметка: {remark.text}"
 		aria-expanded={open}
+		data-haptic
 		{onpointermove}
 		{onpointerup}
 		onpointercancel={onpointerup}
@@ -224,12 +225,10 @@
 		opacity: 1;
 	}
 
-	@media (hover: hover) {
-		.remark:hover .remark__reveal {
-			width: min(var(--w, 0px), var(--cap));
-			margin-left: var(--reveal-gap);
-			opacity: 1;
-		}
+	.remark:hover .remark__reveal {
+		width: min(var(--w, 0px), var(--cap));
+		margin-left: var(--reveal-gap);
+		opacity: 1;
 	}
 
 	.remark__text {

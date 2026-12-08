@@ -7,10 +7,16 @@ import { SETTINGS_VERSION, THEME_SETTINGS_VERSION } from '$lib/storage/defaults'
 const template = readFileSync('.svelte-kit/app-template.html', 'utf8');
 const script = template.match(/<script>([\s\S]*?)<\/script>/)![1];
 
-function boot(theme: string, palette: unknown, dark: boolean, version = SETTINGS_VERSION) {
+function boot(
+	theme: string,
+	themeData: Record<string, unknown>,
+	dark: boolean,
+	version = SETTINGS_VERSION,
+	themeVersion = THEME_SETTINGS_VERSION
+) {
 	const data: Record<string, string> = {
 		'redtf:settings': JSON.stringify({ v: version, d: { theme } }),
-		[`redtf:theme:${theme}`]: JSON.stringify({ v: THEME_SETTINGS_VERSION, d: { palette } })
+		[`redtf:theme:${theme}`]: JSON.stringify({ v: themeVersion, d: themeData })
 	};
 	const dataset: Record<string, string> = {};
 	const styles: Record<string, string> = {};
@@ -32,21 +38,34 @@ function boot(theme: string, palette: unknown, dark: boolean, version = SETTINGS
 
 describe('синхронное оформление до загрузки приложения', () => {
 	it.each([
-		['redtf', 'auto', true, 'dark', '#141414'],
-		['redtf', 'dark', false, 'dark', '#141414'],
-		['redtf', 'amoled', false, 'dark', '#000000'],
-		['redtf', 'light', true, 'light', '#f2f2f2'],
-		['dtf2022', 'auto', true, 'light', '#f2f2f2'],
-		['redtf', 'removed', true, 'light', '#f2f2f2'],
-		['missing', 'dark', false, 'light', '#f2f2f2']
-	])('%s / %s при dark=%s', (theme, palette, dark, mode, background) => {
-		const result = boot(theme as string, palette, dark as boolean);
+		['redtf', { paletteMode: 'auto' }, true, 'dark', '#141414'],
+		['redtf', { paletteMode: 'auto', darkPalette: 'amoled' }, false, 'light', '#f2f2f2'],
+		['redtf', { paletteMode: 'auto', darkPalette: 'amoled' }, true, 'dark', '#000000'],
+		['redtf', { paletteMode: 'dark', darkPalette: 'dark' }, false, 'dark', '#141414'],
+		['redtf', { paletteMode: 'dark', darkPalette: 'amoled' }, false, 'dark', '#000000'],
+		['redtf', { paletteMode: 'light', darkPalette: 'amoled' }, true, 'light', '#f2f2f2'],
+		['dtf2022', { paletteMode: 'auto' }, true, 'light', '#f2f2f2'],
+		['redtf', { paletteMode: 'auto', darkPalette: 'removed' }, true, 'dark', '#141414'],
+		['missing', { paletteMode: 'dark' }, false, 'light', '#f2f2f2']
+	])('%s / %o при dark=%s', (theme, themeData, dark, mode, background) => {
+		const result = boot(theme as string, themeData, dark as boolean);
 		expect(result.dataset.themeMode).toBe(mode);
 		expect(result.styles['--app-background']).toBe(background);
 		expect(result.colors[0]).toBe(mode);
 	});
 
+	it('мигрирует сохранённый выбор палитры v1 до загрузки приложения', () => {
+		const amoled = boot('redtf', { palette: 'amoled' }, false, SETTINGS_VERSION, 1);
+		expect(amoled.dataset.themeMode).toBe('dark');
+		expect(amoled.dataset.palette).toBe('amoled');
+		expect(amoled.styles['--app-background']).toBe('#000000');
+
+		const auto = boot('redtf', { palette: 'auto' }, true, SETTINGS_VERSION, 1);
+		expect(auto.dataset.themeMode).toBe('dark');
+		expect(auto.dataset.palette).toBe('dark');
+	});
+
 	it('отбрасывает старую версию общих настроек', () => {
-		expect(boot('dtf2022', 'light', true, SETTINGS_VERSION - 1).dataset.themeMode).toBe('dark');
+		expect(boot('dtf2022', { paletteMode: 'light' }, true, SETTINGS_VERSION - 1).dataset.themeMode).toBe('dark');
 	});
 });

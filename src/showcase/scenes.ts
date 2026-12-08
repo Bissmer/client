@@ -111,5 +111,24 @@ export const scenes: Record<string, Scene> = {
 			{ anchor: 'votes-likes', themeSettings: { votes: 'likes' } },
 			{ anchor: 'votes-reactions', themeSettings: { votes: 'reactions' } }
 		]
+	},
+
+	// Склейка фото в комментариях
+	'comment-collage': {
+		...comments,
+		setup: [
+			toComments,
+			{ do: 'click', target: '.comments-reply-area .comment-editor-box__input' },
+			{ do: 'type', text: 'Собрал пару кадров из локации — цвета вживую ещё лучше.' },
+			{ do: 'attach', target: '.comments-reply-area input[type="file"]', files: ['assets/cave.webp', 'assets/lake.webp', 'assets/desk.webp'] },
+			{ do: 'wait', ms: 300 },
+			{ do: 'click', target: '.collage__cell' }
+		],
+		anchors: {
+			'collage-editor': '.comments-reply-area .comment-editor-box',
+			'collage-split': '.collage__split',
+			'collage-grip': '.collage__cell--selected .collage__tool--grip',
+			'collage-menu': '.comment-editor-box__attach-btn--collage'
+		}
 	}
 };

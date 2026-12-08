@@ -14,7 +14,8 @@ export function readPersisted<T>(
 		if (saved?.v !== version) {
 			if (migrate && saved && typeof saved.v === 'number') {
 				try {
-					return migrate(saved.d, saved.v);
+					const migrated = migrate(saved.d, saved.v);
+					return isObject(defaults) && isObject(migrated) ? { ...defaults, ...migrated } as T : migrated;
 				} catch (e) {
 					console.error(`[storage] Ошибка миграции "${key}" с v${saved.v} на v${version}:`, e);
 					return defaults;

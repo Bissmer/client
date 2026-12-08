@@ -146,13 +146,14 @@
 
 <ReactionPopup {reactions} {onreact} {onopenchange}>
 	{#if href}
-		<a {href} class={className} title={resolvedTitle} aria-label={ariaLabel} {onclick}>{@render content()}</a>
+		<a {href} class={className} title={resolvedTitle} aria-label={ariaLabel} data-haptic {onclick}>{@render content()}</a>
 	{:else}
 		<button
 			class={className}
 			title={resolvedTitle}
 			aria-label={ariaLabel}
 			aria-pressed={TOGGLES.has(kind) ? isVoteActive : undefined}
+			data-haptic
 			onclick={handleClick}
 			onmouseleave={() => (pressed = false)}
 		>
@@ -297,14 +298,12 @@
 		--bg-hover: var(--color-negative);
 	}
 
-	@media (hover: hover) {
-		.post-button:hover:not(.post-button--pressed) {
-			color: var(--text-hover);
-		}
+	.post-button:hover:not(.post-button--pressed) {
+		color: var(--text-hover);
+	}
 
-		.post-button:hover:not(.post-button--pressed) .post-button__icon::before {
-			opacity: 0.12;
-		}
+	.post-button:hover:not(.post-button--pressed) .post-button__icon::before {
+		opacity: 0.12;
 	}
 
 	/* Расширенная зона нажатия оценок на мобильных / тач-экранах */

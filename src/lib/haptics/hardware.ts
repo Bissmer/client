@@ -1,6 +1,7 @@
 import { registerPlugin } from '@capacitor/core';
 import { isNative } from '$lib/capacitor';
 import { triggerWebHaptic, canVibrateWeb } from './web';
+import { canUseIosSwitchHaptics } from './ios';
 
 export interface HapticPrimitivesDiagnostics {
 	click: boolean;
@@ -48,13 +49,14 @@ let cachedDiagnostics: HapticsDiagnostics | null = null;
 export const nativeHapticsEngine = {
 	async getDiagnostics(): Promise<HapticsDiagnostics> {
 		if (!isNative()) {
+			const iosSwitch = canUseIosSwitchHaptics();
 			return {
 				apiLevel: 0,
-				manufacturer: 'Browser / Web',
+				manufacturer: iosSwitch ? 'Apple iOS (Web)' : 'Browser / Web',
 				model: typeof navigator !== 'undefined' ? navigator.userAgent : 'NodeJS',
-				hasVibrator: canVibrateWeb(),
+				hasVibrator: canVibrateWeb() || iosSwitch,
 				hasAmplitudeControl: false,
-				tier: 'Web Vibration API (PWA)',
+				tier: iosSwitch ? 'iOS Web Switch (Taptic Engine)' : 'Web Vibration API (PWA)',
 				primitives: {
 					click: false,
 					tick: false,

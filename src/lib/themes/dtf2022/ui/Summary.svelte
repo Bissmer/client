@@ -221,11 +221,9 @@
 		stroke-linejoin: round;
 	}
 
-	@media (hover: hover) {
-		.summary__button:hover {
-			background: color-mix(in srgb, currentColor 10%, transparent);
-			color: var(--text-primary);
-		}
+	.summary__button:hover {
+		background: color-mix(in srgb, currentColor 10%, transparent);
+		color: var(--text-primary);
 	}
 
 	.summary__viewport {

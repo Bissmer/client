@@ -13,15 +13,10 @@ import { nextPaint } from '$lib/ready';
 import { untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 
-export interface ClickOrigin {
-	rect: DOMRect;
-	point: { x: number; y: number };
-}
-
-const RECEDE_DELAY = 80; // Задержка перед отдалением старого экрана: быстрые переходы (из кэша) не дёргаются
+export const RECEDE_DELAY = 80; // Задержка перед отдалением старого экрана: быстрые переходы (из кэша) не дёргаются
 const SLOW_DELAY = 1500; // Порог перехода в фазу Hold (живое размытие + спиннер)
 const FAIL_SAFE_TIMEOUT = 12000; // Предохранитель от вечного зависания при сбое сети
-const PEEK_FILL = 180; // Сколько индикатор панели доливается до конца, прежде чем страница выедет
+export const PEEK_FILL = 180; // Сколько индикатор панели доливается до конца, прежде чем страница выедет
 
 /** Расчётный прогресс ожидания (честного у запроса нет): быстро набирает и замедляется, не доходя до 90% */
 export const waitProgress = (ms: number) => 0.9 * (1 - Math.exp(-ms / 1500));
@@ -35,7 +30,6 @@ let incomingHidden = $state(true);
 let peeking = $state(false);
 let progress = $state(0);
 
-let currentOrigin: ClickOrigin | null = null;
 let failSafeTimer: ReturnType<typeof setTimeout> | undefined;
 
 let outgoingScreen: HTMLElement | null = null;
@@ -88,19 +82,6 @@ export function shouldTransition(): boolean {
 	}
 	const m = activeTheme.motion;
 	return Boolean(m?.recede && m?.approach);
-}
-
-/** Запомнить элемент и координаты клика */
-export function markOrigin(e: MouseEvent) {
-	if (typeof window === 'undefined') return;
-
-	const target = e.currentTarget as HTMLElement | null;
-	const rect = target ? target.getBoundingClientRect() : new DOMRect(e.clientX, e.clientY, 0, 0);
-
-	currentOrigin = {
-		rect,
-		point: { x: e.clientX, y: e.clientY }
-	};
 }
 
 /**
@@ -543,7 +524,6 @@ function cleanup(hideOutgoing = false) {
 	incomingHidden = true;
 	outgoingId = null;
 	incomingId = null;
-	currentOrigin = null;
 	hadHoldBlur = false;
 }
 

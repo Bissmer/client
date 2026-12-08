@@ -119,7 +119,8 @@ describe('реестр', () => {
 		expect(toCurrentVersion('redtf:data:old', { v: 2, d: {} })).toEqual({ v: 2, d: {} });
 		expect(toCurrentVersion('redtf:data:old', { v: 3, d: {} })).toBeUndefined();
 		expect(toCurrentVersion('redtf:data:plain', { v: 1, d: {} })).toBeUndefined();
-		expect(toCurrentVersion('redtf:theme:unknown', { v: 1, d: {} })).toEqual({ v: 1, d: {} });
+		expect(toCurrentVersion('redtf:theme:unknown', { v: 2, d: {} })).toEqual({ v: 2, d: {} });
+		expect(toCurrentVersion('redtf:theme:unknown', { v: 1, d: { palette: 'amoled' } })).toEqual({ v: 2, d: { paletteMode: 'dark', darkPalette: 'amoled' } });
 		expect(toCurrentVersion('redtf:data:unknown', { v: 1, d: {} })).toBeUndefined();
 	});
 });

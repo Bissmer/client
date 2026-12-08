@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { fromAction, type Attachment } from 'svelte/attachments';
 	import type { CommentMedia, GifResult, MentionUser, UploadResult } from '$lib/api/types';
 	import { animatedAvatar } from '$lib/actions/animatedAvatar.svelte';
@@ -11,10 +11,14 @@
 	import { play } from '$lib/motion';
 	import { smartTypography } from '$lib/smartTypography';
 	import { keepInView } from '$lib/keepInView';
+	import { openLightbox, preloadLightbox } from '$lib/navigation';
 	import UploadProgress from '$lib/components/UploadProgress.svelte';
+	import { FORMATS, MAX_PHOTOS, addPhoto, createDraft, decodePhoto, discardCollage, isStillImage, relayout, removePhoto, renderCollage, type CollageDraft, type Format } from '$lib/collage';
 	import { MEDIA_MIME_TYPES } from '$lib/components/editor/upload';
 	import Button from '../ui/Button.svelte';
+	import Popover from '../ui/Popover.svelte';
 	import { notify } from '../ui/notify.svelte';
+	import CollageComposer from './CollageComposer.svelte';
 	import DonateAttacher from './DonateAttacher.svelte';
 	import { formatDonation } from './donation';
 	import GifPicker from './GifPicker.svelte';
@@ -26,6 +30,7 @@
 		text = $bindable(''),
 		media = $bindable([]),
 		donation = $bindable(0),
+		collage = $bindable(null),
 		paymentLink = '',
 		canDonate = false,
 		replying = false,
@@ -43,6 +48,8 @@
 		media?: CommentMedia[];
 		/** Сумма доната, ₽; больше нуля — комментарий появится после оплаты */
 		donation?: number;
+		/** Фото, собираемые в одну картинку: DTF берёт одно вложение. Живёт у родителя, как текст; при сбросе черновика родитель зовёт `discardCollage` */
+		collage?: CollageDraft | null;
 		/** Ссылка на оплату после «Отправить» с донатом */
 		paymentLink?: string;
 		/** Автор комментария принимает донаты: показывать ли кнопку ₽ */
@@ -70,7 +77,7 @@
 	let lastSerialized = '';
 
 	let isTextEmpty = $derived(!text.trim());
-	let isEmpty = $derived(isTextEmpty && media.length === 0);
+	let isEmpty = $derived(isTextEmpty && media.length === 0 && !collage);
 	let submitLabel = $derived(editing ? 'Сохранить' : donation > 0 ? `Оплатить ${formatDonation(donation)}` : replying ? 'Ответить' : 'Отправить');
 	let placeholder = $derived(replying ? 'Написать ответ...' : 'Написать комментарий...');
 
@@ -278,6 +285,8 @@
 		progress: number;
 		processing: boolean;
 		queued: boolean;
+		/** Картинка без анимации: если рядом появится ещё одна, обе уйдут в склейку */
+		still: boolean;
 		finishing: boolean;
 		controller: AbortController;
 	}
@@ -287,6 +296,46 @@
 	let uploading = $derived(pendingUploads.length > 0);
 	let fileInput = $state<HTMLInputElement>();
 	const freshUuids = new Set<string>();
+	/** Исходники загруженных картинок: нужны, если вторым фото придёт склейка */
+	const sourceFiles = new Map<string, File>();
+	let composing = $state(false);
+	let collageMenuOpen = $state(false);
+	let previewUrl = '';
+	const collageItems = [
+		...FORMATS.map(({ label, value }) => ({
+			value,
+			label: `Формат: ${label.toLowerCase()}`,
+			hint: value === 'auto' ? 'Холст подбирается под фото, без обрезки' : undefined,
+			group: 'format'
+		})),
+		{ value: 'again', label: 'Сбросить раскладку', group: 'actions' },
+		{ value: 'preview', label: 'Предпросмотр', group: 'actions' }
+	];
+
+	function pickCollage(value: string | number) {
+		if (!collage) return;
+		if (value === 'preview') void previewCollage();
+		else collage = relayout(collage, value === 'again' ? collage.format : (value as Format));
+	}
+
+	/** Итог собирается тем же кодом, что уйдёт на DTF, и открывается в обычном просмотрщике фото */
+	async function previewCollage() {
+		if (!collage) return;
+		void preloadLightbox();
+		// Крупная склейка собирается секунды: пока идёт сборка, холст затемнён, как при отправке
+		composing = true;
+		try {
+			const { blob, width, height } = await renderCollage(collage);
+			URL.revokeObjectURL(previewUrl);
+			previewUrl = URL.createObjectURL(blob);
+			void openLightbox([{ uuid: previewUrl, width, height, type: blob.type === 'image/webp' ? 'webp' : 'jpg' }], 0);
+		} catch (err) {
+			notify.error((err as Error).message);
+		} finally {
+			composing = false;
+		}
+	}
+	let stillsChain: Promise<void> = Promise.resolve();
 	const overlayNodes = new Map<number, HTMLElement>();
 	let draining = false;
 
@@ -333,6 +382,7 @@
 					});
 					if (!item.controller.signal.aborted) {
 						const uploaded = mediaOf(result);
+							if (item.still) sourceFiles.set(uploaded.data.uuid, item.file);
 						// Превью уже на экране: плавно гасим оверлей и дожидаемся кэша миниатюры без скрытия тайла
 						item.finishing = true;
 						item.processing = false;
@@ -360,7 +410,7 @@
 		}
 	}
 
-	function uploadFiles(files: FileList | File[]) {
+	function uploadFiles(files: FileList | File[], still = false) {
 		const list = Array.from(files);
 		if (list.length === 0) return;
 		const next: PendingUpload[] = list.map((file) => ({
@@ -371,11 +421,128 @@
 			progress: 0,
 			processing: false,
 			queued: true,
+			still,
 			finishing: false,
 			controller: new AbortController()
 		}));
 		pendingUploads = [...pendingUploads, ...next];
 		void drainQueue();
+	}
+
+	const isStill = (item: CommentMedia) => item.type === 'image' && !isAnimatedMedia(item);
+
+	/**
+	 * DTF берёт одно вложение: либо фото (одно или склейка), либо гифка/видео. Смесь отсекаем сразу,
+	 * иначе она доходит до отправки и сервер отвечает 400. `incoming` — что хотят добавить; `others` — сколько в этой порции гифок и видео
+	 */
+	function slotFree(incoming: 'still' | 'other', others = incoming === 'other' ? 1 : 0): boolean {
+		const hasStill = !!collage || media.some(isStill) || pendingUploads.some((p) => p.still);
+		const hasOther = media.some((m) => !isStill(m)) || pendingUploads.some((p) => !p.still);
+		let message = '';
+		if (incoming === 'still') {
+			if (others > 0 || hasOther) message = 'Фото нельзя прикрепить вместе с гифкой или видео: DTF принимает одно вложение';
+		} else if (hasStill) {
+			message = 'Гифку или видео нельзя прикрепить вместе с фото: DTF принимает одно вложение';
+		} else if (hasOther || others > 1) {
+			message = 'DTF принимает одно вложение: уберите прикреплённую гифку или видео';
+		}
+		if (message) notify.error(message);
+		return !message;
+	}
+
+	/** Фото без анимации собираются в склейку, когда их два и больше; остальное грузится как раньше */
+	async function addFiles(files: FileList | File[]) {
+		const list = Array.from(files);
+		if (list.length === 0) return;
+		const flags = await Promise.all(list.map(isStillImage));
+		const stills = list.filter((_, i) => flags[i]);
+		const others = list.filter((_, i) => !flags[i]);
+		if (!slotFree(stills.length > 0 ? 'still' : 'other', others.length)) return;
+		uploadFiles(others);
+		// Подряд пришедшие вставки обрабатываются по очереди: у каждой своё представление о том, есть ли уже склейка
+		if (stills.length > 0) stillsChain = stillsChain.then(() => addStills(stills)).catch((err) => notify.error((err as Error).message));
+		await stillsChain;
+	}
+
+	async function originalOf(item: CommentMedia): Promise<File> {
+		const response = await fetch(getLeonardoUrl(item.data.uuid, { original: true }));
+		if (!response.ok) throw new Error(`HTTP ${response.status}`);
+		const blob = await response.blob();
+		return new File([blob], `${item.data.uuid}.${item.data.type || 'jpg'}`, { type: blob.type });
+	}
+
+	async function addStills(stills: File[]) {
+		const earlier = media.filter(isStill).length + pendingUploads.filter((p) => p.still).length;
+		if (!collage && earlier + stills.length < 2) return uploadFiles(stills, true);
+
+		// Уже прикреплённые и ещё грузящиеся фото переезжают в склейку; загруженное на DTF остаётся там лишним файлом
+		const files: File[] = [];
+		for (const item of media.filter(isStill)) {
+			const file = sourceFiles.get(item.data.uuid) ?? (await originalOf(item).catch(() => undefined));
+			if (!file) {
+				notify.error('Не удалось взять прикреплённое фото для склейки');
+				continue;
+			}
+			files.push(file);
+			media = media.filter((m) => m !== item);
+		}
+		for (const item of pendingUploads.filter((p) => p.still)) {
+			files.push(item.file);
+			cancelUpload(item.id);
+		}
+		files.push(...stills);
+
+		const room = MAX_PHOTOS - (collage?.photos.length ?? 0);
+		if (files.length > room) notify.error(`В склейке не больше ${MAX_PHOTOS} фото`);
+		const decoded = await Promise.all(files.slice(0, Math.max(room, 0)).map(decodePhoto));
+		// Файл, который браузер не открывает, отправляется как обычное вложение: пусть решает DTF
+		uploadFiles(files.filter((_, i) => i < decoded.length && !decoded[i]));
+		const photos = decoded.filter((p) => p !== null);
+
+		if (collage) {
+			collage = photos.reduce(addPhoto, collage);
+		} else if (photos.length >= 2) {
+			collage = createDraft(photos);
+		} else {
+			for (const photo of photos) URL.revokeObjectURL(photo.url);
+			uploadFiles(photos.map((p) => p.file), true);
+		}
+	}
+
+	function removeFromCollage(id: number) {
+		if (!collage) return;
+		const rest = removePhoto(collage, id);
+		if (rest.photos.length >= 2) {
+			URL.revokeObjectURL(collage.photos.find((p) => p.id === id)!.url);
+			collage = rest;
+			return;
+		}
+		// Одно фото — склейки нет: оно грузится как обычное вложение
+		collage = discardCollage(collage);
+		uploadFiles(rest.photos.map((p) => p.file), true);
+	}
+
+	/** Склейка собирается и грузится в момент отправки: пока правят раскладку, на DTF ничего не уходит */
+	async function submit() {
+		// Страховка: правка комментария может принести несколько вложений, а DTF берёт одно
+		if (media.length + (collage ? 1 : 0) > 1) return notify.error('DTF принимает одно вложение: оставьте фото, склейку, гифку или видео — что-то одно');
+		if (collage) {
+			composing = true;
+			try {
+				const { blob } = await renderCollage(collage);
+				const file = new File([blob], `collage.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`, { type: blob.type });
+				media = [...media, mediaOf(await api.uploadMedia(file))];
+				collage = discardCollage(collage);
+			} catch (err) {
+				notify.error((err as Error).message);
+				return;
+			} finally {
+				composing = false;
+			}
+			// Родитель читает вложения из своего состояния: даём привязке дойти
+			await tick();
+		}
+		onsubmit?.();
 	}
 
 	function cancelUpload(id: number) {
@@ -404,6 +571,7 @@
 
 	const cleanupUploads: Attachment<HTMLElement> = () => () => {
 		closeMentions();
+		URL.revokeObjectURL(previewUrl);
 		for (const item of pendingUploads) {
 			item.controller.abort();
 			URL.revokeObjectURL(item.previewUrl);
@@ -412,7 +580,7 @@
 
 	function upload(e: Event & { currentTarget: HTMLInputElement }) {
 		if (e.currentTarget.files?.length) {
-			void uploadFiles(e.currentTarget.files);
+			void addFiles(e.currentTarget.files);
 		}
 		e.currentTarget.value = '';
 	}
@@ -425,7 +593,7 @@
 		if (!e.clipboardData?.getData('text/plain')) {
 			e.preventDefault();
 		}
-		void uploadFiles(files);
+		void addFiles(files);
 	}
 
 	let gifsOpen = $state(false);
@@ -457,13 +625,14 @@
 		}
 		if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
 			e.preventDefault();
-			if (!isEmpty && !sending && !uploading) {
-				onsubmit?.();
+			if (!isEmpty && !sending && !uploading && !composing) {
+				void submit();
 			}
 		}
 	}
 
 	function addGif(gif: GifResult) {
+		if (!slotFree('other')) return void (gifsOpen = false);
 		freshUuids.add(gif.media.data.uuid);
 		media = [...media, gif.media];
 		gifsOpen = false;
@@ -486,7 +655,7 @@
 
 	<div class="comment-editor-container__content">
 		<div class={['comment-editor', { 'comment-editor--focused': focused, 'comment-editor--suggesting': mentionOpen && mentionItems.length > 0 }]} onpaste={handlePaste} {@attach cleanupUploads} {@attach keepInView}>
-			<div class={['comment-editor-box', { 'comment-editor-box--empty': isTextEmpty }]} bind:this={boxEl}>
+			<div class={['comment-editor-box', { 'comment-editor-box--empty': isTextEmpty, 'comment-editor-box--attached': !!collage || media.length > 0 || uploading }]} bind:this={boxEl}>
 				<div class="comment-editor-box__placeholder" aria-hidden="true">{placeholder}</div>
 				<div class="comment-editor-box__content">
 					<div
@@ -550,7 +719,11 @@
 					</div>
 				{/if}
 
-				{#if media.length > 0 || uploading}
+				{#if collage}
+						<CollageComposer bind:draft={() => collage!, (draft) => (collage = draft)} busy={composing} onremove={removeFromCollage} />
+					{/if}
+
+					{#if media.length > 0 || uploading}
 					<div class="comment-editor-box__media">
 						<!-- У ссылок и внешних видео uuid нет: ключ из индекса, иначе у двух таких вложений он совпал бы -->
 						{#each media as item, index (`${item.data.uuid || item.data.url}:${index}`)}
@@ -616,6 +789,15 @@
 								<use href="#v_gif"></use>
 							</svg>
 						</button>
+						{#if collage}
+							<Popover bind:open={collageMenuOpen} items={collageItems} selected={collage.format} onselect={pickCollage} width={240} align="left" label="Склейка фото">
+								<button type="button" class="comment-editor-box__attach-btn comment-editor-box__attach-btn--collage" aria-label="Склейка фото: формат и предпросмотр" aria-expanded={collageMenuOpen} title="Склейка фото" onclick={() => (collageMenuOpen = !collageMenuOpen)}>
+									<svg class="icon" width="20" height="20" aria-hidden="true">
+										<use href="#v_grid"></use>
+									</svg>
+								</button>
+							</Popover>
+						{/if}
 						{#if !editing && canDonate}
 							<DonateAttacher attached={donation > 0} onattach={(amount) => (donation = amount)} />
 						{/if}
@@ -630,13 +812,13 @@
 					<div class="comment-editor-box__submit">
 						<Button
 							variant="blue"
-							disabled={isEmpty || sending || uploading}
+							disabled={isEmpty || sending || uploading || composing}
 							icon="v_send"
 							iconSize={20}
 							label={submitLabel}
 							aria-label={submitLabel}
 							title={submitLabel}
-							onclick={onsubmit}
+							onclick={submit}
 						/>
 					</div>
 				</div>
@@ -759,6 +941,11 @@
 
 	.comment-editor-box--empty .comment-editor-box__placeholder {
 		display: block;
+	}
+
+	/* Пустое поле схлопывается, и вложения залезали бы под плейсхолдер: оставляем ему строку */
+	.comment-editor-box--empty.comment-editor-box--attached .comment-editor-box__input {
+		min-height: 22px;
 	}
 
 	.comment-editor-box__content {
@@ -968,14 +1155,16 @@
 		color: var(--color-positive);
 	}
 
+	.comment-editor-box__attach-btn--collage {
+		color: var(--text-subtle);
+	}
+
 	.comment-editor-box__attach-btn--gif {
 		color: var(--color-gif);
 	}
 
-	@media (hover: hover) {
-		.comment-editor-box__attach-btn:hover {
-			background-color: var(--bg-main);
-		}
+	.comment-editor-box__attach-btn:hover {
+		background-color: var(--bg-main);
 	}
 
 	/* Прикреплённый донат: фиолетовая плашка с суммой над панелью */

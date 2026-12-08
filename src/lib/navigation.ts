@@ -4,7 +4,6 @@ import { page } from '$app/state';
 import { parseDtfUrl, dtfTargetToPath, safeDecode } from './dtfLinks';
 import { feed, feedPath, openFeedTab, type FeedName } from './feed.svelte';
 import { scrollBehavior } from './motion';
-import { markOrigin } from './pageTransition.svelte';
 import { settings, DEFAULT_SHARE_SERVICE_URL, type SeenFeed } from '$lib/storage/settings.svelte';
 
 /*
@@ -22,6 +21,7 @@ import { settings, DEFAULT_SHARE_SERVICE_URL, type SeenFeed } from '$lib/storage
 const PRESENTATION: Record<App.OverlayData['type'], App.OverlayState['presentation']> = {
 	post: 'page',
 	profile: 'page',
+	profileDetails: 'page',
 	settings: 'modal',
 	notifications: 'page',
 	messages: 'page',
@@ -78,6 +78,11 @@ export function getProfilePath(id: number | string) {
 	return `/u/${encodeURIComponent(id)}`;
 }
 
+/** «Подробнее» профиля: обзор или целиком подписчики/подписки (адреса DTF) */
+export function getProfileDetailsPath(id: number | string, page?: 'subscribers' | 'subscriptions') {
+	return `${getProfilePath(id)}/details${page ? `/${page}` : ''}`;
+}
+
 export function getTagPath(tag: string) {
 	return `/tag/${encodeURIComponent(tag)}`;
 }
@@ -107,6 +112,8 @@ function overlayPath(overlay: Exclude<App.OverlayData, { type: 'lightbox' }>): s
 			);
 		case 'profile':
 			return getProfilePath(overlay.data.profileId);
+		case 'profileDetails':
+			return getProfileDetailsPath(overlay.data.profileId, overlay.data.page);
 		case 'settings':
 			return getSettingsPath(overlay.data?.page, overlay.data?.section);
 		case 'notifications':
@@ -193,7 +200,7 @@ export function getSidebarActive(): { feed?: FeedName; profileId?: string } {
 	const overlays = page.state.overlays as App.OverlayState[] | undefined;
 	const base = overlays?.findLast((o) => o.presentation === 'page' && o.type !== 'post');
 	if (base) {
-		return base.type === 'profile' ? { profileId: String(base.data.profileId) } : {};
+		return base.type === 'profile' || base.type === 'profileDetails' ? { profileId: String(base.data.profileId) } : {};
 	}
 	if (page.route?.id === '/') return { feed: feed.current };
 	if (page.route?.id?.startsWith('/u/') && page.params.id) return { profileId: page.params.id };
@@ -370,6 +377,7 @@ export function takeLightboxOrigins(): (HTMLImageElement | undefined)[] | undefi
 
 interface SubstateEntry {
 	overlayId: string;
+	url: string;
 	onBack: () => void;
 }
 
@@ -389,15 +397,16 @@ function initPopstateListener() {
 	if (popstateListening || typeof window === 'undefined') return;
 	popstateListening = true;
 	window.addEventListener('popstate', () => {
-		if (substateStack.length === 0) return;
-		const currentTop = getCurrentTopOverlay();
-		const topEntry = substateStack[substateStack.length - 1];
+		const topEntry = substateStack.at(-1);
+		if (!topEntry || topEntry.url !== window.location.href) return;
+		const overlays = page.state.overlays ?? [];
 
-		if (topEntry && topEntry.overlayId === (currentTop?.id ?? '')) {
+		// На popstate SvelteKit ещё хранит исходный стек. Возврат с верхнего
+		// оверлея показывает окно под ним, не закрывая его вложенный шаг.
+		if (topEntry.overlayId === (overlays.at(-1)?.id ?? '')) {
 			substateStack.pop();
 			topEntry.onBack();
-		} else if (topEntry && (!currentTop || topEntry.overlayId !== currentTop.id)) {
-			// Оверлей закрылся или сменился снаружи — сбрасываем устаревшие шаги
+		} else if (!overlays.some((overlay) => overlay.id === topEntry.overlayId)) {
 			substateStack.length = 0;
 		}
 	});
@@ -412,7 +421,7 @@ export function pushSubstate(onBack: () => void) {
 	initPopstateListener();
 	const currentTop = getCurrentTopOverlay();
 	const overlayId = currentTop?.id ?? '';
-	substateStack.push({ overlayId, onBack });
+	substateStack.push({ overlayId, url: window.location.href, onBack });
 	let currentState: App.PageState = {};
 	try {
 		currentState = page.state;
@@ -494,7 +503,6 @@ export function isNewTabClick(e: MouseEvent) {
 function openFromLink(e: MouseEvent, overlay: App.OverlayData) {
 	if (isNewTabClick(e)) return;
 	e.preventDefault();
-	markOrigin(e);
 	openOverlay(overlay, e.currentTarget ?? e.target);
 }
 
@@ -529,6 +537,11 @@ export function openMessages(e: MouseEvent) {
 /** Открыть профиль пользователя или подсайта поверх текущего экрана */
 export function openProfile(e: MouseEvent, id: number) {
 	openFromLink(e, { type: 'profile', data: { profileId: id } });
+}
+
+/** Открыть «Подробнее» профиля страницей поверх него (на телефоне; на широком экране это вкладка профиля) */
+export function openProfileDetails(e: MouseEvent, id: number | string, page?: 'subscribers' | 'subscriptions') {
+	openFromLink(e, { type: 'profileDetails', data: { profileId: id, page } });
 }
 
 /** Открыть записи с тегом (без `#`) */
@@ -656,7 +669,6 @@ export function openDtfLink(e: MouseEvent, href: string): boolean {
 	}
 
 	e.preventDefault();
-	markOrigin(e);
 	return openDtfUrl(href, e.currentTarget ?? e.target);
 }
 

@@ -167,6 +167,7 @@ export interface Reactions {
 export interface ReactionAsset {
 	id: number;
 	url: string;
+	animatedUrl?: string;
 	tags: string[];
 	category?: { id: string; title: string };
 	usageIndex: number;

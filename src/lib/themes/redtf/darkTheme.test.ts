@@ -14,7 +14,9 @@ describe('redtf dark mode configuration', () => {
 		expect(redtfTheme.palettes?.options.map(p => p.id)).toEqual(['light', 'dark', 'amoled']);
 		expect(dtf2022Theme.palettes?.options.map(p => p.id)).toEqual(['light']);
 		activeTheme.set('redtf');
-		expect(activeThemeSettings().value.palette).toBe('auto');
+		expect(activeThemeSettings().value.paletteMode).toBe('auto');
+		expect(activeThemeSettings().value.lightPalette).toBe('light');
+		expect(activeThemeSettings().value.darkPalette).toBe('dark');
 	});
 
 	it('contains all essential dark theme tokens in theme.css', () => {

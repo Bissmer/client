@@ -69,6 +69,7 @@
 					<button
 						class={['switch-button', { active: active.feed === item.id }]}
 						aria-current={active.feed === item.id ? 'page' : undefined}
+						data-haptic
 						onclick={() => openFeedTab(item.id)}
 					>
 						<svg height="24" width="24" class="icon" aria-hidden="true">

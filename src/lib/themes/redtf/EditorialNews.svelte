@@ -193,18 +193,16 @@
 		margin-left: 6px;
 	}
 
-	@media (hover: hover) {
-		.news-item__title:hover,
-		.news-widget__load-more:hover {
-			color: var(--text-link);
-		}
+	.news-item__title:hover,
+	.news-widget__load-more:hover {
+		color: var(--text-link);
+	}
 
-		.comments-counter:hover {
-			color: var(--color-comments-hover);
-		}
+	.comments-counter:hover {
+		color: var(--color-comments-hover);
+	}
 
-		.comments-counter:hover .comments-counter__icon::before {
-			opacity: 0.12;
-		}
+	.comments-counter:hover .comments-counter__icon::before {
+		opacity: 0.12;
 	}
 </style>

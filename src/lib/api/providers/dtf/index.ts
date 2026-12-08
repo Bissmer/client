@@ -96,10 +96,18 @@ function formOf(fields: Record<string, string | number | boolean>): FormData {
 	return formData;
 }
 
-/** Часть методов отвечает 200 с `error` в теле */
+/** Коды ошибок DTF, которые читателю надо показать по-русски */
+const ERROR_CODES: Record<string, string> = {
+	ONLY_ONE_MEDIA_ALLOWED: 'DTF принимает в комментарии только одно вложение'
+};
+
+/** Часть методов отвечает 200 с `error` в теле, часть — 4xx с кодом в `message` и без `error` */
 async function resultOf(response: Response, fallback: string): Promise<any> {
-	const json = await response.json();
-	if (json.error) throw new Error(json.message?.text || json.message || fallback);
+	const json = await response.json().catch(() => ({}));
+	if (json.error || !response.ok) {
+		const message = json.message?.text || json.message;
+		throw new Error(ERROR_CODES[message] || (typeof message === 'string' && message) || fallback);
+	}
 	return json.result;
 }
 

@@ -5,22 +5,30 @@
 	let { id, checked, onchange, label }: { id?: string; checked: boolean; onchange: (checked: boolean) => void; label?: string } = $props();
 </script>
 
-<input
-	{id}
-	class="switch"
-	type="checkbox"
-	role="switch"
-	aria-label={label}
-	{checked}
-	onchange={(e) => {
-		const next = e.currentTarget.checked;
-		onchange(next);
-		if (next) haptics.tick();
-		else haptics.soft();
-	}}
-/>
+<span class="switch-wrap" data-haptic>
+	<input
+		{id}
+		class="switch"
+		type="checkbox"
+		role="switch"
+		aria-label={label}
+		{checked}
+		onchange={(e) => {
+			const next = e.currentTarget.checked;
+			onchange(next);
+			if (next) haptics.tick();
+			else haptics.soft();
+		}}
+	/>
+</span>
 
 <style>
+	.switch-wrap {
+		position: relative;
+		display: inline-flex;
+		flex: none;
+	}
+
 	.switch {
 		position: relative;
 		flex: none;

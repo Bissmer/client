@@ -18,6 +18,7 @@ declare global {
 		type OverlayData =
 			| { type: 'post'; data: { postId: number; sourceId: string; commentId?: number; focusNonce?: number; toComments?: boolean; anchor?: string; seenFeed?: SeenFeed } }
 			| { type: 'profile'; data: { profileId: number | string } }
+			| { type: 'profileDetails'; data: { profileId: number | string; page?: 'subscribers' | 'subscriptions' } }
 			| { type: 'settings'; data?: { page?: string; section?: string; solo?: boolean } }
 			| { type: 'notifications' }
 			| { type: 'messages' }
@@ -30,7 +31,7 @@ declare global {
 			| { type: 'account' }
 			| { type: 'login' }
 			| { type: 'support' }
-			| { type: 'editor'; data?: { postId?: number | null; repostId?: number } }
+			| { type: 'editor'; data?: { postId?: number | null; repostId?: number; subsiteId?: number } }
 			| { type: 'lightbox'; data: { images: { uuid: string; width: number; height: number; type?: string; video?: boolean; gif?: boolean; caption?: string }[]; index: number } };
 
 		/** Оверлей в стеке: то, что открыли, плюс служебные поля */

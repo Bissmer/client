@@ -97,7 +97,8 @@
 		overflow-x: hidden;
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		background-color: var(--modal-backdrop);
+		background-color: var(--modal-backdrop, rgba(0, 0, 0, 0.5));
+		backdrop-filter: var(--modal-backdrop-filter, blur(4px));
 	}
 
 	.popup {

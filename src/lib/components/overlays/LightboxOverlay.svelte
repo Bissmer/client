@@ -187,7 +187,7 @@
 				const applySlideDepth = (scrollX: number) => {
 					if (!pswp) return;
 					const width = pswp.mainScroll.slideWidth;
-					const skip = !width || reducedMotion() || Boolean(pswp.opener?.isClosing);
+					const skip = !width || !pswp.opener.isOpen || pswp.isDestroying || reducedMotion();
 					for (const holder of pswp.mainScroll.itemHolders) {
 						// Ставим scale/opacity на сам контент, а не на holder.el:
 						// CSS-свойство scale применяется слева от transform: translate3d(holderX), иначе слайд съезжает на соседа

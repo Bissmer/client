@@ -489,26 +489,24 @@
 		}
 	}
 
-	@media (hover: hover) {
-		.notifications__mark-all:hover {
-			color: var(--text-link-subtle);
-		}
+	.notifications__mark-all:hover {
+		color: var(--text-link-subtle);
+	}
 
-		.u-notification--hover:hover {
-			background: var(--bg-read-hover);
-		}
+	.u-notification--hover:hover {
+		background: var(--bg-read-hover);
+	}
 
-		.u-notification--unread.u-notification--hover:hover {
-			background: var(--bg-unread-hover);
-		}
+	.u-notification--unread.u-notification--hover:hover {
+		background: var(--bg-unread-hover);
+	}
 
-		.u-notification__content a:hover {
-			color: var(--text-link);
-		}
+	.u-notification__content a:hover {
+		color: var(--text-link);
+	}
 
-		.u-notification__content__button:hover {
-			color: var(--text-link-subtle);
-		}
+	.u-notification__content__button:hover {
+		color: var(--text-link-subtle);
 	}
 
 	@media (prefers-reduced-motion: reduce) {

@@ -8,7 +8,7 @@
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { pinnedSubsites, pinSubsite, unpinSubsite } from '$lib/storage/pinnedSubsites.svelte';
 	import { resolve } from '$app/paths';
-	import { getProfilePath, isNewTabClick, openLightbox, openOverlay, openProfile, preloadLightbox } from '$lib/navigation';
+	import { getProfilePath, isNewTabClick, openLightbox, openOverlay, openProfile, openProfileDetails, preloadLightbox } from '$lib/navigation';
 	import { authorMenuItems, isPostHidden, profileContextMenu, runAuthorAction, subscriptions } from './actions.svelte';
 	import { loadOnVisible } from './loadOnVisible';
 	import { formatDate, formatNumber, formatRating, plural } from './format';
@@ -21,6 +21,7 @@
 	import UserBadge, { hasUserBadge } from './ui/UserBadge.svelte';
 	import Remark from './ui/Remark.svelte';
 	import { notify } from './ui/notify.svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { fromAction } from 'svelte/attachments';
 	import { lazyVideo } from '$lib/actions/lazyVideo';
 	import { animatedAvatar } from '$lib/actions/animatedAvatar.svelte';
@@ -270,10 +271,13 @@
 		if (next === 'comments' && !commentsLoaded) loadComments();
 	}
 
-	function openDetails(page: DetailsPage) {
+	// На узком экране «Подробнее» — отдельная страница поверх профиля (со своим переходом, «Назад» и свайпом), на широком — вкладка
+	const narrow = new MediaQuery('max-width: 999px');
+
+	function openDetails(page: DetailsPage, e?: MouseEvent) {
+		if (e && narrow.current) return openProfileDetails(e, profile.id, page === 'all' ? undefined : page);
 		detailsPage = page;
 		openTab('details');
-		// На телефоне это отдельный экран: начинаем с его верха
 		window.scrollTo(0, 0);
 	}
 
@@ -282,7 +286,7 @@
 		return (e: MouseEvent) => {
 			if (isNewTabClick(e)) return;
 			e.preventDefault();
-			openDetails(page);
+			openDetails(page, e);
 		};
 	}
 </script>
@@ -327,7 +331,7 @@
 	{/await}
 {/snippet}
 
-<div class={['profile-section', { 'profile-section--details': tab === 'details' }]}>
+<div class="profile-section">
 	{#if isMe}
 		<!-- Скрытые поля выбора файла: кнопки обложки и аватарки открывают их -->
 		<input bind:this={coverInput} type="file" accept="image/*, video/mp4, .webp" hidden onchange={pickImage('cover')} />
@@ -418,15 +422,14 @@
 					<div class="profile-description">{profile.description}</div>
 				{/if}
 				{#if isMe}
-					<a class="profile-description__edit" href={resolve('/settings')} onclick={openAccountSettings}>Изменить имя или описание</a>
+					<a class="profile-description__edit" href={resolve('/settings')} onclick={openAccountSettings}>Редактировать профиль</a>
 				{/if}
 			</div>
 		{/if}
 
-		<div class="profile-head__actions">
-			{#if isMe}
-				<Button icon="v_gear" iconSize={18} title="Настройки" aria-label="Настройки" onclick={() => openAccountSettings()} />
-			{:else}
+		<!-- У своего профиля кнопок нет: изменить его можно ссылкой «Редактировать профиль» -->
+		{#if !isMe}
+			<div class="profile-head__actions">
 				<Button
 					variant={subscribed ? 'default' : 'blue'}
 					icon="v_follow"
@@ -452,8 +455,8 @@
 				>
 					<Button icon="v_etc" iconSize={20} title="Больше" aria-label="Больше" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)} />
 				</Popover>
-			{/if}
-		</div>
+			</div>
+		{/if}
 
 		<div class="profile-head__stats profile-stats">
 			<div class="profile-stats__row">
@@ -952,10 +955,8 @@
 		background-color: var(--color-blue);
 	}
 
-	@media (hover: hover) {
-		.profile-tabs__item:hover {
-			color: var(--color-blue);
-		}
+	.profile-tabs__item:hover {
+		color: var(--color-blue);
 	}
 
 	/* Лента профиля */
@@ -1001,10 +1002,8 @@
 		box-shadow: var(--shadow-sorting-button);
 	}
 
-	@media (hover: hover) {
-		.profile-feed-sorting__button:hover {
-			background: var(--bg-card);
-		}
+	.profile-feed-sorting__button:hover {
+		background: var(--bg-card);
 	}
 
 	/* Лупа прижата вправо и по размеру равна плашке; с поиском строка переносится: на телефоне поле на всю ширину, плашки под ним */
@@ -1021,11 +1020,9 @@
 		cursor: pointer;
 	}
 
-	@media (hover: hover) {
-		.profile-feed-sorting__search:hover {
-			background: var(--bg-card);
-			color: var(--color-accent);
-		}
+	.profile-feed-sorting__search:hover {
+		background: var(--bg-card);
+		color: var(--color-accent);
 	}
 
 	.profile-feed-sorting--search {
@@ -1238,15 +1235,6 @@
 		}
 
 		.profile-tabs__details {
-			display: none;
-		}
-
-		/* «Подробнее» на телефоне — отдельный экран без шапки профиля */
-		.profile-section--details {
-			gap: 0;
-		}
-
-		.profile-section--details .profile-head {
 			display: none;
 		}
 	}

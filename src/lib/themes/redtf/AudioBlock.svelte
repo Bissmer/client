@@ -279,22 +279,20 @@
 		outline-offset: 2px;
 	}
 
-	@media (hover: hover) {
-		.audio__button:hover,
-		.audio__rate:hover,
-		.audio a.audio__button:hover {
-			background: var(--bg-button-hover);
-		}
+	.audio__button:hover,
+	.audio__rate:hover,
+	.audio a.audio__button:hover {
+		background: var(--bg-button-hover);
+	}
 
-		.audio__button:hover,
-		.audio a.audio__button:hover,
-		.audio__rate--idle:hover {
-			color: var(--text-primary);
-		}
+	.audio__button:hover,
+	.audio a.audio__button:hover,
+	.audio__rate--idle:hover {
+		color: var(--text-primary);
+	}
 
-		.audio__play:hover {
-			filter: brightness(1.08);
-		}
+	.audio__play:hover {
+		filter: brightness(1.08);
 	}
 
 	/* Полоса как у ползунка в настройках: дорожка 4px, до значения акцентная, белый бегунок с мягкой тенью */
