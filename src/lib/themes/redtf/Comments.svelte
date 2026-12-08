@@ -21,6 +21,7 @@
 	import { VirtualRows } from '../dtf2022/comments/virtualRows.svelte';
 	import { toggleCommentReaction, voteComment } from '../dtf2022/comments/votes.svelte';
 	import { reactionSettings } from '$lib/storage/reactions.svelte';
+	import ReplySuggest from '../dtf2022/comments/ReplySuggest.svelte';
 	import CommentsBar from '../dtf2022/comments/CommentsBar.svelte';
 	import { activeTheme } from '$lib/themes/index.svelte';
 	import { themeSettings } from './themeSettings.svelte';
@@ -118,6 +119,7 @@
 	let subscribedToComments = $state(subscribed);
 	let subscriptionPending = false;
 	let sortingOpen = $state(false);
+	const suggestPost = $derived({ id: postId, sourceId, title: postTitle });
 	/** Список скрыт кнопкой у формы; переход к конкретному комментарию (уведомление, ссылка) его всё равно показывает */
 	let listHidden = $derived(settings.value.hideComments && focusCommentId === undefined);
 	/** Подсветка ветки: линия line у подряд идущих комментариев from..to */
@@ -236,6 +238,9 @@
 			oncancel={() => composer.cancel()}
 			onsubmit={() => composer.submit()}
 		/>
+		{#if !composer.editMode}
+			<ReplySuggest post={suggestPost} comments={logic.comments} path={composer.replyTo ? logic.pathTo(composer.replyTo) : undefined} ontext={(text) => (composer.draft = text)} />
+		{/if}
 	</div>
 {/snippet}
 
@@ -303,6 +308,7 @@
 					{sourceId}
 					onsubmit={() => composer.submit()}
 				/>
+				<ReplySuggest post={suggestPost} comments={logic.comments} ontext={(text) => (composer.draft = text)} />
 			{/if}
 		</div>
 

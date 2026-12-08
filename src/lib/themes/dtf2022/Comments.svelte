@@ -20,6 +20,7 @@
 	import { bindCommentsView } from './comments/commentsView.svelte';
 	import { VirtualRows } from './comments/virtualRows.svelte';
 	import { reactionSettings } from '$lib/storage/reactions.svelte';
+	import ReplySuggest from './comments/ReplySuggest.svelte';
 	import CommentsBar from './comments/CommentsBar.svelte';
 	import { settings } from '$lib/storage/settings.svelte';
 
@@ -101,6 +102,7 @@
 	// svelte-ignore state_referenced_locally
 	let subscribedToComments = $state(subscribed);
 	let sortingOpen = $state(false);
+	const suggestPost = $derived({ id: postId, sourceId, title: postTitle });
 	/** Список скрыт кнопкой у формы; переход к конкретному комментарию (уведомление, ссылка) его всё равно показывает */
 	let listHidden = $derived(settings.value.hideComments && focusCommentId === undefined);
 	/** Подсветка ветки: линия line у подряд идущих комментариев from..to */
@@ -173,6 +175,9 @@
 		oncancel={() => composer.cancel()}
 		onsubmit={() => composer.submit()}
 	/>
+	{#if !composer.editMode}
+		<ReplySuggest post={suggestPost} comments={logic.comments} path={composer.replyTo ? logic.pathTo(composer.replyTo) : undefined} ontext={(text) => (composer.draft = text)} />
+	{/if}
 {/snippet}
 
 <section class="comments-section" id="comments" aria-label="Комментарии">
@@ -239,6 +244,7 @@
 					{sourceId}
 					onsubmit={() => composer.submit()}
 				/>
+				<ReplySuggest post={suggestPost} comments={logic.comments} ontext={(text) => (composer.draft = text)} />
 			{/if}
 		</div>
 

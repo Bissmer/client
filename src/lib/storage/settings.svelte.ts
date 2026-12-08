@@ -10,6 +10,7 @@ import type { FeedName } from '$lib/feed.svelte';
 import type { AppIconId } from '$lib/icons';
 
 export type NestingMode = 'flatten' | 'autopan';
+export type ReplyTone = 'toxic' | 'neutral' | 'positive';
 export type CommentVirtualization = 'auto' | 'enabled' | 'disabled';
 export type RecommendationsMode = 'auto' | 'button';
 export type SeenFeed = FeedName | 'recommendations';
@@ -56,6 +57,8 @@ export interface AppSettings {
 	hideComments: boolean;
 	/** Анализ обсуждения нейросетью учитывает удалённые комментарии, текст которых восстановлен из архива */
 	analyzeDeletedComments: boolean;
+	/** Тон ответа, который предлагает нейросеть у формы комментария */
+	replyTone: ReplyTone;
 	/** Рекомендации под постом: 'auto' (подгружать сами), 'button' (по кнопке) */
 	recommendations: RecommendationsMode;
 	/** Вести локальную статистику (см. stats.svelte.ts) */
@@ -198,6 +201,7 @@ export const settings = persistedState<AppSettings>(
 		commentVirtualization: 'auto',
 		hideComments: false,
 		analyzeDeletedComments: false,
+		replyTone: 'neutral',
 		recommendations: 'auto',
 		collectStats: true,
 		hideSeen: false,

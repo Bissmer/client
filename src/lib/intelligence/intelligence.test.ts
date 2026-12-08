@@ -14,7 +14,7 @@ vi.hoisted(() => {
 
 import { intelligence } from '$lib/storage/intelligence.svelte';
 import { readRaw, writeRaw } from '$lib/storage/persisted.svelte';
-import { cachedSummary, commentsText, decide, hasRestoredComments, embed, generate, listModels, postImages, postText, relativeScores, stripThinking, summarizePost } from './index';
+import { branchText, cachedSummary, commentsText, decide, hasRestoredComments, embed, generate, listModels, postImages, postText, relativeScores, stripThinking, summarizePost } from './index';
 
 /** Ответ потоком: куски режутся где попало, в том числе посреди строки */
 function stream(...chunks: string[]) {
@@ -384,6 +384,12 @@ describe('текст обсуждения', () => {
 			'Новость'
 		);
 		expect(text).toBe('Пост: Новость\n\nАня (+5): Первый абзац\n  Боря (−2): @Аня, нет\n  Гена: @Вова ага, верно\nЖеня: смотри и статья https://example.com/news');
+	});
+
+	it('ветка для ответа: только путь от корня до комментария, лесенкой', () => {
+		const target = node('Вова', 'А ты докажи', [node('Гена', 'не по теме')]);
+		const root = node('Аня', 'Игра вышла сырой', [node('Боря', 'соседняя ветка'), target], rated(4));
+		expect(branchText([root, target], 'Релиз')).toBe('Пост: Релиз\n\nАня (+4): Игра вышла сырой\n  Вова: А ты докажи');
 	});
 
 	it('удалённые с текстом из архива — только по просьбе, с пометкой и настоящим автором', () => {

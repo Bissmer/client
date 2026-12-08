@@ -3,6 +3,7 @@ import { getLeonardoUrl, isAnimatedMedia } from '$lib/api/utils';
 import { intelligence, type Role } from '$lib/storage/intelligence.svelte';
 import { isSecureUrl } from '$lib/secureUrl';
 import { scoreOf } from '$lib/reactions';
+import type { ReplyTone } from '$lib/storage/settings.svelte';
 
 /*
  * Generative Intelligence: запросы к OpenAI-совместимому API выбранного провайдера прямо из браузера.
@@ -597,4 +598,56 @@ export async function summarizeComments(post: CommentsPost, comments: CommentNod
 	const text = commentsText(comments, post.title, deleted);
 	if (!text) throw new Error('В комментариях нет текста');
 	return summarize(commentsKey(post, deleted), text, COMMENTS_SUMMARY_PROMPT, options, commentsSignature(comments, post.title ?? '', deleted));
+}
+
+const REPLY_PROMPT =
+	'Ты помогаешь писать комментарии на DTF. Первая строка — заголовок поста, дальше комментарии: ответ сдвинут под свой комментарий, в скобках после имени — рейтинг. ';
+const REPLY_TASK = {
+	branch: 'Это ветка обсуждения от первого комментария до того, на который нужно ответить. Напиши ответ на последний комментарий ветки с учётом всей ветки. ',
+	post: 'Это самые оценённые комментарии к посту. Напиши новый комментарий к посту с учётом обсуждения: не повторяй уже сказанное. '
+};
+const REPLY_TONE: Record<ReplyTone, string> = {
+	toxic:
+		'Тон — токсичный: язвительно, с сарказмом, подколками и снисходительностью, можно грубовато. ' +
+		'Без угроз, пожеланий вреда, ненависти к группам людей (национальности, полу, ориентации, религии) и без чужих личных данных. ',
+	neutral: 'Тон — нейтральный: спокойно и по существу, без оценок собеседника. ',
+	positive: 'Тон — дружелюбный: поддержи собеседника или согласись, где можно, несогласие вырази мягко и уважительно. '
+};
+const REPLY_STYLE =
+	'Пиши по-русски, как живой комментатор: одно-три коротких предложения, без приветствий, хэштегов и обращения по нику в начале. ' +
+	'В ответе только текст комментария: без кавычек вокруг, пояснений и вариантов.';
+
+/** Ветка для модели: заголовок, затем комментарии от корня до того, на который отвечаем, лесенкой */
+export function branchText(path: CommentNode[], title = '', deleted = false): string {
+	const chain = path.reduceRight<CommentNode | undefined>((child, node) => ({ ...node, children: child ? [child] : [] }), undefined);
+	const body = chain ? commentLines([chain], deleted).map((item) => item.line) : [];
+	const heading = plain(title);
+	return (body.length && heading ? [`Пост: ${heading}`, '', ...body] : body).join('\n');
+}
+
+/** Модели любят обрамлять ответ кавычками */
+const unquote = (text: string) => text.trim().replace(/^[«"“](.*)[»"”]$/s, '$1');
+
+/** Что нужно для предлагаемого ответа */
+export interface ReplyRequest {
+	post: CommentsPost;
+	comments: CommentNode[];
+	/** Ветка от корня до комментария, на который отвечаем; без неё — новый комментарий к посту */
+	path?: CommentNode[];
+	tone: ReplyTone;
+	/** С удалёнными комментариями из архива */
+	deleted?: boolean;
+}
+
+/**
+ * Предлагаемый ответ: на последний комментарий ветки или, без неё, новый комментарий к посту по обсуждению.
+ * С `onText` текст приходит потоком
+ */
+export async function suggestReply({ post, comments, path, tone, deleted = false }: ReplyRequest, options: SummaryOptions = {}): Promise<string> {
+	// Комментариев ещё нет — пишем по одному заголовку
+	const text = path?.length ? branchText(path, post.title, deleted) : commentsText(comments, post.title, deleted) || (post.title ? `Пост: ${plain(post.title)}` : '');
+	if (!text) throw new Error(path?.length ? 'В ветке нет текста' : 'В комментариях нет текста');
+	const system = REPLY_PROMPT + REPLY_TASK[path?.length ? 'branch' : 'post'] + REPLY_TONE[tone] + REPLY_STYLE;
+	const onText = options.onText;
+	return unquote(await generate(text, { system, temperature: 0.8, signal: options.signal, onText: onText && ((part) => onText(unquote(part))) }));
 }

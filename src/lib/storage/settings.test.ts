@@ -44,6 +44,7 @@ describe('settings & shouldVirtualizeComments', () => {
 			commentNesting: 'flatten',
 			hideComments: false,
 			analyzeDeletedComments: false,
+			replyTone: 'neutral',
 			collectStats: true,
 			hideSeen: false,
 			hideSeenFeeds: {},
