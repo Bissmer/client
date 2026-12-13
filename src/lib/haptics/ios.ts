@@ -3,7 +3,7 @@ import { isNative } from '$lib/capacitor';
 import { getCurrentPlatform } from '$lib/themes/types';
 
 interface OverlayEntry {
-	input: HTMLInputElement;
+	overlay: HTMLLabelElement;
 	container: HTMLElement;
 	sync: () => void;
 	attrObserver: MutationObserver;
@@ -86,21 +86,27 @@ function ensureResizeObserver(): ResizeObserver | null {
 	return resizeObserver;
 }
 
-function insertOverlay(target: HTMLElement, container: HTMLElement, input: HTMLInputElement) {
+function insertOverlay(target: HTMLElement, container: HTMLElement, overlay: HTMLElement) {
 	if (target.parentElement === container) {
 		if (!target.previousElementSibling && target.nextElementSibling) {
-			target.after(input);
+			target.after(overlay);
 		} else if (target.previousElementSibling) {
-			target.before(input);
+			target.before(overlay);
 		} else {
-			target.after(input);
+			target.after(overlay);
 		}
 		return;
 	}
-	container.append(input);
+	container.append(overlay);
 }
 
-/** Вешает прозрачный `<input type="checkbox" switch>` поверх элемента для срабатывания Taptic Engine на iOS */
+/**
+ * Вешает поверх элемента прозрачный `<label>` со спрятанным `<input type="checkbox" switch>`:
+ * тап по label переключает switch, и iOS отзывается Taptic Engine.
+ * Сам switch поверх элемента класть нельзя: WebKit помечает его touchstart обработанным (ради перетаскивания ползунка),
+ * из-за чего скролл, начатый на элементе, не стартует, а отпускание пальца после свайпа превращается в click.
+ * У label своей обработки касаний нет: скролл работает, а click приходит только от настоящего тапа.
+ */
 export function attachIosOverlay(target: HTMLElement): () => void {
 	if (!canUseIosSwitchHaptics() || overlays.has(target) || !target.isConnected) {
 		return () => {};
@@ -114,30 +120,31 @@ export function attachIosOverlay(target: HTMLElement): () => void {
 
 	acquireContainerPosition(container);
 
-	const input = document.createElement('input');
-	input.type = 'checkbox';
-	input.setAttribute('switch', '');
-	input.setAttribute('aria-hidden', 'true');
-	input.setAttribute('data-haptic-overlay', '');
-	input.tabIndex = -1;
-	Object.assign(input.style, {
+	const overlay = document.createElement('label');
+	overlay.setAttribute('aria-hidden', 'true');
+	overlay.setAttribute('data-haptic-overlay', '');
+	Object.assign(overlay.style, {
 		position: 'absolute',
 		margin: '0',
 		padding: '0',
 		border: '0',
-		outline: 'none',
-		opacity: '0',
-		appearance: 'auto',
-		webkitAppearance: 'auto',
 		cursor: 'pointer',
 		touchAction: 'manipulation',
 		boxSizing: 'border-box',
 		zIndex: '1'
 	});
+	// visibility: hidden — switch не попадает под палец и в фокус, но label всё равно его переключает
+	const input = document.createElement('input');
+	input.type = 'checkbox';
+	input.setAttribute('switch', '');
+	Object.assign(input.style, { position: 'absolute', width: '1px', height: '1px', margin: '0', visibility: 'hidden' });
+	// Click, который label передаёт switch, не должен всплыть к label и кнопке второй раз
+	input.addEventListener('click', (e) => e.stopPropagation());
+	overlay.append(input);
 
-	insertOverlay(target, container, input);
+	insertOverlay(target, container, overlay);
 
-	input.addEventListener('click', (e) => {
+	overlay.addEventListener('click', (e) => {
 		if (e.defaultPrevented) return;
 		e.stopPropagation();
 		if (!enabled) return;
@@ -145,10 +152,10 @@ export function attachIosOverlay(target: HTMLElement): () => void {
 
 		let hit: HTMLElement | null = null;
 		if (e.clientX || e.clientY) {
-			const prev = input.style.pointerEvents;
-			input.style.pointerEvents = 'none';
+			const prev = overlay.style.pointerEvents;
+			overlay.style.pointerEvents = 'none';
 			const under = document.elementFromPoint(e.clientX, e.clientY);
-			input.style.pointerEvents = prev;
+			overlay.style.pointerEvents = prev;
 			const htmlUnder = nearestHtmlElement(under);
 			if (htmlUnder && target.contains(htmlUnder) && htmlUnder !== target) {
 				hit = htmlUnder;
@@ -157,13 +164,13 @@ export function attachIosOverlay(target: HTMLElement): () => void {
 		if (!hit) {
 			hit = target.matches('input, button, a, [role]')
 				? target
-				: (target.querySelector<HTMLElement>('input:not([data-haptic-overlay]), button, a') ?? target);
+				: (target.querySelector<HTMLElement>('input:not([data-haptic-overlay] > input), button, a') ?? target);
 		}
 		hit.click();
 	});
 
 	const sync = () => {
-		if (!target.isConnected || !input.isConnected) {
+		if (!target.isConnected || !overlay.isConnected) {
 			detachIosOverlay(target);
 			return;
 		}
@@ -180,10 +187,10 @@ export function attachIosOverlay(target: HTMLElement): () => void {
 		const width = target.offsetWidth;
 		const height = target.offsetHeight;
 		if (isDisabled || !width || !height) {
-			input.style.display = 'none';
+			overlay.style.display = 'none';
 			return;
 		}
-		input.style.display = 'block';
+		overlay.style.display = 'block';
 
 		let left: number;
 		let top: number;
@@ -217,16 +224,16 @@ export function attachIosOverlay(target: HTMLElement): () => void {
 			}
 		}
 
-		input.style.left = `${left}px`;
-		input.style.top = `${top}px`;
-		input.style.width = `${hitW}px`;
-		input.style.height = `${hitH}px`;
+		overlay.style.left = `${left}px`;
+		overlay.style.top = `${top}px`;
+		overlay.style.width = `${hitW}px`;
+		overlay.style.height = `${hitH}px`;
 
 		const z = parseInt(style.zIndex, 10);
-		input.style.zIndex = Number.isNaN(z) ? '1' : String(z + 1);
+		overlay.style.zIndex = Number.isNaN(z) ? '1' : String(z + 1);
 
 		const br = !expanded ? style.borderRadius : '';
-		input.style.clipPath = br && br !== '0px' ? `inset(0 round ${br})` : '';
+		overlay.style.clipPath = br && br !== '0px' ? `inset(0 round ${br})` : '';
 	};
 
 	const ro = ensureResizeObserver();
@@ -236,7 +243,7 @@ export function attachIosOverlay(target: HTMLElement): () => void {
 	const attrObserver = new MutationObserver(() => sync());
 	attrObserver.observe(target, { attributes: true, attributeFilter: ['disabled', 'aria-disabled', 'hidden'] });
 
-	overlays.set(target, { input, container, sync, attrObserver });
+	overlays.set(target, { overlay, container, sync, attrObserver });
 	sync();
 
 	return () => detachIosOverlay(target);
@@ -257,7 +264,7 @@ export function detachIosOverlay(target: HTMLElement) {
 		}
 	}
 	if (!containerInUse) resizeObserver?.unobserve(entry.container);
-	entry.input.remove();
+	entry.overlay.remove();
 	releaseContainerPosition(entry.container);
 }
 

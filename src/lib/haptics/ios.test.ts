@@ -188,7 +188,7 @@ describe('iOS Switch Haptics Overlay', () => {
 		expect(canUseIosSwitchHaptics()).toBe(false);
 	});
 
-	it('навешивает прозрачный switch-оверлей, пробрасывает клик без дублирования и восстанавливает position контейнера', () => {
+	it('навешивает прозрачный label со спрятанным switch, пробрасывает клик без дублирования и восстанавливает position контейнера', () => {
 		const container = new FakeElement('div');
 		container.style.position = '';
 		const btn = new FakeElement('button');
@@ -202,19 +202,24 @@ describe('iOS Switch Haptics Overlay', () => {
 
 		expect(container.style.position).toBe('relative');
 		const overlay = container.children.find((c) => c.hasAttribute('data-haptic-overlay'))!;
-		expect(overlay).toBeTruthy();
-		expect(overlay.type).toBe('checkbox');
-		expect(overlay.hasAttribute('switch')).toBe(true);
+		expect(overlay.tagName).toBe('LABEL');
 		expect(overlay.getAttribute('aria-hidden')).toBe('true');
-		expect(overlay.tabIndex).toBe(-1);
-		expect(overlay.style.opacity).toBe('0');
-		expect(overlay.style.appearance).toBe('auto');
+		const sw = overlay.children[0];
+		expect(sw.type).toBe('checkbox');
+		expect(sw.hasAttribute('switch')).toBe(true);
+		// Под палец попадает только label: на самом switch WebKit глотает touchstart и ломает скролл
+		expect(sw.style.visibility).toBe('hidden');
 		expect(overlay.style.width).toBe('28px');
 		expect(overlay.style.height).toBe('28px');
 		expect(overlay.style.clipPath).toBe('inset(0 round 50%)');
 
 		// Тап по оверлею доходит до кнопки ровно один раз (и один раз всплывает к родителю от самой кнопки)
 		overlay.dispatchClick();
+		expect(btn.click).toHaveBeenCalledTimes(1);
+		expect(parentClick).toHaveBeenCalledTimes(1);
+
+		// Click, который label передаёт switch, не всплывает обратно к label и кнопке
+		sw.dispatchClick();
 		expect(btn.click).toHaveBeenCalledTimes(1);
 		expect(parentClick).toHaveBeenCalledTimes(1);
 
