@@ -9,13 +9,14 @@
 	import SettingsSwitch from './SettingsSwitch.svelte';
 	import { EXPERIMENTAL } from '$lib/themes/types';
 	import { reducedMotion } from '$lib/motion';
-	import { PROVIDERS, intelligence, type ProviderId, type Role } from '$lib/storage/intelligence.svelte';
+	import { PROVIDERS, intelligence, type ModelSlot, type ProviderId } from '$lib/storage/intelligence.svelte';
 	import { listModels, type ModelInfo } from '$lib/intelligence';
 
 	const OTHER = '__other__';
-	const VISIBLE_MODEL_ROLES: Role[] = ['llm'];
-	const ROLE_ROWS: Record<Role, { title: string; subtitle: string }> = {
+	const VISIBLE_MODEL_ROLES: ModelSlot[] = ['llm', 'reply'];
+	const ROLE_ROWS: Record<ModelSlot, { title: string; subtitle: string }> = {
 		llm: { title: 'Текст', subtitle: 'Краткое содержание постов и другие ответы' },
+		reply: { title: 'Ответы и персона', subtitle: 'Предлагаемые ответы на комментарии и описание вашей манеры. Можно взять модель мощнее.' },
 		decision: { title: 'Решения', subtitle: 'Классификация и оценки. Модель возвращает вероятности.' },
 		embedding: { title: 'Векторы', subtitle: 'Сравнение постов по смыслу. Мультимодальные модели учитывают и картинки.' }
 	};
@@ -24,7 +25,7 @@
 	let endpoint = $derived(intelligence.endpoint);
 	let showKey = $state(false);
 	/** Для каких задач открыто поле своей модели */
-	let typing = $state<Partial<Record<Role, boolean>>>({});
+	let typing = $state<Partial<Record<ModelSlot, boolean>>>({});
 	let check = $state<{ loading?: boolean; models?: ModelInfo[]; error?: string }>({});
 
 	const motion = () => ({ duration: reducedMotion() ? 0 : 220, easing: cubicOut });
@@ -61,23 +62,28 @@
 		refresh();
 	}
 
-	function modelOptions(role: Role) {
+	/** Модель, которая стоит, пока пользователь не выбрал свою: у ответов — та же, что для текста */
+	const defaultModel = (role: ModelSlot) => (role === 'reply' ? endpoint.models.llm : provider.models[role]);
+
+	function modelOptions(role: ModelSlot) {
 		const current = endpoint.models[role];
-		const options = [{ value: '', title: provider.models[role] ? `По умолчанию · ${provider.models[role]}` : 'Не выбрана' }];
-		for (const m of check.models?.filter((m) => m.kind === role) ?? []) options.push({ value: m.id, title: m.name && m.name !== m.id ? `${m.name} · ${m.id}` : m.id });
-		if (current && current !== provider.models[role] && !options.some((o) => o.value === current)) options.push({ value: current, title: current });
+		const fallback = defaultModel(role);
+		const options = [{ value: '', title: fallback ? `${role === 'reply' ? 'Как для текста' : 'По умолчанию'} · ${fallback}` : 'Не выбрана' }];
+		const kind = role === 'reply' ? 'llm' : role;
+		for (const m of check.models?.filter((m) => m.kind === kind) ?? []) options.push({ value: m.id, title: m.name && m.name !== m.id ? `${m.name} · ${m.id}` : m.id });
+		if (current && current !== fallback && !options.some((o) => o.value === current)) options.push({ value: current, title: current });
 		options.push({ value: OTHER, title: 'Другая модель…' });
 		return options;
 	}
 
 	/** Выбранное значение в списке: своя модель, если отличается от модели по умолчанию */
-	function selectedModel(role: Role) {
+	function selectedModel(role: ModelSlot) {
 		if (typing[role]) return OTHER;
 		const model = endpoint.models[role];
-		return model === provider.models[role] ? '' : model;
+		return model === defaultModel(role) ? '' : model;
 	}
 
-	function pickModel(role: Role, value: string) {
+	function pickModel(role: ModelSlot, value: string) {
 		typing = { ...typing, [role]: value === OTHER };
 		if (value !== OTHER) intelligence.setModel(role, value);
 	}

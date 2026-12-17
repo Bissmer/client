@@ -36,7 +36,7 @@ beforeEach(() => {
 	intelligence.setProvider('google');
 	intelligence.setKey('test-key');
 	intelligence.setBaseUrl('');
-	for (const role of ['llm', 'decision', 'embedding'] as const) intelligence.setModel(role, '');
+	for (const role of ['llm', 'decision', 'embedding', 'reply'] as const) intelligence.setModel(role, '');
 });
 
 describe('stripThinking', () => {
@@ -183,7 +183,12 @@ describe('настройки провайдера', () => {
 		intelligence.setProvider('custom');
 		intelligence.setBaseUrl('my.host/v1/');
 		intelligence.setModel('llm', 'qwen3');
-		expect(intelligence.endpoint).toEqual({ baseUrl: 'https://my.host/v1', apiKey: '', models: { llm: 'qwen3', decision: '', embedding: '' } });
+		expect(intelligence.endpoint).toEqual({ baseUrl: 'https://my.host/v1', apiKey: '', models: { llm: 'qwen3', decision: '', embedding: '', reply: 'qwen3' } });
+		// Своя модель ответов не трогает текстовую, пустая возвращает к ней
+		intelligence.setModel('reply', 'qwen3-max');
+		expect(intelligence.endpoint.models).toMatchObject({ llm: 'qwen3', reply: 'qwen3-max' });
+		intelligence.setModel('reply', '');
+		expect(intelligence.endpoint.models.reply).toBe('qwen3');
 		// Локальному серверу ключ не нужен
 		expect(intelligence.connected).toBe(true);
 	});

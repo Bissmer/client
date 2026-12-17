@@ -20,6 +20,8 @@ export interface GenerateOptions {
 	/** Системная инструкция первым сообщением */
 	system?: string;
 	temperature?: number;
+	/** Своя модель вместо текстовой модели провайдера */
+	model?: string;
 	/** Просить ответ в JSON (response_format: json_object) */
 	json?: boolean;
 	signal?: AbortSignal;
@@ -191,10 +193,10 @@ export async function generate(input: string | Message[], options: GenerateOptio
 }
 
 /** Один запрос: ответ без размышлений, может быть пустым */
-async function attempt(messages: Message[], { system, temperature, json, signal, onText }: GenerateOptions): Promise<string> {
+async function attempt(messages: Message[], { system, model, temperature, json, signal, onText }: GenerateOptions): Promise<string> {
 	const res = await request('/chat/completions', {
 		body: {
-			model: intelligence.endpoint.models.llm,
+			model: model || intelligence.endpoint.models.llm,
 			messages: system ? [{ role: 'system', content: system }, ...messages] : messages,
 			temperature,
 			response_format: json ? { type: 'json_object' } : undefined,
@@ -651,7 +653,7 @@ export async function suggestReply({ post, comments, path, tone, deleted = false
 	let system = REPLY_PROMPT + REPLY_TASK[path?.length ? 'branch' : 'post'] + REPLY_TONE[tone] + REPLY_STYLE;
 	if (persona.trim()) system += REPLY_PERSONA + persona.trim();
 	const onText = options.onText;
-	return unquote(await generate(text, { system, temperature: 0.8, signal: options.signal, onText: onText && ((part) => onText(unquote(part))) }));
+	return unquote(await generate(text, { system, model: intelligence.endpoint.models.reply, temperature: 0.8, signal: options.signal, onText: onText && ((part) => onText(unquote(part))) }));
 }
 
 const REPLY_PERSONA =
@@ -692,5 +694,5 @@ export function personaText(comments: Pick<Comment, 'content' | 'isRemoved'>[]):
 export async function buildPersona(comments: Pick<Comment, 'content' | 'isRemoved'>[], options: SummaryOptions = {}): Promise<string> {
 	const text = personaText(comments);
 	if (!text) throw new Error('Нет комментариев с текстом');
-	return generate(text, { system: PERSONA_PROMPT, ...options });
+	return generate(text, { system: PERSONA_PROMPT, model: intelligence.endpoint.models.reply, ...options });
 }

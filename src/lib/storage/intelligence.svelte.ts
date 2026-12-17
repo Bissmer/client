@@ -11,6 +11,8 @@ export type ProviderId = 'google' | 'openai' | 'mistral' | 'openrouter' | 'custo
 
 /** Задачи, под которые выбирается модель: текст, решения (decision-модели: вероятности вместо текста) и векторы */
 export type Role = 'llm' | 'decision' | 'embedding';
+/** Где выбирается модель: задачи и отдельная текстовая модель для предлагаемых ответов и персоны (пусто — как для текста) */
+export type ModelSlot = Role | 'reply';
 
 export interface Provider {
 	id: ProviderId;
@@ -71,7 +73,7 @@ export const PROVIDERS: readonly Provider[] = [
 
 interface ProviderOverride {
 	baseUrl?: string;
-	models?: Partial<Record<Role, string>>;
+	models?: Partial<Record<ModelSlot, string>>;
 }
 
 interface IntelligenceSettings {
@@ -84,7 +86,7 @@ interface IntelligenceSettings {
 export interface Endpoint {
 	baseUrl: string;
 	apiKey: string;
-	models: Record<Role, string>;
+	models: Record<ModelSlot, string>;
 }
 
 const settings = persistedState<IntelligenceSettings>('redtf:settings:intelligence', { enabled: false, providerId: 'google', providers: {} });
@@ -162,11 +164,12 @@ export const intelligence = {
 		const provider = this.provider;
 		const own = settings.value.providers[provider.id] ?? {};
 		const model = (role: Role) => own.models?.[role]?.trim() || provider.models[role];
+		const llm = model('llm');
 		const key = storedKey(provider.id);
 		return {
 			baseUrl: own.baseUrl || provider.baseUrl,
 			apiKey: key?.matches ? key.key : '',
-			models: { llm: model('llm'), decision: provider.decisions ? model('decision') : '', embedding: model('embedding') }
+			models: { llm, decision: provider.decisions ? model('decision') : '', embedding: model('embedding'), reply: own.models?.reply?.trim() || llm }
 		};
 	},
 
@@ -225,7 +228,7 @@ export const intelligence = {
 	},
 
 	/** Пустое значение возвращает модель провайдера по умолчанию */
-	setModel(role: Role, model: string) {
+	setModel(role: ModelSlot, model: string) {
 		const own = settings.value.providers[this.provider.id];
 		patchProvider({ models: { ...own?.models, [role]: model.trim() } });
 	}

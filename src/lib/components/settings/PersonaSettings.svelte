@@ -63,6 +63,7 @@
 </AccountGate>
 
 <SettingsGroup settingKey="reply-tone" title="Предлагаемые ответы">
+	<SettingsRow title="Модель" subtitle="{intelligence.endpoint.models.reply} · меняется в Generative Intelligence › Модели › Ответы и персона" />
 	<SettingsRow title="Тон по умолчанию" subtitle="Его же можно сменить у формы комментария">
 		<SettingsSegmented options={TONES} value={settings.value.replyTone} label="Тон ответа" onchange={(replyTone) => settings.patch({ replyTone })} />
 	</SettingsRow>
