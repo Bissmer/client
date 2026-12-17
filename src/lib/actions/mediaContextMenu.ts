@@ -57,7 +57,7 @@ export function buildMediaContextMenu({ uuid, kind, width, height, size, type, o
 	items.push({
 		id: 'download',
 		label: 'Сохранить на устройство',
-		icon: 'ui_download',
+		icon: 'v_download',
 		async action() {
 			try {
 				// Оригинал на Leonardo для гифок и видео отдаётся как video/mp4
