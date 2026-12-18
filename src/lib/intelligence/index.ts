@@ -696,3 +696,40 @@ export async function buildPersona(comments: Pick<Comment, 'content' | 'isRemove
 	if (!text) throw new Error('Нет комментариев с текстом');
 	return generate(text, { system: PERSONA_PROMPT, model: intelligence.endpoint.models.reply, ...options });
 }
+
+const PROFILE_PROMPT =
+	'Ниже — публичные посты и комментарии одного пользователя DTF: посты с датой, разделом, заголовком и началом текста, комментарии по одному на строку после «— ». ' +
+	'Составь по ним профиль этого человека. Разделы, каждый с заголовком отдельной строкой, пункты после «• »: ' +
+	'Кратко — 2–3 предложения о том, кто он на DTF; Темы и интересы — игры, жанры, разделы, кино и прочее, о чём пишет; ' +
+	'Взгляды и мнения — что хвалит и ругает, устойчивые позиции, в том числе спорные; Манера — тон, юмор, лексика, как спорит и общается с людьми; ' +
+	'Активность — посты или комментарии, о чём и как часто пишет; Факты о себе — только то, что он сам прямо сообщил о себе. ' +
+	'Главное правило: каждое утверждение должно прямо следовать из текстов ниже. Ничего не додумывай и не угадывай, не делай выводов о том, чего в текстах нет; ' +
+	'где можно, подкрепляй пункт короткой дословной цитатой в «ёлочках». Если данных для раздела нет, напиши «нет данных». По-русски, без другой разметки.';
+
+/** Сколько символов постов и комментариев отдаём на профиль */
+const MAX_PROFILE_POSTS_TEXT = 14_000;
+const MAX_PROFILE_POST = 600;
+
+/** Посты и комментарии пользователя для профиля: посты — датой, разделом, заголовком и началом текста, комментарии — как для персоны */
+export function profileText(posts: Pick<Post, 'title' | 'blocks' | 'createdAt' | 'subsite' | 'author'>[], comments: Pick<Comment, 'content' | 'isRemoved'>[]): string {
+	const lines: string[] = [];
+	let length = 0;
+	for (const post of posts) {
+		const [title = '', ...rest] = postText(post).split('\n\n');
+		let body = rest.join(' ').replace(/\s+/g, ' ').trim();
+		if (body.length > MAX_PROFILE_POST) body = body.slice(0, MAX_PROFILE_POST).trimEnd() + '…';
+		const line = `[${post.createdAt.slice(0, 10)}${post.subsite && post.subsite.id !== post.author?.id ? `, ${post.subsite.name}` : ''}] ${title}${body ? `\n${body}` : ''}`;
+		if (length + line.length > MAX_PROFILE_POSTS_TEXT) break;
+		lines.push(line);
+		length += line.length;
+	}
+	const said = personaText(comments);
+	return [lines.length ? `Посты:\n\n${lines.join('\n\n')}` : '', said ? `Комментарии:\n${said}` : ''].filter(Boolean).join('\n\n');
+}
+
+/** Профиль пользователя по его постам и комментариям; с `onText` приходит потоком */
+export async function analyzeProfile(name: string, posts: Parameters<typeof profileText>[0], comments: Parameters<typeof profileText>[1], options: SummaryOptions = {}): Promise<string> {
+	const text = profileText(posts, comments);
+	if (!text) throw new Error('Нет постов и комментариев с текстом');
+	return generate(`Пользователь: ${name}\n\n${text}`, { system: PROFILE_PROMPT, model: intelligence.endpoint.models.reply, ...options });
+}

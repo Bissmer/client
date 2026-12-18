@@ -1,8 +1,9 @@
 import { api } from '$lib/api/index.svelte';
 import { currentUser } from '$lib/api/currentUser.svelte';
-import type { Comment, CursorData } from '$lib/api/types';
+import type { Comment } from '$lib/api/types';
 import { persistedState } from '$lib/storage/persisted.svelte';
 import { buildPersona } from './index';
+import { latest } from './profileAnalysis.svelte';
 
 /** Персона: манера письма вошедшего пользователя по его комментариям, чтобы предлагаемые ответы звучали как он */
 interface Persona {
@@ -26,20 +27,6 @@ const MAX_PAGES = 8;
 let controller = $state<AbortController | null>(null);
 let streamed = $state('');
 let error = $state('');
-
-/** Свои последние комментарии, пока не наберётся или не кончатся страницы */
-async function ownComments(userId: number, signal: AbortSignal): Promise<Comment[]> {
-	const comments: Comment[] = [];
-	let cursor: CursorData | undefined;
-	for (let page = 0; page < MAX_PAGES && comments.length < MAX_COMMENTS; page++) {
-		const result = await api.getProfileComments(userId, 'new', cursor);
-		signal.throwIfAborted();
-		comments.push(...result.items);
-		if (!result.items.length || result.lastId === undefined || result.lastSortingValue === undefined) break;
-		cursor = { lastId: result.lastId, lastSortingValue: result.lastSortingValue };
-	}
-	return comments;
-}
 
 export const persona = {
 	/** Персона текущего пользователя или null */
@@ -89,7 +76,7 @@ export const persona = {
 		streamed = '';
 		error = '';
 		try {
-			const comments = await ownComments(user.id, current.signal);
+			const comments = await latest<Comment>((cursor) => api.getProfileComments(user.id, 'new', cursor), MAX_COMMENTS, MAX_PAGES, current.signal);
 			const text = await buildPersona(comments, { signal: current.signal, onText: (part) => (streamed = part) });
 			store.value = { userId: user.id, text, enabled: this.value?.enabled ?? true, comments: comments.length, updatedAt: Date.now() };
 		} catch (e) {

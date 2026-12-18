@@ -14,7 +14,7 @@ vi.hoisted(() => {
 
 import { intelligence } from '$lib/storage/intelligence.svelte';
 import { readRaw, writeRaw } from '$lib/storage/persisted.svelte';
-import { branchText, cachedSummary, commentsText, personaText, decide, hasRestoredComments, embed, generate, listModels, postImages, postText, relativeScores, stripThinking, summarizePost } from './index';
+import { branchText, cachedSummary, commentsText, personaText, profileText, decide, hasRestoredComments, embed, generate, listModels, postImages, postText, relativeScores, stripThinking, summarizePost } from './index';
 
 /** Ответ потоком: куски режутся где попало, в том числе посреди строки */
 function stream(...chunks: string[]) {
@@ -407,6 +407,15 @@ describe('текст обсуждения', () => {
 			{ content: '[@5|Вова] сам такой))' }
 		]);
 		expect(text).toBe('— ну такое, графон мыльный\n— @Вова сам такой))');
+	});
+
+	it('профиль: посты с датой и чужим разделом, свой блог без раздела, затем комментарии', () => {
+		const author = { id: 7, name: 'Вова' } as any;
+		const posts = [
+			{ title: 'Обзор', blocks: [{ type: 'text', data: { text: '<p>Игра  хорошая</p>' } }], createdAt: '2024-05-01T10:00:00Z', subsite: { id: 3, name: 'Игры' }, author },
+			{ title: 'Мысли', blocks: [], createdAt: '2024-04-01T10:00:00Z', subsite: { id: 7, name: 'Вова' }, author }
+		] as any;
+		expect(profileText(posts, [{ content: 'ну такое' }])).toBe('Посты:\n\n[2024-05-01, Игры] Обзор\nИгра хорошая\n\n[2024-04-01] Мысли\n\nКомментарии:\n— ну такое');
 	});
 
 	it('удалённые с текстом из архива — только по просьбе, с пометкой и настоящим автором', () => {

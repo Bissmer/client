@@ -15,6 +15,7 @@
 	import PostCard from './post/PostCard.svelte';
 	import ProfileComment from './ProfileComment.svelte';
 	import ProfileDetails, { type DetailsPage } from './ProfileDetails.svelte';
+	import ProfileAnalysis from './ProfileAnalysis.svelte';
 	import Button from './ui/Button.svelte';
 	import Popover from './ui/Popover.svelte';
 	import Preloader from './ui/Preloader.svelte';
@@ -499,6 +500,8 @@
 			</div>
 		</nav>
 	</div>
+
+	{#if tab !== 'details'}<ProfileAnalysis {profile} />{/if}
 
 	{#if tab === 'details'}
 		<ProfileDetails
