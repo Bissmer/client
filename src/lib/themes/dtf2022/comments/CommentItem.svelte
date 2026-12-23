@@ -39,6 +39,7 @@
 	import { getCommentBadge } from '$lib/clientBadge';
 	import { filterSettings, matchCommentFilter } from '$lib/storage/filter.svelte';
 	import BadgeInfoModal from '../BadgeInfoModal.svelte';
+	import { thumbRefs } from '../thumbs';
 
 	// Заглушка аватара удалённого комментария
 	const REMOVED_AVATAR = 'https://leonardo.osnova.io/04ee6149-5c89-5a20-846d-be172c424736/-/scale_crop/64x64/';
@@ -125,7 +126,7 @@
 	);
 	// Галерея просмотра — картинки комментария, видео и гифки в неё не входят
 	let images = $derived((activeMedia ?? []).filter((media) => media.type === 'image' && !isAnimatedMedia(media)));
-	const thumbEls: Record<string, HTMLImageElement | undefined> = {};
+	const thumbs = thumbRefs();
 
 	let score = $derived(votesOf(comment));
 	let clientBadge = $derived(getCommentBadge(comment, settings.value.clientBadges));
@@ -558,7 +559,7 @@
 											></video>
 										</MediaGate>
 									{:else}
-										<img bind:this={thumbEls[media.data.uuid]} src={getLeonardoUrl(media.data.uuid, { width: 800 })} alt="" loading="lazy" />
+										<img {@attach thumbs.track(media.data.uuid)} src={getLeonardoUrl(media.data.uuid, { width: 800 })} alt="" loading="lazy" />
 										<button
 											type="button"
 											class="media-placeholder__zoom"
@@ -568,7 +569,7 @@
 												openLightbox(
 													images.map((m) => m.data),
 													images.indexOf(media),
-													images.map((m) => thumbEls[m.data.uuid] ?? null)
+													images.map((m) => thumbs.of(m.data.uuid))
 												)}
 											{@attach mediaContextMenu({ ...media.data, kind: 'image' })}
 										></button>

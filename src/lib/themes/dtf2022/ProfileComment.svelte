@@ -28,6 +28,7 @@
 	import BadgeInfoModal from './BadgeInfoModal.svelte';
 	import { themeSettings } from './themeSettings.svelte';
 	import BookmarkGhost from './ui/BookmarkGhost.svelte';
+	import { thumbRefs } from './thumbs';
 
 	/** Карточка комментария на вкладке «Комментарии» профиля, как profile_comment_favorite у DTF */
 	let { comment }: { comment: Comment } = $props();
@@ -41,7 +42,7 @@
 	let showAuthorBadge = $derived(clientBadge && (clientBadge.type === 'redtf' || settings.value.mobileBadgesPosition === 'author'));
 	let showDateBadge = $derived(clientBadge && clientBadge.type !== 'redtf' && settings.value.mobileBadgesPosition === 'date');
 	let images = $derived((comment.media ?? []).filter((media) => media.type === 'image' && !isAnimatedMedia(media)));
-	const thumbEls: Record<string, HTMLImageElement | undefined> = {};
+	const thumbs = thumbRefs();
 	let postPath = $derived(resolve(getPostPath(post) as any));
 	let commentPath = $derived(resolve(getPostPath(post, comment.id) as any));
 	let commentUrl = $derived(getPostShareUrl(post, `comment-${comment.sourceId}_${comment.id}`));
@@ -185,11 +186,11 @@
 							openLightbox(
 								images.map((m) => m.data),
 								images.indexOf(media),
-								images.map((m) => thumbEls[m.data.uuid] ?? null)
+								images.map((m) => thumbs.of(m.data.uuid))
 							)}
 						{@attach mediaContextMenu({ ...media.data, kind: 'image' })}
 					>
-						<img bind:this={thumbEls[media.data.uuid]} src={getLeonardoUrl(media.data.uuid, { width: 800 })} alt="" loading="lazy" />
+						<img {@attach thumbs.track(media.data.uuid)} src={getLeonardoUrl(media.data.uuid, { width: 800 })} alt="" loading="lazy" />
 					</button>
 				{:else}
 					<CommentEmbed {media} postId={comment.postId} commentId={comment.id} sourceId={comment.sourceId} />

@@ -32,6 +32,7 @@
 	import UserBadge, { hasUserBadge } from '../ui/UserBadge.svelte';
 	import Popover from '../ui/Popover.svelte';
 	import CommentEmbed from './CommentEmbed.svelte';
+	import { thumbRefs } from '../thumbs';
 
 	/** Единая карточка комментария: используется в глобальном поиске и в профиле темы redtf */
 	let { comment }: { comment: Comment } = $props();
@@ -72,7 +73,7 @@
 
 	let paragraphs = $derived(parseCommentText(item.searchSnippet || item.content));
 	let images = $derived((item.media ?? []).filter((media) => media.type === 'image' && !isAnimatedMedia(media)));
-	const thumbEls: Record<string, HTMLImageElement | undefined> = {};
+	const thumbs = thumbRefs();
 	let score = $derived(votesOf(item));
 	let onreact = $derived(item.sourceId === 'dtf' ? (id: number) => toggleCommentReaction(item, id, onpatch) : undefined);
 	const onopenchange = (open: boolean) => { openPickers += open ? 1 : -1; };
@@ -217,11 +218,11 @@
 								openLightbox(
 									images.map((m) => m.data),
 									images.indexOf(media),
-									images.map((m) => thumbEls[m.data.uuid] ?? null)
+									images.map((m) => thumbs.of(m.data.uuid))
 								)}
 							{@attach mediaContextMenu({ ...media.data, kind: 'image' })}
 						>
-							<img bind:this={thumbEls[media.data.uuid]} src={getLeonardoUrl(media.data.uuid, { width: 800 })} alt="" loading="lazy" />
+							<img {@attach thumbs.track(media.data.uuid)} src={getLeonardoUrl(media.data.uuid, { width: 800 })} alt="" loading="lazy" />
 						</button>
 					{:else}
 					<CommentEmbed {media} postId={hasPost ? post.id : undefined} commentId={item.id} sourceId={item.sourceId} />
