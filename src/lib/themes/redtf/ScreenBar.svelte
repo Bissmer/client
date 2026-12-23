@@ -5,7 +5,7 @@
 	import { feed } from '$lib/feed.svelte';
 	import { scrollBehavior } from '$lib/motion';
 	import { closeOverlay, openFeed } from '$lib/navigation';
-	import { authorMenuItems, runAuthorAction, shareLink, sharePost, startWriting, startWritingIn, tagMenuItems, tagTitle, toggleIgnoredTag } from '../dtf2022/actions.svelte';
+	import { authorMenuItems, runAuthorAction, sharePost, shareProfile, startWriting, startWritingIn, tagMenuItems, tagTitle, toggleIgnoredTag } from '../dtf2022/actions.svelte';
 	import SearchBar from '../dtf2022/SearchBar.svelte';
 	import { sidebar } from '../dtf2022/sidebar.svelte';
 	import Popover from '../dtf2022/ui/Popover.svelte';
@@ -132,7 +132,7 @@
 					{#if canWriteHere}
 						{@render control(isMe ? 'Написать пост' : `Написать в «${shared.name}»`, 'v_plus', () => startWritingIn(shared.id))}
 					{/if}
-					{@render control('Поделиться профилем', 'v_share', () => shareLink(shared.url ?? `https://dtf.ru/u/${shared.id}`, shared.name))}
+					{@render control('Поделиться профилем', 'v_share', () => shareProfile(shared))}
 					{#if !isMe}
 						<Popover
 							bind:open={menuOpen}

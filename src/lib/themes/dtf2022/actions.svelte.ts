@@ -343,8 +343,16 @@ export async function shareLink(url: string, title?: string) {
 	}
 }
 
+const profileAppUrl = (id: number) => {
+	const href = resolve(getProfilePath(id) as any);
+	return typeof location !== 'undefined' ? new URL(href, location.href).href : new URL(href, 'http://localhost').href;
+};
+
 export const sharePost = (post: Pick<Post, 'id' | 'sourceId'> & { title?: string; url?: string }) =>
 	shareLink(getPostShareUrl(post, undefined, typeof location !== 'undefined' ? location.href : 'http://localhost'), post.title);
+
+export const shareProfile = (profile: Pick<Profile, 'id' | 'name'>) =>
+	shareLink(profileAppUrl(profile.id), profile.name);
 
 /*
  * Подписки на пользователей и темы. Состояние живёт по id, поэтому подписка из карточки поста видна
@@ -431,7 +439,7 @@ export function profileMenu(
 ): ContextMenuPayload {
 	const isCommunity = subsite.isCommunity === undefined ? false : subsite.isCommunity;
 	const href = resolve(getProfilePath(subsite.id) as any);
-	const fullUrl = typeof location !== 'undefined' ? new URL(href, location.href).href : href;
+	const fullUrl = profileAppUrl(subsite.id);
 
 	const items: ContextMenuItem[] = [
 		{
