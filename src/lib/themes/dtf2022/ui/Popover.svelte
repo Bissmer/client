@@ -157,8 +157,12 @@
 		z-index: 17;
 		display: flex;
 		flex-direction: column;
-		max-width: var(--popover-max-width, 400px);
+		max-width: min(
+			var(--popover-max-width, 400px),
+			calc(100vw - max(8px, env(safe-area-inset-left, 0px)) - max(8px, env(safe-area-inset-right, 0px)))
+		);
 		scroll-margin-block: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-bottom, 0px));
+		scroll-margin-inline: max(8px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-right, 0px));
 		overflow: hidden;
 		border-radius: 8px;
 		background-color: var(--bg-card);
@@ -177,10 +181,17 @@
 		bottom: calc(100% + var(--popover-gap, 8px));
 	}
 
-	.popover--left {
+	.popover--left,
+	.popover:not(.popover--left):not(.popover--center):global([data-flip-x]) {
 		--popover-origin-x: left;
 		right: auto;
 		left: var(--popover-left, 0);
+	}
+
+	.popover--left:global([data-flip-x]) {
+		--popover-origin-x: right;
+		left: auto;
+		right: 0;
 	}
 
 	.popover--center {
