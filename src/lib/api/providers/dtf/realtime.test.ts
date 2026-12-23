@@ -572,17 +572,27 @@ describe('dtf realtime client', () => {
 		unsub();
 	});
 
-	it('getMe склеивает параллельные вызовы в один запрос и запоминает userHash для подписки', async () => {
+	it('getMe и getAccountSettings склеивают параллельные вызовы /subsite/me, передают fetch и запоминают userHash', async () => {
 		authStorage.session = makeSession('acc-coalesce');
-		const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ result: { id: 1, name: 'Me', userHash: 'h1' } }), { status: 200 }));
-		vi.stubGlobal('fetch', fetchMock);
+		const customFetch = vi.fn().mockResolvedValue(
+			new Response(JSON.stringify({ result: { id: 1, name: 'Me', userHash: 'h1', defaultFeed: 'my' } }), { status: 200 })
+		);
+		const globalFetch = vi.fn();
+		vi.stubGlobal('fetch', globalFetch);
 
-		await Promise.all([dtfApiProvider.getMe(), dtfApiProvider.getMe()]);
-		expect(fetchMock).toHaveBeenCalledTimes(1);
+		const [settings, me] = await Promise.all([
+			dtfApiProvider.getAccountSettings({ fetch: customFetch }),
+			dtfApiProvider.getMe()
+		]);
+		expect(settings.defaultFeed).toBe('my');
+		expect(me.id).toBe(1);
+		expect(customFetch).toHaveBeenCalledTimes(1);
+		expect(globalFetch).not.toHaveBeenCalled();
 
 		const unsub = dtfApiProvider.subscribeNotifications(vi.fn());
 		await vi.waitFor(() => expect(MockWebSocket.instances).toHaveLength(1));
-		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(customFetch).toHaveBeenCalledTimes(1);
+		expect(globalFetch).not.toHaveBeenCalled();
 		unsub();
 	});
 

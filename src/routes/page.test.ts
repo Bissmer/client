@@ -11,7 +11,8 @@ vi.mock('$lib/storage/auth.svelte', () => ({ authStorage: { isAuthenticated: tru
 vi.mock('$lib/storage/settings.svelte', () => ({ proxyChangeNotice: notice }));
 vi.mock('$lib/feed.svelte', () => ({ DEFAULT_FEED: 'popular', parseFeed: (value: string) => value }));
 
-const run = () => load({ url: new URL('https://redtf.test/') } as Parameters<typeof load>[0]);
+const fetchStub = vi.fn() as unknown as typeof fetch;
+const run = () => load({ url: new URL('https://redtf.test/'), fetch: fetchStub } as Parameters<typeof load>[0]);
 
 describe('+page.ts: лента по умолчанию', () => {
 	beforeEach(() => {
@@ -19,8 +20,9 @@ describe('+page.ts: лента по умолчанию', () => {
 		getAccountSettings.mockReset().mockResolvedValue({ defaultFeed: 'new' });
 	});
 
-	it('берётся из настроек аккаунта', async () => {
+	it('берётся из настроек аккаунта через fetch из load', async () => {
 		expect(await run()).toEqual({ defaultFeed: 'new' });
+		expect(getAccountSettings).toHaveBeenCalledWith({ fetch: fetchStub });
 	});
 
 	it('не спрашивается, пока ждёт выбора окно смены прокси: запрос стоит на паузе, а без загрузки страницы окна не будет', async () => {

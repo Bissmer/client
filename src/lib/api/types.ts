@@ -680,7 +680,7 @@ export interface ApiProvider {
 	/** Счёт донатов; null, если донаты не подключали */
 	getDonationAccount?(): Promise<DonationAccount | null>;
 	updateBio?(description: string, userId: number): Promise<void>;
-	getAccountSettings?(): Promise<AccountSettings>;
+	getAccountSettings?(options?: { fetch?: typeof fetch }): Promise<AccountSettings>;
 	updateAccountSettings?(userId: number, patch: Partial<AccountSettings>): Promise<void>;
 	setProfileImage?(userId: number, kind: 'avatar' | 'cover', file: File): Promise<void>;
 	setProfileCoverPosition?(userId: number, cover: unknown, coverY: number): Promise<void>;

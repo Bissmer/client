@@ -4,7 +4,7 @@ import { DEFAULT_FEED, parseFeed } from '$lib/feed.svelte';
 import { authStorage } from '$lib/storage/auth.svelte';
 import { proxyChangeNotice } from '$lib/storage/settings.svelte';
 
-export const load: PageLoad = async ({ url }) => {
+export const load: PageLoad = async ({ url, fetch }) => {
 	// Явная лента и прежние ссылки на периоды популярного важнее настройки аккаунта.
 	if (['feed', 'sorting', 'period'].some((key) => url.searchParams.has(key)) || !authStorage.isAuthenticated) {
 		return { defaultFeed: DEFAULT_FEED };
@@ -16,7 +16,7 @@ export const load: PageLoad = async ({ url }) => {
 
 	const generation = authStorage.generation;
 	try {
-		const settings = await api.getAccountSettings();
+		const settings = await api.getAccountSettings({ fetch });
 		return { defaultFeed: generation === authStorage.generation ? parseFeed(settings.defaultFeed) : DEFAULT_FEED };
 	} catch {
 		// Ошибка настроек не должна мешать открытию самой ленты.

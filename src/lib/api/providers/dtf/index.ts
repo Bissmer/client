@@ -142,10 +142,35 @@ function entriesOf(items: unknown): any[] {
 
 /** Личный хеш канала `mobile:{userHash}` приходит в /subsite/me; живёт в памяти только для текущего поколения сессии */
 let userHash: { gen: number; value: string } | undefined;
-let meInFlight: { gen: number; promise: Promise<CurrentUser> } | undefined;
+let meInFlight: { gen: number; promise: Promise<Record<string, any>> } | undefined;
 
 function currentSessionGen(): number {
 	return untrack(() => authStorage.generation);
+}
+
+/** Общий in-flight запрос `/subsite/me` для `getMe` и `getAccountSettings`; заодно запоминает `userHash` */
+async function fetchSubsiteMe(fetchFn?: typeof fetch): Promise<Record<string, any>> {
+	requireAuth();
+	const gen = currentSessionGen();
+	if (meInFlight?.gen === gen) return meInFlight.promise;
+
+	const promise = (async () => {
+		// /user/me на всех версиях API отвечает 404; текущий профиль отдаёт /subsite/me (плоский объект,
+		// markdown=false — чтобы description (bio) пришёл сырым текстом)
+		const response = await fetchWithAuth(`${API_URL}/subsite/me?markdown=false`, {}, 'JWTAuthorization', fetchFn);
+		const json = await response.json();
+		const result = json.result ?? {};
+
+		const hash = result.userHash;
+		if (typeof hash === 'string' && hash && currentSessionGen() === gen) userHash = { gen, value: hash };
+
+		return result;
+	})().finally(() => {
+		if (meInFlight?.promise === promise) meInFlight = undefined;
+	});
+
+	meInFlight = { gen, promise };
+	return promise;
 }
 
 /** Запомненный хеш или, если его ещё нет, свежий /subsite/me; `undefined`, если сервер хеш не дал */
@@ -163,28 +188,9 @@ export const dtfApiProvider = {
 	getUserHash: resolveUserHash,
 
 	async getMe(): Promise<CurrentUser> {
-		requireAuth();
-		const gen = currentSessionGen();
-		if (meInFlight?.gen === gen) return meInFlight.promise;
-
-		const promise = (async () => {
-			// /user/me на всех версиях API отвечает 404; текущий профиль отдаёт /subsite/me (плоский объект,
-			// markdown=false — чтобы description (bio) пришёл сырым текстом)
-			const response = await fetchWithAuth(`${API_URL}/subsite/me?markdown=false`);
-			const json = await response.json();
-
-			if (!json.result?.id) throw new Error('Не удалось получить профиль пользователя');
-
-			const hash = json.result.userHash;
-			if (typeof hash === 'string' && hash && currentSessionGen() === gen) userHash = { gen, value: hash };
-
-			return mapCurrentUser(json.result);
-		})().finally(() => {
-			if (meInFlight?.promise === promise) meInFlight = undefined;
-		});
-
-		meInFlight = { gen, promise };
-		return promise;
+		const result = await fetchSubsiteMe();
+		if (!result.id) throw new Error('Не удалось получить профиль пользователя');
+		return mapCurrentUser(result);
 	},
 
 	async getDonationAccount(): Promise<DonationAccount | null> {
@@ -209,10 +215,8 @@ export const dtfApiProvider = {
 		await fetchWithAuth(`${API_URL}/subsite/update`, { method: 'POST', body: formData });
 	},
 
-	async getAccountSettings(): Promise<AccountSettings> {
-		requireAuth();
-		const response = await fetchWithAuth(`${API_URL}/subsite/me?markdown=false`);
-		const me = (await response.json()).result ?? {};
+	async getAccountSettings(options?: { fetch?: typeof fetch }): Promise<AccountSettings> {
+		const me = await fetchSubsiteMe(options?.fetch);
 
 		return {
 			id: me.id,
