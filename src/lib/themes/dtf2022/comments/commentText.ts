@@ -34,7 +34,8 @@ function segments(raw: string): TextSegment[] | undefined {
 	return parts.flatMap((text, i) => (i % 2 || !text ? [] : [{ text, mark: parts[i - 1] === '' }]));
 }
 
-function parseInline(line: string): Inline[] {
+/** Ссылки и упоминания в одной строке. Личные сообщения берут его напрямую: цитат и абзацев в них нет */
+export function parseInline(line: string): Inline[] {
 	const result: Inline[] = [];
 	let mark = false;
 	const pushText = (text: string) => text && result.push({ type: 'text', text, ...(mark && { mark }) });

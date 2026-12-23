@@ -424,6 +424,19 @@ export default defineTheme({
 				{ value: 'sidebar', title: 'В боковой панели' }
 			]
 		},
+		{
+			key: 'messengerPos',
+			type: 'select',
+			title: 'Расположение кнопки «Сообщения»',
+			description: 'В шапке открываются мини-панель и плавающее окно чата, в остальных местах — страница сообщений.',
+			default: 'header',
+			device: 'desktop',
+			options: [
+				{ value: 'header', title: 'В шапке · мини-окно' },
+				{ value: 'sidebar', title: 'В боковой панели · страница' },
+				{ value: 'menu', title: 'В меню профиля · страница' }
+			]
+		},
 		// Колонку Live основы (liveEnabled и её настройки) в redtf заменяет режим rightBar
 		{
 			key: 'liveEnabled',

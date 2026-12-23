@@ -103,6 +103,10 @@ export function getSettingsPath(page?: string, section?: string): string {
 	return qs ? `/settings?${qs}` : '/settings';
 }
 
+export function getMessagesPath(channelId?: string): string {
+	return channelId ? `/messages?chat=${encodeURIComponent(channelId)}` : '/messages';
+}
+
 function overlayPath(overlay: Exclude<App.OverlayData, { type: 'lightbox' }>): string {
 	switch (overlay.type) {
 		case 'post':
@@ -119,7 +123,7 @@ function overlayPath(overlay: Exclude<App.OverlayData, { type: 'lightbox' }>): s
 		case 'notifications':
 			return '/notifications';
 		case 'messages':
-			return '/messages';
+			return getMessagesPath(overlay.data?.channelId);
 		case 'tag':
 			return getTagPath(overlay.data.tag);
 		case 'reposts':
@@ -288,8 +292,34 @@ export function openOverlay(overlay: App.OverlayData, origin?: EventTarget | nul
 		}
 	}
 
-	// Повторное открытие уже открытых уведомлений, сообщений или аккаунта не плодит слои
-	if ((overlay.type === 'notifications' || overlay.type === 'account' || overlay.type === 'messages') && isOnTop(overlay.type)) return Promise.resolve();
+	// Повторное открытие сообщений с другим чатом обновляет открытый экран, с тем же — не плодит слои
+	if (overlay.type === 'messages' && isOnTop('messages')) {
+		const currentOverlays = page.state.overlays ?? [];
+		const top = currentOverlays.at(-1);
+		const nextChannelId = overlay.data?.channelId;
+		if (top?.type === 'messages') {
+			if (top.data?.channelId === nextChannelId) return Promise.resolve();
+			const updated: App.OverlayState = { ...top, data: nextChannelId ? { channelId: nextChannelId } : undefined };
+			return goto(resolve(overlayPath(updated) as '/'), {
+				shallow: true,
+				replace: true,
+				reset: false,
+				state: { overlays: [...currentOverlays.slice(0, -1), updated] }
+			});
+		}
+		if (currentOverlays.length === 0 && page.route?.id === '/messages') {
+			return goto(resolve(getMessagesPath(nextChannelId) as '/'), {
+				shallow: true,
+				replace: true,
+				reset: false,
+				state: page.state
+			});
+		}
+		return Promise.resolve();
+	}
+
+	// Повторное открытие уже открытых уведомлений или аккаунта не плодит слои
+	if ((overlay.type === 'notifications' || overlay.type === 'account') && isOnTop(overlay.type)) return Promise.resolve();
 
 	const opened: App.OverlayState = { ...overlay, id: nextOverlayId(overlay.type), presentation: PRESENTATION[overlay.type] };
 	// Просмотр картинок остаётся на текущем адресе: это шаг истории для кнопки «Назад», а не страница.
@@ -529,9 +559,9 @@ export function openNotifications(e: MouseEvent) {
 	openFromLink(e, { type: 'notifications' });
 }
 
-/** Открыть страницу сообщений */
-export function openMessages(e: MouseEvent) {
-	openFromLink(e, { type: 'messages' });
+/** Открыть страницу сообщений (или конкретный диалог) */
+export function openMessages(e: MouseEvent, channelId?: string) {
+	openFromLink(e, { type: 'messages', data: channelId ? { channelId } : undefined });
 }
 
 /** Открыть профиль пользователя или подсайта поверх текущего экрана */
@@ -606,6 +636,11 @@ export function openDtfUrl(href: string, origin?: EventTarget | null): boolean {
 
 	if (target.type === 'notifications') {
 		openOverlay({ type: 'notifications' });
+		return true;
+	}
+
+	if (target.type === 'messages') {
+		openOverlay({ type: 'messages', data: target.channelId ? { channelId: target.channelId } : undefined });
 		return true;
 	}
 

@@ -4,6 +4,8 @@
 	import { getProfilePath, openOverlay, openProfile } from '$lib/navigation';
 	import type { CurrentUser } from '$lib/api/types';
 	import { donationAccount } from '$lib/api/donationAccount.svelte';
+	import { messenger } from '$lib/api/messenger.svelte';
+	import { themeSettings } from './themeSettings.svelte';
 	import { donationsNote } from './format';
 	import { animatedAvatar } from '$lib/actions/animatedAvatar.svelte';
 	import { cssUrl } from '$lib/sanitize';
@@ -18,7 +20,10 @@
 
 	let donationsSub = $derived(donationsNote(donationAccount.value));
 
-	let items = $derived<{ icon: string; label: string; sub?: string; url?: string; action?: () => void }[]>([
+	let items = $derived<{ icon: string; label: string; sub?: string; badge?: number; url?: string; action?: () => void }[]>([
+		...(themeSettings.messengerPos === 'menu'
+			? [{ icon: 'v_messenger', label: 'Сообщения', badge: messenger.unread, action: () => openOverlay({ type: 'messages' }) }]
+			: []),
 		{ icon: 'v_pen', label: 'Черновики', action: () => openOverlay({ type: 'drafts' }) },
 		{ icon: 'v_rouble', label: 'Донаты', sub: donationsSub ?? '', url: donationAccount.href },
 		{ icon: 'v_bookmark', label: 'Закладки', action: () => openOverlay({ type: 'bookmarks' }) },
@@ -72,6 +77,9 @@
 								<use href="#{item.icon}"></use>
 							</svg>
 							<span class="account-menu__item-label">{item.label}</span>
+							{#if item.badge && item.badge > 0}
+								<span class="account-menu__badge">{item.badge}</span>
+							{/if}
 						</button>
 					{/if}
 				</div>
@@ -138,6 +146,20 @@
 
 	.account-menu__item-label {
 		text-align: left;
+	}
+
+	.account-menu__badge {
+		margin-left: auto;
+		min-width: 20px;
+		height: 20px;
+		padding: 0 6px;
+		border-radius: 10px;
+		background: var(--color-badge);
+		color: var(--text-on-accent);
+		font-size: 12px;
+		font-weight: 500;
+		line-height: 20px;
+		text-align: center;
 	}
 
 	.account-menu__item-label .sub {

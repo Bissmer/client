@@ -93,8 +93,9 @@
 	}
 }
 
-/* Панель уведомлений: скругление и прокрутка по высоте окна (у основы, как у DTF, — прямоугольник) */
-:root[data-theme~="redtf"] .notifications-panel {
+/* Панель уведомлений и мини-панель сообщений: скругление и прокрутка по высоте окна (у основы, как у DTF, — прямоугольник) */
+:root[data-theme~="redtf"] .notifications-panel,
+:root[data-theme~="redtf"] .messenger-dropdown {
 	max-height: calc(100vh - var(--header-height) - 12px);
 	overflow-y: auto;
 	border-radius: 8px;

@@ -10,7 +10,9 @@
 	import SearchBar from './SearchBar.svelte';
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { notifications } from '$lib/api/notifications.svelte';
+	import { messenger } from '$lib/api/messenger.svelte';
 	import NotificationsPanel from './NotificationsPanel.svelte';
+	import MessengerPanel from './MessengerPanel.svelte';
 	import { sidebar } from './sidebar.svelte';
 	import { subscriptions } from './actions.svelte';
 	import { themeSettings } from './themeSettings.svelte';
@@ -20,18 +22,21 @@
 	let {
 		avatarOpensMenu: avatarOpensMenuProp,
 		createButtonPos: createButtonPosProp,
-		searchBarMode: searchBarModeProp
+		searchBarMode: searchBarModeProp,
+		messengerPos: messengerPosProp
 	}: {
 		avatarOpensMenu?: boolean;
 		createButtonPos?: 'top' | 'sidebar';
 		searchBarMode?: 'always' | 'button';
+		messengerPos?: 'header' | 'sidebar' | 'menu';
 	} = $props();
 
 	let avatarOpensMenu = $derived(avatarOpensMenuProp ?? themeSettings.avatarOpensMenu);
 	let createButtonPos = $derived(createButtonPosProp ?? themeSettings.createButtonPos);
 	let searchBarMode = $derived(searchBarModeProp ?? themeSettings.searchBarMode);
+	let messengerPos = $derived(messengerPosProp ?? themeSettings.messengerPos);
 
-	let openMenu = $state<'notifications' | 'account' | null>(null);
+	let openMenu = $state<'notifications' | 'messenger' | 'account' | null>(null);
 	let isSearchExpanded = $state(false);
 	let centerSearch = $state<{ focus: () => void }>();
 	let userNode = $state<HTMLElement>();
@@ -40,7 +45,7 @@
 	$effect(() => {
 		if (!authStorage.isAuthenticated) {
 			subscriptions.clear();
-			if (openMenu === 'account') openMenu = null;
+			if (openMenu === 'account' || openMenu === 'messenger') openMenu = null;
 		}
 	});
 
@@ -58,6 +63,9 @@
 
 	function closeOnOutsideClick(e: MouseEvent) {
 		if (openMenu === 'notifications' && !(e.target as Element).closest('[data-notifications]')) {
+			openMenu = null;
+		}
+		if (openMenu === 'messenger' && !(e.target as Element).closest('[data-messenger]')) {
 			openMenu = null;
 		}
 		if (openMenu === 'account' && !userNode?.contains(e.target as Node)) {
@@ -163,6 +171,42 @@
 					<svg class="icon" width="28" height="28" aria-hidden="true">
 						<use href="#v_search"></use>
 					</svg>
+				</div>
+			{/if}
+
+			{#if authStorage.isAuthenticated && messengerPos === 'header'}
+				<div
+					class={['header-messenger', { 'header-messenger--active': openMenu === 'messenger' }]}
+					data-messenger
+				>
+					<div
+						class="messenger-trigger"
+						aria-label="Сообщения"
+						aria-expanded={openMenu === 'messenger'}
+						role="button"
+						tabindex="0"
+						onclick={() => (openMenu = openMenu === 'messenger' ? null : 'messenger')}
+						onkeydown={clickOnKey}
+					>
+						<svg class="icon" width="28" height="28" aria-hidden="true">
+							<use href="#v_messenger"></use>
+						</svg>
+						{#if messenger.unread > 0}
+							<span class="header-notifications__badge">{messenger.unread}</span>
+						{/if}
+					</div>
+
+					{#if openMenu === 'messenger'}
+						<div class="messenger-dropdown" {@attach appear('popoverIn')} out:disappear|global={'popoverOut'}>
+							<MessengerPanel
+								onselect={(id) => {
+									openMenu = null;
+									messenger.openFloating(id);
+								}}
+								onclose={() => (openMenu = null)}
+							/>
+						</div>
+					{/if}
 				</div>
 			{/if}
 
@@ -430,6 +474,49 @@
 		display: flex;
 	}
 
+	/* Мессенджер в шапке (как в DTF 2022–2023: слева от колокольчика, выпадашка с диалогами) */
+	.header-messenger {
+		display: flex;
+		position: relative;
+		align-self: stretch;
+	}
+
+	.header-messenger:hover .icon,
+	.header-messenger--active .icon {
+		fill: var(--color-accent);
+	}
+
+	.header-messenger--active .messenger-trigger::after {
+		content: '';
+		position: absolute;
+		bottom: 0;
+		left: 50%;
+		margin-left: -8px;
+		border-left: 7px solid transparent;
+		border-right: 7px solid transparent;
+		border-bottom: 7px solid var(--bg-card);
+	}
+
+	.messenger-trigger {
+		display: flex;
+		align-items: center;
+		padding: 0 12px;
+		cursor: pointer;
+	}
+
+	.messenger-dropdown {
+		position: absolute;
+		top: 100%;
+		right: -5px;
+		width: 390px;
+		background: var(--bg-card);
+		color: var(--text-primary);
+		box-shadow: var(--shadow-popup);
+		transform-origin: top right;
+		z-index: 2;
+		font-size: 13px;
+	}
+
 	/* Уведомления */
 	.header-notifications {
 		display: flex;
@@ -633,7 +720,8 @@
 			width: 95px;
 		}
 
-		/* Колокольчик и профиль уходят в мобильную строку, «Создать» остаётся значком */
+		/* Сообщения, колокольчик и профиль уходят в мобильную строку, «Создать» остаётся значком */
+		.header-messenger,
 		.header-notifications,
 		.header-profile,
 		.header-user {

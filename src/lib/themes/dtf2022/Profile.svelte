@@ -6,6 +6,9 @@
 	import { activeTheme } from '$lib/themes/index.svelte';
 	import ProfileSearch from './ProfileSearch.svelte';
 	import { currentUser } from '$lib/api/currentUser.svelte';
+	import { messenger } from '$lib/api/messenger.svelte';
+	import { authStorage } from '$lib/storage/auth.svelte';
+	import { themeSettings } from './themeSettings.svelte';
 	import { pinnedSubsites, pinSubsite, unpinSubsite } from '$lib/storage/pinnedSubsites.svelte';
 	import { resolve } from '$app/paths';
 	import { getProfilePath, isNewTabClick, openLightbox, openOverlay, openProfile, openProfileDetails, preloadLightbox } from '$lib/navigation';
@@ -274,6 +277,22 @@
 
 	// На узком экране «Подробнее» — отдельная страница поверх профиля (со своим переходом, «Назад» и свайпом), на широком — вкладка
 	const narrow = new MediaQuery('max-width: 999px');
+	const mobile = new MediaQuery('max-width: 719px');
+	const tiny = new MediaQuery('max-width: 359px');
+	let canMessage = $derived(authStorage.isAuthenticated && !isMe && !profile.isCommunity);
+	// Как в DTF 2023 (vue-chunk.subsite-header): при активной подписке «Подписаться» сжимается в иконку,
+	// а «Написать» становится главной синей; иначе на мобильном «Написать» — только иконка, на ≤359px — всегда квадрат
+	let subscribeShort = $derived(canMessage && subscribed);
+	let messageShort = $derived(tiny.current || (mobile.current && !subscribed));
+
+	function openDirectMessage() {
+		const id = String(profile.id);
+		if (!mobile.current && themeSettings.messengerPos === 'header') {
+			messenger.openFloating(id);
+		} else {
+			openOverlay({ type: 'messages', data: { channelId: id } });
+		}
+	}
 
 	function openDetails(page: DetailsPage, e?: MouseEvent) {
 		if (e && narrow.current) return openProfileDetails(e, profile.id, page === 'all' ? undefined : page);
@@ -434,7 +453,9 @@
 					<Button
 						variant={subscribed ? 'default' : 'blue'}
 						icon="v_follow"
-						label={subscribed ? 'Вы подписаны' : 'Подписаться'}
+						label={subscribeShort ? '' : subscribed ? 'Вы подписаны' : 'Подписаться'}
+						title={subscribeShort ? 'Вы подписаны' : undefined}
+						aria-label={subscribeShort ? 'Вы подписаны' : undefined}
 						onclick={() => subscriptions.toggle(profile.id, wasSubscribed)}
 					/>
 					<!-- Колокольчик виден только после подписки -->
@@ -445,6 +466,17 @@
 							aria-label="Уведомления о новых постах"
 							aria-pressed={notified}
 							onclick={() => subscriptions.toggleNotifications(profile.id, wasNotified)}
+						/>
+					{/if}
+					{#if canMessage}
+						<Button
+							variant={subscribed ? 'blue' : 'default'}
+							icon="icon-messenger"
+							iconSize={20}
+							label={messageShort ? '' : 'Написать'}
+							title={messageShort ? 'Написать' : undefined}
+							aria-label={messageShort ? 'Написать' : undefined}
+							onclick={openDirectMessage}
 						/>
 					{/if}
 				{/if}

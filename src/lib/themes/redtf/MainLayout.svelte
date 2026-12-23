@@ -6,6 +6,7 @@
 	import PullPill from '$lib/components/PullPill.svelte';
 	import { MOBILE_BREAKPOINT } from '$lib/themes/types';
 	import MobileBar from '../dtf2022/MobileBar.svelte';
+	import MessengerWindow from '../dtf2022/MessengerWindow.svelte';
 	import { sidebar } from '../dtf2022/sidebar.svelte';
 	import Toasts from '../dtf2022/ui/Toasts.svelte';
 	import RemarkEditor from '../dtf2022/ui/RemarkEditor.svelte';
@@ -51,6 +52,8 @@
 {/if}
 
 <MobileBar />
+
+<MessengerWindow />
 
 <Toasts />
 

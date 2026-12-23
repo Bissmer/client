@@ -572,7 +572,7 @@ const smartTypographyField: ToggleField = {
 // --- Группировка полей активной темы ---
 
 const THEME_GROUP_KEYS = {
-	topBar: new Set(['headerBlur', 'avatarOpensMenu', 'createButtonPos', 'searchBarMode']),
+	topBar: new Set(['headerBlur', 'avatarOpensMenu', 'createButtonPos', 'searchBarMode', 'messengerPos']),
 	mobileTopBar: new Set(['mobileTopBar', 'postTitleInBar', 'hideTopBarOnScroll']),
 	rightBar: new Set(['rightBar']),
 	widgets: new Set(['rightBarTopBlogs', 'rightBarPopularComments']),

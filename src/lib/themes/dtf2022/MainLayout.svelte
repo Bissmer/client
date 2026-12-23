@@ -3,6 +3,7 @@
 	import SidebarLeft from './SidebarLeft.svelte';
 	import SidebarRight from './SidebarRight.svelte';
 	import MobileBar from './MobileBar.svelte';
+	import MessengerWindow from './MessengerWindow.svelte';
 	import { sidebar } from './sidebar.svelte';
 	import Toasts from './ui/Toasts.svelte';
 	import RemarkEditor from './ui/RemarkEditor.svelte';
@@ -20,7 +21,7 @@
 		return () => document.documentElement.removeAttribute('data-live-collapsed');
 	});
 
-	let isProfile = $derived.by(() => {
+	let hideRightSidebar = $derived.by(() => {
 		const overlays = page.state.overlays as App.OverlayState[] | undefined;
 		let top = overlays?.findLast((o) => o.presentation === 'page');
 		if (pageTransition.active && pageTransition.incomingHidden && pageTransition.outgoingId) {
@@ -28,12 +29,12 @@
 			if (outgoing) top = outgoing;
 			else if (pageTransition.outgoingId === '__feed__') top = undefined;
 		}
-		if (top) return top.type === 'profile' || top.type === 'profileDetails';
-		return page.route.id?.startsWith('/u/') ?? false;
+		if (top) return top.type === 'profile' || top.type === 'profileDetails' || top.type === 'messages';
+		return (page.route.id?.startsWith('/u/') || page.route.id === '/messages') ?? false;
 	});
 </script>
 
-<div class={['layout', { 'layout--no-left': sidebar.collapsed, 'layout--profile': isProfile }]}>
+<div class={['layout', { 'layout--no-left': sidebar.collapsed, 'layout--profile': hideRightSidebar }]}>
 	<SidebarLeft />
 
 	<main class="page-content" id="content">
@@ -44,6 +45,8 @@
 </div>
 
 <MobileBar />
+
+<MessengerWindow />
 
 <Toasts />
 

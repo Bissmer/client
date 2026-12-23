@@ -7,7 +7,9 @@
 	import { closeDrawerNow, drawerSwipe, provideDrawer } from '$lib/drawerSwipe';
 	import { activeTheme } from '$lib/themes/index.svelte';
 	import { MOBILE_BREAKPOINT } from '$lib/themes/types';
-	import { getProfilePath, getSidebarActive, openFeed, openPost, openProfile, openSettings, openSupport } from '$lib/navigation';
+	import { getProfilePath, getSidebarActive, isOnTop, openFeed, openMessages, openPost, openProfile, openSettings, openSupport } from '$lib/navigation';
+	import { authStorage } from '$lib/storage/auth.svelte';
+	import { messenger } from '$lib/api/messenger.svelte';
 	import { pinnedSubsites } from '$lib/storage/pinnedSubsites.svelte';
 	import { lockScroll } from '$lib/scrollLock';
 	import { pinnedSubsiteContextMenu, startWriting } from '../dtf2022/actions.svelte';
@@ -29,6 +31,7 @@
 	let items = $state<HTMLElement>();
 	let active = $derived(getSidebarActive());
 	let activeIndex = $derived(feeds.findIndex((item) => item.id === active.feed));
+	let messagesActive = $derived(isOnTop('messages'));
 
 	$effect(() => {
 		if (node) return sidebar.attach(node);
@@ -129,6 +132,25 @@
 				<div class={['sidebar-write', { 'sidebar-write--desktop': themeSettings.createButtonPos === 'sidebar' }]}>
 					<Button label="Новая запись" fullWidth onclick={startWriting} data-opens-modal />
 				</div>
+
+				{#if authStorage.isAuthenticated && themeSettings.messengerPos === 'sidebar'}
+					<div class="sidebar-messenger">
+						<a
+							href={resolve('/messages')}
+							class={['switch-button', { active: messagesActive }]}
+							aria-current={messagesActive ? 'page' : undefined}
+							onclick={openMessages}
+						>
+							<svg height="24" width="24" class="icon" aria-hidden="true">
+								<use href="#v_messenger"></use>
+							</svg>
+							<span class="label">Сообщения</span>
+							{#if messenger.unread > 0}
+								<span class="sidebar-badge">{messenger.unread}</span>
+							{/if}
+						</a>
+					</div>
+				{/if}
 
 				{#if pinnedSubsites.value.visible && pinnedSubsites.value.items.length}
 					<nav class="subsites-switcher" aria-label="Закреплённые подсайты">
@@ -233,6 +255,31 @@
 		--btn-font-size: 18px;
 		padding: 0 15px;
 		margin: 1px 0 20px;
+	}
+
+	.sidebar-messenger {
+		padding: 0 10px 8px;
+	}
+
+	/* На смартфоне сообщения открывает нижняя панель */
+	@media (max-width: 719px) {
+		.sidebar-messenger {
+			display: none;
+		}
+	}
+
+	.sidebar-badge {
+		margin-left: auto;
+		min-width: 18px;
+		height: 18px;
+		padding: 0 5px;
+		border-radius: 9px;
+		background: var(--color-badge);
+		color: var(--text-on-accent);
+		font-size: 11px;
+		font-weight: 500;
+		line-height: 18px;
+		text-align: center;
 	}
 
 	@media (min-width: 860px) {

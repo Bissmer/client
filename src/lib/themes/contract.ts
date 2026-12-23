@@ -10,7 +10,7 @@ export type BookmarkItem = { kind: 'post'; item: Post } | { kind: 'comment'; ite
  * Какие компоненты есть у темы и какие пропсы им передают.
  * Каждый лежит в корне папки темы: `<тема>/<Имя>.svelte`.
  *
- * Обязательные: Header, EditorialNews, FeedTabs, Post, Comments, Profile, ProfileDetails, Notifications, TagPage, RepostsPage, SearchPage, DraftsPage, BookmarksPage, LoginModal, NetworkErrorModal, EditorScreen, Spinner, ReloadPrompt.
+ * Обязательные: Header, EditorialNews, FeedTabs, Post, Comments, Profile, ProfileDetails, Notifications, Messages, TagPage, RepostsPage, SearchPage, DraftsPage, BookmarksPage, LoginModal, NetworkErrorModal, EditorScreen, Spinner, ReloadPrompt.
  * Необязательные (если нет, ядро обходится без них): MainLayout, Lightbox.
  * Необязательные, которых без темы просто нет на экране: FeedNotice, Recommendations, AccountPage, ScreenBar, PagePeek, TopPage, образцы визуального редактора (CommentPreview, HeaderPreview, PostCardPreview, PostPagePreview, MobileBarPreview).
  * Форк темы (`extends`) может не иметь ничего из этого и взять недостающее у основы.
@@ -128,6 +128,8 @@ export interface ThemeComponents {
 	};
 	/** Страница уведомлений (оверлей notifications) */
 	Notifications: { active?: boolean };
+	/** Страница личных сообщений (оверлей messages) */
+	Messages: { channelId?: string; active?: boolean; onchatopen?: (open: boolean) => void };
 	/** Записи с тегом `tag` (без `#`): одна страница без подгрузки */
 	TagPage: {
 		tag: string;

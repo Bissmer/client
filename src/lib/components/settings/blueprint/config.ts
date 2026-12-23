@@ -28,6 +28,7 @@ export const BLUEPRINTS = {
 			{ key: 'mobileTopBar', side: 'top' },
 			{ key: 'searchBarMode', side: 'top' },
 			{ key: 'createButtonPos', side: 'top' },
+			{ key: 'messengerPos', side: 'top' },
 			{ key: 'headerBlur', side: 'bottom' },
 			{ key: 'postTitleInBar', side: 'bottom' },
 			{ key: 'hideTopBarOnScroll', side: 'bottom' },

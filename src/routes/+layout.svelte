@@ -54,6 +54,7 @@
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { donationAccount } from '$lib/api/donationAccount.svelte';
 	import { notifications } from '$lib/api/notifications.svelte';
+	import { messenger } from '$lib/api/messenger.svelte';
 	import { authStorage } from '$lib/storage/auth.svelte';
 	import { swipeBack, swipeBackGesture } from '$lib/swipeBack.svelte';
 	
@@ -463,7 +464,7 @@
 
 	// Индикатор непрочитанных на favicon вкладки или бейдже PWA
 	$effect(() => {
-		setUnreadBadge(notifications.unread);
+		setUnreadBadge(notifications.unread + messenger.unread);
 	});
 
 	// Глобальный жизненный цикл сессии и уведомлений на уровне корня (работает при любом состоянии шапки)
@@ -476,6 +477,7 @@
 					currentUser.clear();
 					donationAccount.clear();
 					notifications.clear();
+					messenger.clear();
 				}
 				// Статистика синхронизируется после входа и дальше сама, не чаще раза в полчаса
 				currentUser.load().then(autoSync);
@@ -485,11 +487,13 @@
 			}
 			// Эффект срабатывает и при обновлении токенов: connect() при живой подписке ничего не делает
 			notifications.connect();
+			messenger.connect();
 		} else {
 			prevSessionGen = undefined;
 			currentUser.clear();
 			donationAccount.clear();
 			notifications.clear();
+			messenger.clear();
 		}
 	});
 
@@ -566,13 +570,14 @@
 
 		// Пока пользователь смотрит ленту, догружаем то, что откроется следующим: пост не должен начинаться со спиннера компонента
 		const idle = (window.requestIdleCallback ?? setTimeout)(() => {
-			for (const name of ['Post', 'Comments', 'Profile', 'ProfileDetails', 'Notifications', 'AccountPage', 'PagePeek', 'Lightbox'] as const) preloadThemeComponent(activeTheme.chain, name);
+			for (const name of ['Post', 'Comments', 'Profile', 'ProfileDetails', 'Notifications', 'Messages', 'AccountPage', 'PagePeek', 'Lightbox'] as const) preloadThemeComponent(activeTheme.chain, name);
 			preloadLightbox();
 			loadSettings();
 		});
 
 		return () => {
 			notifications.clear();
+			messenger.clear();
 			stopTracking();
 			stopAutoSync();
 			stopIosHaptics();
@@ -597,7 +602,7 @@
 	{:else if overlay.type === 'notifications'}
 		<NotificationsContent active={depth === 0} />
 	{:else if overlay.type === 'messages'}
-		<MessagesContent />
+		<MessagesContent channelId={overlay.data?.channelId} active={depth === 0} />
 	{:else if overlay.type === 'tag'}
 		<TagContent {...overlay.data} />
 	{:else if overlay.type === 'reposts'}

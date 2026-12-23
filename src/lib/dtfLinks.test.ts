@@ -91,6 +91,10 @@ describe('parseDtfUrl', () => {
 		expect(parseDtfUrl('https://redtf.org/new')).toEqual({ type: 'feed', feed: 'new' });
 		expect(parseDtfUrl('https://redtf.org/?feed=my')).toEqual({ type: 'feed', feed: 'my' });
 		expect(parseDtfUrl('https://redtf.org/notifications')).toEqual({ type: 'notifications' });
+		expect(parseDtfUrl('https://dtf.ru/m')).toEqual({ type: 'messages' });
+		expect(parseDtfUrl('https://dtf.ru/m/120658')).toEqual({ type: 'messages', channelId: '120658' });
+		expect(parseDtfUrl('https://redtf.org/messages?chat=120658')).toEqual({ type: 'messages', channelId: '120658' });
+		expect(dtfTargetToPath({ type: 'messages', channelId: '120658' })).toBe('/messages?chat=120658');
 		expect(parseDtfUrl('https://redtf.org/u/120658')).toEqual({ type: 'profile', profileId: 120658 });
 		expect(parseDtfUrl('https://redtf.org/id3512753')).toEqual({ type: 'profile', profileId: 3512753 });
 		expect(parseDtfUrl('https://redtf.org/donatovnet')).toEqual({ type: 'profile', profileId: 'donatovnet' });
@@ -102,7 +106,7 @@ describe('parseDtfUrl', () => {
 
 	it('служебные страницы и посторонние адреса не перехватываются', () => {
 		expect(parseDtfUrl('https://dtf.ru/rules#8')).toBeUndefined();
-		for (const path of ['terms', 'privacy', 'settings/', 'settings/notifications', 'search', 'write', 'login', 'm', 'discovery', 'store', 'about', 'ads', 'bookmarks', 'drafts', 'tag/', 'api/version.json', 'donatovnet/unknown']) {
+		for (const path of ['terms', 'privacy', 'settings/', 'settings/notifications', 'search', 'write', 'login', 'discovery', 'store', 'about', 'ads', 'bookmarks', 'drafts', 'tag/', 'api/version.json', 'donatovnet/unknown']) {
 			expect(parseDtfUrl(`https://dtf.ru/${path}`)).toBeUndefined();
 		}
 		expect(parseDtfUrl('https://m.dtf.ru/games/5394366-remejk')).toBeUndefined();

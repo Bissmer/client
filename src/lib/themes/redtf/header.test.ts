@@ -184,3 +184,34 @@ describe('SidebarLeft: настройка createButtonPos', () => {
 		getThemeSettings('redtf').patch({ createButtonPos: 'top' });
 	});
 });
+
+describe('Header и SidebarLeft: настройка messengerPos', () => {
+	beforeEach(() => {
+		authStorage.session = {
+			userId: 12345,
+			accessToken: 'fake-token'
+		} as any;
+	});
+
+	afterEach(() => {
+		authStorage.logout();
+		activeTheme.set('redtf');
+		getThemeSettings('redtf').patch({ messengerPos: 'header' });
+	});
+
+	it('по умолчанию показывает иконку сообщений в шапке слева от колокольчика', () => {
+		activeTheme.set('redtf');
+		const { body } = render(Header);
+		const msgIdx = body.indexOf('header-messenger');
+		const bellIdx = body.indexOf('header-notifications');
+		expect(msgIdx).toBeGreaterThan(-1);
+		expect(msgIdx).toBeLessThan(bellIdx);
+	});
+
+	it('при messengerPos: sidebar переносит кнопку сообщений из шапки в боковую панель', () => {
+		activeTheme.set('redtf');
+		getThemeSettings('redtf').patch({ messengerPos: 'sidebar' });
+		expect(render(Header).body).not.toContain('header-messenger');
+		expect(render(SidebarLeft).body).toContain('sidebar-messenger');
+	});
+});

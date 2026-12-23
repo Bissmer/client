@@ -6,6 +6,7 @@ import { activeThemeSettings } from '../settings.svelte';
  * Варианты и подписи описаны в theme.ts, значение хранится в настройках выбранной темы (в том числе форка).
  */
 export type VotesStyle = 'likes' | 'rating' | 'reactions';
+export type MessengerPos = 'header' | 'sidebar' | 'menu';
 
 export const themeSettings = {
 	get votes(): VotesStyle {
@@ -79,5 +80,10 @@ export const themeSettings = {
 	/** Отладка: поднять панель редактора над клавиатурой на поправку (костыль для Chrome на Android, см. EditorToolbar) */
 	get keyboardBarGap(): boolean {
 		return activeThemeSettings().value.keyboardBarGap === true;
+	},
+	/** Расположение кнопки «Сообщения» на десктопе: 'header' (мини-окно), 'sidebar' или 'menu' (страница) */
+	get messengerPos(): MessengerPos {
+		const value = activeThemeSettings().value.messengerPos;
+		return value === 'sidebar' || value === 'menu' ? value : 'header';
 	}
 };
