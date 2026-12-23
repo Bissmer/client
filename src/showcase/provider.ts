@@ -28,6 +28,10 @@ const methods: Partial<typeof dtfApiProvider> = {
 	getReactionCatalog: async () => [],
 	getNotifications: async () => [],
 	getNotificationsUnreadCount: async () => 0,
+	getMessengerChannels: async () => [],
+	getMessengerChannel: async () => null,
+	getMessengerMessages: async () => [],
+	getMessengerCounter: async () => 0,
 	getRecommendations: async () => page([]),
 	getReposts: async () => [],
 	getEditorialNews: async () => page([]),
@@ -37,7 +41,8 @@ const methods: Partial<typeof dtfApiProvider> = {
 	getDonationAccount: async () => null,
 	subscribeComments: nothing,
 	subscribeLiveComments: nothing,
-	subscribeNotifications: nothing
+	subscribeNotifications: nothing,
+	subscribeMessenger: nothing
 };
 
 export const showcaseProvider = /* @__PURE__ */ new Proxy({ name: 'Витрина' } as unknown as typeof dtfApiProvider, {

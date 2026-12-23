@@ -8,6 +8,7 @@ import type {
 	PaginatedResult,
 	Post,
 	RealtimeCommentEvent,
+	RealtimeMessengerEvent,
 	RealtimeNotificationEvent,
 	RealtimeSubscriptionOptions,
 	RealtimeLiveEvent,
@@ -391,6 +392,21 @@ export const api = {
 		options?: RealtimeSubscriptionOptions
 	): () => void {
 		return dtfApiProvider.subscribeNotifications(onUpdate, options);
+	},
+
+	// --- Мессенджер (только DTF) ---
+
+	getMessengerChannels: dtfApiProvider.getMessengerChannels,
+	getMessengerChannel: dtfApiProvider.getMessengerChannel,
+	getMessengerMessages: dtfApiProvider.getMessengerMessages,
+	sendMessengerMessage: dtfApiProvider.sendMessengerMessage,
+	markMessengerRead: dtfApiProvider.markMessengerRead,
+	getMessengerCounter: dtfApiProvider.getMessengerCounter,
+	subscribeMessenger(
+		onUpdate: (event: RealtimeMessengerEvent) => void,
+		options?: RealtimeSubscriptionOptions
+	): () => void {
+		return dtfApiProvider.subscribeMessenger(onUpdate, options);
 	},
 
 	// --- Правая колонка: топ блогов и комментарии всего сайта (только DTF) ---

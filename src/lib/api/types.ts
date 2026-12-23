@@ -673,6 +673,22 @@ export interface ApiProvider {
 		options?: RealtimeSubscriptionOptions
 	): () => void;
 
+	// Мессенджер (личные сообщения)
+	getMessengerChannels?(page?: number): Promise<MessengerChannel[]>;
+	getMessengerChannel?(id: string): Promise<MessengerChannel | null>;
+	getMessengerMessages?(channelId: string, beforeTime?: number): Promise<MessengerMessage[]>;
+	sendMessengerMessage?(
+		channelId: string,
+		text: string,
+		options?: { idTmp?: number; ts?: number; replyTo?: string }
+	): Promise<{ message: MessengerMessage; channel?: MessengerChannel }>;
+	markMessengerRead?(channelId: string): Promise<void>;
+	getMessengerCounter?(): Promise<number>;
+	subscribeMessenger?(
+		onUpdate: (event: RealtimeMessengerEvent) => void,
+		options?: RealtimeSubscriptionOptions
+	): () => void;
+
 	// Вход
 	login?(email: string, password: string): Promise<Session>;
 	loginByToken?(token: string): Promise<Session>;
@@ -763,6 +779,78 @@ export interface RealtimeNotificationEvent {
 	type: number;
 	unread: number;
 }
+
+export interface MessengerAuthor {
+	id: string;
+	name: string;
+	avatarUrl?: string;
+	isVerified?: boolean;
+	isBanned?: boolean;
+}
+
+export interface MessengerMedia {
+	type: string;
+	uuid?: string;
+	url?: string;
+	width?: number;
+	height?: number;
+}
+
+export interface MessengerReply {
+	id: string;
+	authorName?: string;
+	text: string;
+}
+
+export interface MessengerMessage {
+	id: string;
+	/** Временный локальный id для склейки оптимистичного сообщения с ответом сервера и WebSocket */
+	idTmp?: number;
+	channelId: string;
+	type: number;
+	/** -1 — отправляется локально, 1 — доставлено, 2 — прочитано */
+	status: number;
+	removed?: boolean;
+	/** Unix-время создания в секундах (с дробной частью, как в ответах DTF) */
+	dtCreated: number;
+	isEdited?: boolean;
+	author?: MessengerAuthor;
+	text: string;
+	media?: MessengerMedia[];
+	replyTo?: MessengerReply;
+	/** Ошибка локальной отправки */
+	failed?: boolean;
+}
+
+export interface MessengerChannel {
+	/** Внешний id диалога (в ЛС 1-на-1 — userId собеседника; используется в запросах /v2.1/m/*) */
+	id: string;
+	/** Канонический id канала на сервере */
+	idOriginal: string;
+	/** 1 — личный диалог, 2 — групповой чат */
+	type: number;
+	title: string;
+	avatarUrl?: string;
+	/** Unix-время в секундах */
+	dtCreated: number;
+	dtUpdated: number;
+	unreadCount: number;
+	isMuted?: boolean;
+	isBanned?: boolean;
+	isIgnored?: boolean;
+	isVerified?: boolean;
+	isPlus?: boolean;
+	isPro?: boolean;
+	lastMessage?: MessengerMessage;
+}
+
+export type RealtimeMessengerEvent =
+	| { type: 'addMessage'; channelId: string; message: MessengerMessage; channel?: MessengerChannel; counter?: number }
+	| { type: 'messageEdited'; channelId?: string; messageId: string; text: string; counter?: number }
+	| { type: 'messagesRemoved'; channelId?: string; messagesIds: string[]; counter?: number }
+	/** `isSelf` — диалог прочитали мы сами на другом устройстве, а не собеседник */
+	| { type: 'markAsRead'; channelId: string; beforeTime?: number; isSelf?: boolean; counter?: number }
+	| { type: 'counterChanged'; counter: number };
 
 export interface RealtimeSubscriptionOptions {
 	onReady?: (info: { reconnected: boolean }) => void;
