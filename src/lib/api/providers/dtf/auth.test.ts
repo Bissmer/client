@@ -50,6 +50,7 @@ describe('auth & proxy failover', () => {
 			seenFeedSeconds: 0,
 			haptics: true,
 			useSharePreview: true,
+			openOnDtf: true,
 			watermark: true,
 			clientBadges: 'redtf_only',
 			mobileBadgesPosition: 'author',

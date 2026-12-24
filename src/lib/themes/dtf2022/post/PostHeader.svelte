@@ -8,7 +8,7 @@
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { authStorage } from '$lib/storage/auth.svelte';
 	import { api } from '$lib/api/index.svelte';
-	import { type AuthorAction, authorMenuItems, authorZoneMenu, ensureLogin, hidePost, isAnotherDtfUser, markPostDeleted, postProfileTarget, profileContextMenu, runAuthorAction, subscriptions } from '../actions.svelte';
+	import { type AuthorAction, authorMenuItems, authorZoneMenu, ensureLogin, hidePost, isAnotherDtfUser, markPostDeleted, openDtfItem, postProfileTarget, profileContextMenu, runAuthorAction, subscriptions } from '../actions.svelte';
 	import ComplaintDialog from '../ComplaintDialog.svelte';
 	import ConfirmPopup from '../ui/ConfirmPopup.svelte';
 	import Popover from '../ui/Popover.svelte';
@@ -78,7 +78,7 @@
 	};
 	let menuItems = $derived([
 		{ value: 'copy' as const, label: 'Копировать ссылку', icon: 'v_link', group: 'content' },
-		...(post.sourceId === 'dtf' ? [{ value: 'open_dtf' as const, label: 'Открыть на DTF', icon: 'v_external', group: 'content' }] : []),
+		...openDtfItem(post.sourceId, 'content'),
 		...(isOwnDtf && controls?.editEntry ? [{ value: 'copy_to_draft' as const, label: copyingToDraft ? 'Копирование…' : 'Скопировать в черновики', icon: 'v_pen', group: 'content' }] : []),
 		...(others && currentUser.value ? [{ value: 'hide_post' as const, label: 'Скрыть пост', icon: 'v_eye', hint: 'Пост пропадёт из всех ваших лент на DTF' }] : []),
 		...(others ? authorMenuItems(post.author) : []),

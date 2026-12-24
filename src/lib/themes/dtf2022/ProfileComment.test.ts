@@ -27,8 +27,7 @@ describe('ProfileComment badge modal integration', () => {
 	it('содержит пункт меню "Открыть на DTF" со ссылкой на комментарий DTF', () => {
 		const svelteContent = fs.readFileSync(path.join(__dirname, 'ProfileComment.svelte'), 'utf8');
 
-		expect(svelteContent).toContain("label: 'Открыть на DTF'");
-		expect(svelteContent).toContain("icon: 'v_external'");
+		expect(svelteContent).toContain("openDtfItem(comment.sourceId)");
 		expect(svelteContent).toContain('openExternalUrl(`https://dtf.ru/${comment.postId}?comment=${comment.id}`)');
 		expect(svelteContent).not.toContain('window.open(');
 	});

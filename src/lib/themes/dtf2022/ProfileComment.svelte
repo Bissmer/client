@@ -13,7 +13,7 @@
 	import { getLeonardoUrl, isAnimatedMedia, isGifMedia } from '$lib/api/utils';
 	import { getPostPath, getPostShareUrl, getProfilePath, openDtfLink, openLightbox, openPost, openProfile, preloadLightbox } from '$lib/navigation';
 	import { parseDtfUrl, dtfTargetToPath } from '$lib/dtfLinks';
-	import { authorZoneMenu, ensureLogin, profileContextMenu } from './actions.svelte';
+	import { authorZoneMenu, ensureLogin, openDtfItem, profileContextMenu } from './actions.svelte';
 	import { parseCommentText } from './comments/commentText';
 	import { toggleCommentFavorite } from './comments/votes.svelte';
 	import ComplaintDialog from './ComplaintDialog.svelte';
@@ -62,7 +62,7 @@
 	let showBadgeModal = $state(false);
 	let menuItems = $derived([
 		{ value: 'copy' as const, label: 'Копировать ссылку', icon: 'v_link' },
-		...(comment.sourceId === 'dtf' ? [{ value: 'open_dtf' as const, label: 'Открыть на DTF', icon: 'v_external' }] : []),
+		...openDtfItem(comment.sourceId),
 		...(comment.sourceId === 'dtf' && comment.author.id !== currentUser.value?.id ? [{ value: 'complain' as const, label: 'Пожаловаться', icon: 'v_flag', group: 'moderation' }] : [])
 	]);
 

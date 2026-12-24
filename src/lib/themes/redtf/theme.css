@@ -153,6 +153,11 @@
 		display: none;
 	}
 
+	/* В своём профиле единственная кнопка «⋯» уже есть в верхней панели */
+	:root[data-theme~="redtf"][data-mobile-top-bar] .profile-head__actions--own {
+		display: none;
+	}
+
 	/* Поле над постом теперь даёт сама панель */
 	:root[data-theme~="redtf"][data-mobile-top-bar] .post-screen[data-screen-bar] {
 		padding-top: 0;

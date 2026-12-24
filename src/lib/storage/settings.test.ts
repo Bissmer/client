@@ -74,7 +74,8 @@ describe('settings & shouldVirtualizeComments', () => {
 			debugHud: false,
 			devMode: false,
 			predictiveBack: false,
-			useSharePreview: true
+			useSharePreview: true,
+			openOnDtf: true
 		};
 	});
 

@@ -17,7 +17,7 @@
 	import { votesOf } from '$lib/reactions';
 	import { filterSettings, matchCommentFilter } from '$lib/storage/filter.svelte';
 	import { settings } from '$lib/storage/settings.svelte';
-	import { authorZoneMenu, ensureLogin, profileContextMenu } from '../actions.svelte';
+	import { authorZoneMenu, ensureLogin, openDtfItem, profileContextMenu } from '../actions.svelte';
 	import BadgeInfoModal from '../BadgeInfoModal.svelte';
 	import { parseCommentText, type TextSegment } from './commentText';
 	import { toggleCommentFavorite, toggleCommentReaction, voteComment } from './votes.svelte';
@@ -80,7 +80,7 @@
 
 	let menuItems = $derived([
 		...(hasPost ? [{ value: 'copy' as const, label: 'Копировать ссылку', icon: 'v_link' }] : []),
-		...(hasPost && item.sourceId === 'dtf' ? [{ value: 'open_dtf' as const, label: 'Открыть на DTF', icon: 'v_external' }] : []),
+		...(hasPost ? openDtfItem(item.sourceId) : []),
 		...(item.sourceId === 'dtf' && item.author.id !== currentUser.value?.id
 			? [{ value: 'complain' as const, label: 'Пожаловаться', icon: 'v_flag', group: 'moderation' }]
 			: [])

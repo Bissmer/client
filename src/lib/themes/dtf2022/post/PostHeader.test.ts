@@ -9,8 +9,7 @@ describe('PostHeader menu items', () => {
 	it('содержит пункт меню "Открыть на DTF" со ссылкой формата https://dtf.ru/{id}', () => {
 		const svelteContent = fs.readFileSync(path.join(__dirname, 'PostHeader.svelte'), 'utf8');
 
-		expect(svelteContent).toContain("label: 'Открыть на DTF'");
-		expect(svelteContent).toContain("icon: 'v_external'");
+		expect(svelteContent).toContain("openDtfItem(post.sourceId, 'content')");
 		expect(svelteContent).toContain('openExternalUrl(`https://dtf.ru/${post.id}`)');
 		expect(svelteContent).not.toContain('window.open(');
 	});

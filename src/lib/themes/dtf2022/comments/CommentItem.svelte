@@ -15,7 +15,7 @@
 	import { parseDtfUrl, dtfTargetToPath } from '$lib/dtfLinks';
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { authStorage } from '$lib/storage/auth.svelte';
-	import { type AuthorAction, authorMenuItems, ensureLogin, authorZoneMenu, isAnotherDtfUser, isSubsiteMuted, profileContextMenu, runAuthorAction } from '../actions.svelte';
+	import { type AuthorAction, authorMenuItems, ensureLogin, authorZoneMenu, isAnotherDtfUser, isSubsiteMuted, openDtfItem, profileContextMenu, runAuthorAction } from '../actions.svelte';
 	import ComplaintDialog from '../ComplaintDialog.svelte';
 	import CommentHistory from './CommentHistory.svelte';
 	import { activeTheme } from '$lib/themes/index.svelte';
@@ -149,7 +149,7 @@
 	let canEdit = $state(false);
 	let menuItems = $derived([
 		{ value: 'copy' as const, label: 'Копировать ссылку', icon: 'v_link', group: 'content' },
-		{ value: 'open_dtf' as const, label: 'Открыть на DTF', icon: 'v_external', group: 'content' },
+		...openDtfItem(comment.sourceId, 'content'),
 		{
 			value: 'favorite' as const,
 			label: comment.isFavorited ? 'Убрать из закладок' : 'Добавить в закладки',

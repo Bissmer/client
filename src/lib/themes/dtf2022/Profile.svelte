@@ -9,7 +9,7 @@
 	import { pinnedSubsites, pinSubsite, unpinSubsite } from '$lib/storage/pinnedSubsites.svelte';
 	import { resolve } from '$app/paths';
 	import { getProfilePath, isNewTabClick, openLightbox, openOverlay, openProfile, openProfileDetails, preloadLightbox } from '$lib/navigation';
-	import { authorMenuItems, isPostHidden, profileContextMenu, runAuthorAction, subscriptions } from './actions.svelte';
+	import { isPostHidden, profileActionItems, profileContextMenu, profileExternalUrl, runProfileAction, subscriptions } from './actions.svelte';
 	import { loadOnVisible } from './loadOnVisible';
 	import { formatDate, formatNumber, formatRating, plural } from './format';
 	import PostCard from './post/PostCard.svelte';
@@ -67,8 +67,8 @@
 		{ value: 'date', label: 'Новые' }
 	];
 
-	// Ссылки на подробности ведут на DTF для «открыть в новой вкладке»; обычный клик открывает вкладку у нас
-	let externalUrl = $derived(profile.url ?? `https://dtf.ru/id${profile.id}`);
+	// Ссылки на подробности и «Открыть на DTF» ведут на DTF; обычный клик по подробностям открывает вкладку у нас
+	let externalUrl = $derived(profileExternalUrl(profile));
 
 	let isMe = $derived(profile.id === currentUser.value?.id);
 	// Без входа DTF присылает isSubscribed не про зрителя, поэтому верим флагам только после входа
@@ -76,14 +76,15 @@
 	let wasNotified = $derived(!!currentUser.value && !!profile.isSubscribedToNewPosts);
 	let subscribed = $derived(subscriptions.isSubscribed(profile.id, wasSubscribed));
 	let notified = $derived(subscriptions.isNotified(profile.id, wasNotified));
-	// Меню «⋯» чужого профиля: закрепление, скрыть у себя и заблокировать (флаг, как и подписка, верен только после входа)
+	// Меню «⋯» профиля: открыть на DTF, у чужого также закрепление, скрыть у себя и заблокировать (флаг верен только после входа)
 	let menuOpen = $state(false);
-	let blocked = $derived(!!currentUser.value && !!profile.isMuted);
 	let pinned = $derived(pinnedSubsites.value.items.some((item) => item.id === profile.id));
-	let profileMenuItems = $derived([
-		{ value: 'toggle_pin' as const, label: pinned ? 'Открепить' : 'Закрепить', icon: pinned ? 'ui_pin' : 'ui_pin_stroked' },
-		...authorMenuItems(profile, { noun: '', blocked })
-	]);
+	let profileMenuItems = $derived(
+		profileActionItems(profile, {
+			isMe,
+			extra: isMe ? [] : [{ value: 'toggle_pin' as const, label: pinned ? 'Открепить' : 'Закрепить', icon: pinned ? 'ui_pin' : 'ui_pin_stroked', group: 'content' }]
+		})
+	);
 
 	function togglePin() {
 		if (pinned) {
@@ -427,34 +428,38 @@
 			</div>
 		{/if}
 
-		<!-- У своего профиля кнопок нет: изменить его можно ссылкой «Редактировать профиль» -->
-		{#if !isMe}
-			<div class="profile-head__actions">
-				<Button
-					variant={subscribed ? 'default' : 'blue'}
-					icon="v_follow"
-					label={subscribed ? 'Вы подписаны' : 'Подписаться'}
-					onclick={() => subscriptions.toggle(profile.id, wasSubscribed)}
-				/>
-				<!-- Колокольчик виден только после подписки -->
-				{#if subscribed}
+		{#if !isMe || profileMenuItems.length > 0}
+			<div class={['profile-head__actions', { 'profile-head__actions--own': isMe }]}>
+				{#if !isMe}
 					<Button
-						icon={notified ? 'bell_solid' : 'v_bell'}
-						title={notified ? 'Не уведомлять о новых постах' : 'Уведомлять о новых постах'}
-						aria-label="Уведомления о новых постах"
-						aria-pressed={notified}
-						onclick={() => subscriptions.toggleNotifications(profile.id, wasNotified)}
+						variant={subscribed ? 'default' : 'blue'}
+						icon="v_follow"
+						label={subscribed ? 'Вы подписаны' : 'Подписаться'}
+						onclick={() => subscriptions.toggle(profile.id, wasSubscribed)}
 					/>
+					<!-- Колокольчик виден только после подписки -->
+					{#if subscribed}
+						<Button
+							icon={notified ? 'bell_solid' : 'v_bell'}
+							title={notified ? 'Не уведомлять о новых постах' : 'Уведомлять о новых постах'}
+							aria-label="Уведомления о новых постах"
+							aria-pressed={notified}
+							onclick={() => subscriptions.toggleNotifications(profile.id, wasNotified)}
+						/>
+					{/if}
 				{/if}
-				<Popover
-					bind:open={menuOpen}
-					items={profileMenuItems}
-					onselect={(action) => action === 'toggle_pin' ? togglePin() : runAuthorAction(action, profile)}
-					width="max-content"
-					label="Действия с профилем"
-				>
-					<Button icon="v_etc" iconSize={20} title="Больше" aria-label="Больше" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)} />
-				</Popover>
+				{#if profileMenuItems.length > 0}
+					<Popover
+						bind:open={menuOpen}
+						items={profileMenuItems}
+						onselect={(action) => (action === 'toggle_pin' ? togglePin() : runProfileAction(action, profile))}
+						width="max-content"
+						align={isMe && narrow.current ? 'left' : 'right'}
+						label="Действия с профилем"
+					>
+						<Button icon="v_etc" iconSize={20} title="Больше" aria-label="Больше" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)} />
+					</Popover>
+				{/if}
 			</div>
 		{/if}
 
@@ -832,7 +837,7 @@
 		color: var(--color-danger);
 	}
 
-	/* Кнопки действий: подписка и колокольчик у чужого профиля, шестерёнка у своего */
+	/* Кнопки действий: подписка, колокольчик и меню «⋯» */
 	.profile-head__actions {
 		--btn-height: 40px;
 		--btn-icon-margin-left: 12px;

@@ -5,7 +5,7 @@
 	import { feed } from '$lib/feed.svelte';
 	import { scrollBehavior } from '$lib/motion';
 	import { closeOverlay, openFeed } from '$lib/navigation';
-	import { authorMenuItems, runAuthorAction, sharePost, shareProfile, startWriting, startWritingIn, tagMenuItems, tagTitle, toggleIgnoredTag } from '../dtf2022/actions.svelte';
+	import { profileActionItems, runProfileAction, sharePost, shareProfile, startWriting, startWritingIn, tagMenuItems, tagTitle, toggleIgnoredTag } from '../dtf2022/actions.svelte';
 	import SearchBar from '../dtf2022/SearchBar.svelte';
 	import { sidebar } from '../dtf2022/sidebar.svelte';
 	import Popover from '../dtf2022/ui/Popover.svelte';
@@ -23,6 +23,7 @@
 	/** Писать «сюда» можно в свой блог и в тему; у чужого пользователя нечего предлагать */
 	let canWriteHere = $derived(!!profile && (isMe || !!profile.isCommunity));
 	let menuOpen = $state(false);
+	let profileMenuItems = $derived(profile ? profileActionItems(profile, { isMe }) : []);
 
 	// Заголовок поста появляется, когда его собственный заголовок ушёл за верх экрана
 	let postTitleShown = $state(false);
@@ -133,11 +134,11 @@
 						{@render control(isMe ? 'Написать пост' : `Написать в «${shared.name}»`, 'v_plus', () => startWritingIn(shared.id))}
 					{/if}
 					{@render control('Поделиться профилем', 'v_share', () => shareProfile(shared))}
-					{#if !isMe}
+					{#if profileMenuItems.length > 0}
 						<Popover
 							bind:open={menuOpen}
-							items={authorMenuItems(shared, { noun: '', blocked: !!currentUser.value && !!shared.isMuted })}
-							onselect={(action) => runAuthorAction(action, shared)}
+							items={profileMenuItems}
+							onselect={(action) => runProfileAction(action, shared)}
 							width="max-content"
 							label="Действия с профилем"
 						>

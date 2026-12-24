@@ -162,8 +162,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
 	backup: 'резервная копия бэкап экспорт импорт файл перенос настроек сохранить восстановить пароль кодовая фраза шифрование синхронизация устройства',
 	animations: 'анимация движение переход слайд material скорость темп',
 	'interface-right-bar': 'правая колонка панель сайдбар райтбар топ блогов популярные комментарии live лайв',
-	app: 'вибрация отклик тактильный жест назад предиктивный иконка значок',
-	'interface-comments': 'водяной знак невидимая метка подпись redtf',
+	app: 'вибрация отклик тактильный жест назад предиктивный иконка значок водяной знак невидимая метка подпись redtf',
 	debug: 'отладка дебаг safe area hud'
 };
 
@@ -348,6 +347,14 @@ const useSharePreviewField: ToggleField = {
 	title: 'Ссылки с превью',
 	description: 'По умолчанию добавлять карточку поста с обложкой при отправке ссылки',
 	hidden: !DEFAULT_SHARE_SERVICE_URL,
+	default: true
+};
+
+const openOnDtfField: ToggleField = {
+	key: 'openOnDtf',
+	type: 'toggle',
+	title: 'Кнопки «Открыть на DTF»',
+	description: 'В меню постов, комментариев и профилей',
 	default: true
 };
 
@@ -699,6 +706,21 @@ export function buildDeclarativePages(
 					}
 				},
 				{
+					id: 'redtf',
+					entries: [
+						{
+							field: openOnDtfField,
+							getValue: () => settings.value.openOnDtf,
+							setValue: (value) => settings.patch({ openOnDtf: Boolean(value) })
+						},
+						{
+							field: watermarkField,
+							getValue: () => settings.value.watermark,
+							setValue: (value) => settings.patch({ watermark: Boolean(value) })
+						}
+					]
+				},
+				{
 					id: 'android',
 					title: (visibility.platform ?? getCurrentPlatform()) === 'ios' ? 'Управление' : 'Управление на Android',
 					entries: [
@@ -916,13 +938,18 @@ export function buildDeclarativePages(
 							field: autoUpvoteCommentsField,
 							getValue: () => settings.value.autoUpvoteComments,
 							setValue: (value) => settings.patch({ autoUpvoteComments: Boolean(value) })
-						},
-						{
-							field: watermarkField,
-							getValue: () => settings.value.watermark,
-							setValue: (value) => settings.patch({ watermark: Boolean(value) })
 						}
 					]
+				},
+				{
+					id: 'watermark',
+					entries: [],
+					link: {
+						title: 'Невидимая подпись reDTF',
+						subtitle: 'Скрытая метка клиента в ваших комментариях',
+						targetPageId: 'app',
+						backTarget: { folderId: 'interface', pageId: 'interface-comments', title: 'Комментарии' }
+					}
 				},
 				{
 					id: 'threads',

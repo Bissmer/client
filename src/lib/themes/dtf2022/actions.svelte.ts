@@ -4,7 +4,7 @@ import { resolve } from '$app/paths';
 import type { Post, Profile } from '$lib/api/types';
 import { api } from '$lib/api/index.svelte';
 import { getPostPath, getPostShareUrl, getProfilePath, openOverlay } from '$lib/navigation';
-import { isNative } from '$lib/capacitor';
+import { isNative, openExternalUrl } from '$lib/capacitor';
 import { contextMenu, type ContextMenuItem, type ContextMenuPayload } from '$lib/contextMenu.svelte';
 import { parseDtfUrl } from '$lib/dtfLinks';
 import { currentUser } from '$lib/api/currentUser.svelte';
@@ -14,6 +14,7 @@ import { logHiddenPost, unlogHiddenPost } from '$lib/storage/hiddenPosts.svelte'
 import { getRemark } from '$lib/storage/remarks.svelte';
 import { pinSubsite, rememberPinnedType, STANDARD_SUBSITES, unpinSubsite, type PinnedSubsite } from '$lib/storage/pinnedSubsites.svelte';
 import { ruleOf } from '$lib/storage/reactions.svelte';
+import { settings } from '$lib/storage/settings.svelte';
 import { applyReaction, nextReactionId, nextVoteReactionId } from '$lib/reactions';
 import { notify } from './ui/notify.svelte';
 import { haptics } from '$lib/haptics';
@@ -221,6 +222,33 @@ export function runAuthorAction(action: AuthorAction, author: ProfileTarget) {
 		notify.success(`${author.name} снова виден`);
 	} else if (action === 'block_author') setSubsiteMuted(author, true);
 	else if (action === 'unblock_author') setSubsiteMuted(author, false);
+}
+
+/** Пункт меню «⋯» «Открыть на DTF»: только у того, что есть на DTF, и если его не убрали в настройках */
+export const openDtfItem = (sourceId: string, group?: string) =>
+	sourceId === 'dtf' && settings.value.openOnDtf ? [{ value: 'open_dtf' as const, label: 'Открыть на DTF', icon: 'v_external', ...(group && { group }) }] : [];
+
+/** Внешняя ссылка на профиль или подсайт на DTF */
+export const profileExternalUrl = (profile: Pick<Profile, 'id' | 'url'>) =>
+	profile.url || `https://dtf.ru/id${profile.id}`;
+
+export type ProfileMenuAction = 'open_dtf' | AuthorAction;
+
+/** Пункты меню «⋯» профиля: «Открыть на DTF», дополнительные пункты места и (для чужих) действия с автором */
+export function profileActionItems<Extra extends { value: string; label: string; icon?: string; group?: string; hint?: string } = never>(
+	profile: Pick<Profile, 'id' | 'sourceId' | 'isCommunity' | 'isMuted'>,
+	{ isMe = profile.id === currentUser.value?.id, extra = [] as Extra[] } = {}
+) {
+	return [
+		...openDtfItem(profile.sourceId, 'content'),
+		...extra,
+		...(!isMe ? authorMenuItems(profile, { noun: '', blocked: !!currentUser.value && !!profile.isMuted }) : [])
+	];
+}
+
+export function runProfileAction(action: ProfileMenuAction, profile: Pick<Profile, 'id' | 'name' | 'isCommunity' | 'url'>) {
+	if (action === 'open_dtf') openExternalUrl(profileExternalUrl(profile));
+	else runAuthorAction(action, profile);
 }
 
 /** Название тега для заголовка: первая буква заглавная, как у DTF */

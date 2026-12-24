@@ -72,6 +72,8 @@ export interface AppSettings {
 	predictiveBack?: boolean;
 	/** Использовать сервис предпросмотра при копировании и шеринге ссылок на посты */
 	useSharePreview: boolean;
+	/** Пункт «Открыть на DTF» в меню постов, комментариев и профилей */
+	openOnDtf: boolean;
 	/** Невидимая подпись reDTF к отправляемым комментариям */
 	watermark: boolean;
 	/** Режим отображения бейджей клиентов у комментариев: 'all' (все), 'redtf_only' (только re), 'none' (скрыты) */
@@ -202,6 +204,7 @@ export const settings = persistedState<AppSettings>(
 		haptics: true,
 		predictiveBack: false,
 		useSharePreview: true,
+		openOnDtf: true,
 		watermark: true,
 		clientBadges: 'redtf_only',
 		mobileBadgesPosition: 'date',
