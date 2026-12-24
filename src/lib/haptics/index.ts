@@ -68,15 +68,26 @@ export interface TensionController {
 	move: (distance: number, threshold: number, canCommit?: boolean) => boolean;
 }
 
+/** Как часто обновляется гул натяжения, мс. Сам импульс чуть длиннее (NativeHapticsPlugin), поэтому пауз между ними нет */
+const PULL_INTERVAL = 60;
+
 /**
- * Контроллер тактильного натяжения для жестов (паттерн Android Resist / Circle to Search).
- * По мере приближения к порогу `threshold` уплотняет шаг (16px → 6px) и наращивает силу
- * `PRIMITIVE_LOW_TICK` (0.08 → 0.62), а на пороге даёт отсечку `snap` (`click`, `heavy`, `tick` или `soft`).
+ * Сила гула по доле пути до порога `p`: формула и числа из шторки уведомлений Android 16
+ * (AOSP, MagneticNotificationRowManagerImpl). Половина — потому что уведомление до отрыва едет за пальцем вполсилы,
+ * степень 1 / 0.89 — поправка на восприятие вибрации. Там, где тянуть некуда, гул вдвое плотнее.
+ */
+export function pullScale(p: number, canCommit = true): number {
+	return Math.min(1, ((canCommit ? 0.2 : 0.4) * (0.5 * Math.max(0, p)) ** 1.27) ** (1 / 0.89));
+}
+
+/**
+ * Контроллер тактильного натяжения для жестов, как у уведомления в шторке Android 16.
+ * До порога `threshold` — непрерывный гул, который плавно крепнет: импульсы идут по времени, а не по пройденным
+ * пикселям, иначе палец чувствует ступеньки. На пороге — отсечка `snap`, за ним тишина.
  */
 export function createTension(snap: 'click' | 'heavy' | 'tick' | 'soft' = 'click'): TensionController {
 	let armed = false;
-	let lastDistance = 0;
-	let lastTime = 0;
+	let lastTime = -Infinity;
 
 	return {
 		get armed() {
@@ -84,40 +95,21 @@ export function createTension(snap: 'click' | 'heavy' | 'tick' | 'soft' = 'click
 		},
 		reset() {
 			armed = false;
-			lastDistance = 0;
-			lastTime = 0;
+			lastTime = -Infinity;
 		},
 		move(distance: number, threshold: number, canCommit = true): boolean {
-			const d = Math.max(0, distance);
+			if (threshold <= 0) return armed;
+			const p = Math.max(0, distance) / threshold;
 			const now = performance.now();
 
-			if (canCommit && threshold > 0) {
-				const next = d >= threshold;
-				if (next !== armed) {
-					armed = next;
-					lastDistance = d;
-					lastTime = now;
-					if (armed) haptics[snap]();
-					else haptics.soft();
-					return armed;
-				}
-				if (armed) {
-					lastDistance = d;
-					return true;
-				}
-			}
-
-			const p = threshold > 0 ? Math.min(1, d / threshold) : 0;
-			const delta = d - lastDistance;
-			const step = (16 - 10 * p) * (delta >= 0 ? 1 : 1.4);
-
-			if (Math.abs(delta) >= step) {
-				lastDistance = d;
-				if (now - lastTime >= 24) {
-					lastTime = now;
-					const scale = 0.08 + 0.54 * Math.pow(p, 1.2);
-					haptics.tension(delta >= 0 ? scale : scale * 0.55);
-				}
+			if (canCommit && p >= 1 !== armed) {
+				armed = !armed;
+				lastTime = now;
+				if (armed) haptics[snap]();
+				else haptics.soft();
+			} else if (!armed && p > 0 && now - lastTime >= PULL_INTERVAL) {
+				lastTime = now;
+				haptics.tension(pullScale(p, canCommit));
 			}
 			return armed;
 		}
