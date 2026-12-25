@@ -7,6 +7,7 @@
 	import MessengerChat from './MessengerChat.svelte';
 	import Avatar from './messenger/Avatar.svelte';
 	import { peerIdOf } from './messenger/view';
+	import { themeSettings } from './themeSettings.svelte';
 
 	let { channelId, active = true, onchatopen }: { channelId?: string; active?: boolean; onchatopen?: (open: boolean) => void } = $props();
 
@@ -16,6 +17,7 @@
 		onchatopen?.(Boolean(channelId));
 	});
 
+	let canon = $derived(themeSettings.messengerCanon);
 	let selectedChannel = $derived(channelId ? messenger.channelById(channelId) : undefined);
 	let peerUserId = $derived(peerIdOf(channelId, selectedChannel));
 
@@ -31,7 +33,7 @@
 	}
 </script>
 
-<div class={['messages-page', channelId && 'messages-page--chat-open']}>
+<div class={['messages-page', { 'messages-page--chat-open': channelId, 'messages-page--canon': canon }]}>
 	<div class="messages-page__list">
 		<MessengerPanel page {active} selectedId={channelId} onselect={selectChannel} />
 	</div>
@@ -43,7 +45,7 @@
 					<svg class="icon" width="22" height="22" aria-hidden="true"><use href="#v_arrow_left"></use></svg>
 				</button>
 				{#snippet peer()}
-					<Avatar url={selectedChannel?.avatarUrl} title={selectedChannel?.title} size={36} />
+					<Avatar url={selectedChannel?.avatarUrl} title={selectedChannel?.title} seed={canon ? channelId : undefined} size={36} />
 					<span class="messages-chat-header__title">{selectedChannel?.title || 'Диалог'}</span>
 				{/snippet}
 				{#if peerUserId}
@@ -131,6 +133,34 @@
 		margin: auto;
 		color: var(--text-muted);
 		font-size: 15px;
+	}
+
+	/* Канонический вид: мессенджер DTF, .chat__header и ширина колонки диалогов */
+	.messages-page--canon {
+		grid-template-columns: minmax(0, 375px) minmax(0, 1fr);
+	}
+
+	.messages-page--canon .messages-chat-header {
+		height: 51px;
+		padding: 0 15px;
+	}
+
+	.messages-page--canon .messages-chat-header,
+	.messages-page--canon .messages-page__list {
+		border-color: var(--border-subtle-2);
+	}
+
+	.messages-page--canon .messages-chat-header__peer {
+		gap: 10px;
+	}
+
+	.messages-page--canon .messages-chat-header__title {
+		font-size: 15px;
+		font-weight: 700;
+	}
+
+	.messages-page--canon .messages-chat-header__back {
+		color: var(--color-blue);
 	}
 
 	@media (max-width: 719px) {

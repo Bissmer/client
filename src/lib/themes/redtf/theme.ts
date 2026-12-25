@@ -437,6 +437,17 @@ export default defineTheme({
 				{ value: 'menu', title: 'В меню профиля · страница' }
 			]
 		},
+		{
+			key: 'messengerStyle',
+			type: 'radio',
+			title: 'Вид личных сообщений',
+			description: 'Как выглядят переписка, список диалогов и окно чата.',
+			default: 'modern',
+			options: [
+				{ value: 'canon', title: 'Как на DTF', description: 'Мессенджер старого DTF: сообщения сплошным списком, с аватаром и именем' },
+				{ value: 'modern', title: 'Современный', description: 'Сообщения пузырями: свои справа, чужие слева' }
+			]
+		},
 		// Колонку Live основы (liveEnabled и её настройки) в redtf заменяет режим rightBar
 		{
 			key: 'liveEnabled',

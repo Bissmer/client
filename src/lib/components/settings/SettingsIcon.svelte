@@ -107,6 +107,10 @@
 		<circle cx="10" cy="11" r="1.75" />
 	{:else if name === 'comments' || name === 'behavior-comments'}
 		<path d="M3 3.5h10a1 1 0 011 1v6a1 1 0 01-1 1H7.5L5 14v-2.5H3a1 1 0 01-1-1v-6a1 1 0 011-1z" />
+	{:else if name === 'messages'}
+		<!-- Личка: две реплики навстречу -->
+		<path d="M3 2.5h6a1 1 0 011 1v3a1 1 0 01-1 1H5L2 9V3.5a1 1 0 011-1z" />
+		<path d="M13 7.5a1 1 0 011 1V14l-2.5-1.5H7a1 1 0 01-1-1V10" />
 	{:else if name === 'reactions' || name === 'behavior-reactions'}
 		<circle cx="8" cy="8" r="5.5" />
 		<path d="M5.8 9.6c.6.9 1.4 1.3 2.2 1.3s1.6-.4 2.2-1.3M6 6.5h.01M10 6.5h.01" />

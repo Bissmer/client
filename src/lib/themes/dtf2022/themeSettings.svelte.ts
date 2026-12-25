@@ -68,6 +68,10 @@ export const themeSettings = {
 	get floatingActions(): boolean {
 		return activeThemeSettings().value.floatingActions === true;
 	},
+	/** Личные сообщения как в мессенджере DTF: плоский список вместо пузырей */
+	get messengerCanon(): boolean {
+		return activeThemeSettings().value.messengerStyle === 'canon';
+	},
 	/** Расположение кнопки «Сообщения» на десктопе: в dtf2022 всегда 'header', в redtf — из настройки */
 	get messengerPos(): MessengerPos {
 		const value = activeThemeSettings().value.messengerPos;

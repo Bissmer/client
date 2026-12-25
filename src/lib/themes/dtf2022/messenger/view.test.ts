@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MessengerMessage } from '$lib/api/types';
-import { channelTime, dayLabel, sameGroup } from './view';
+import { channelTime, dateLabel, dayLabel, groupByDay, plainChannelTime, plainPreviewText, sameGroup } from './view';
 
 const at = (day: number, hours: number, minutes = 0, year = 2026) => new Date(year, 11, day, hours, minutes).getTime() / 1000;
 const msg = (author: string, dtCreated: number): MessengerMessage => ({
@@ -32,5 +32,21 @@ describe('Личка: группы сообщений и подписи врем
 		expect(channelTime(at(25, 9, 5), now)).toBe('09:05');
 		expect(channelTime(at(24, 21), now)).toBe('Вчера');
 		expect(channelTime(at(23, 21), now)).toBe('23 дек');
+	});
+
+	it('раскладывает переписку по дням', () => {
+		const items = [msg('11', at(24, 23, 50)), msg('1', at(25, 0, 5)), msg('11', at(25, 9))];
+		expect(groupByDay(items).map((group) => group.messages.length)).toEqual([1, 2]);
+	});
+
+	it('в каноническом виде подписывает время и автора, как DTF', () => {
+		expect(dateLabel(at(25, 1), now)).toBe('25 декабря');
+		expect(plainChannelTime(at(24, 21), now)).toBe('21:00');
+		expect(plainChannelTime(at(23, 9), now)).toBe('Ср');
+		expect(plainChannelTime(at(12, 13), now)).toBe('12.12.26');
+		const channel = { id: '11', idOriginal: 'h', type: 1, title: '', dtCreated: 0, dtUpdated: 0, unreadCount: 0, lastMessage: { ...msg('11', at(25, 9)), media: [{ type: 'image' }] } };
+		expect(plainPreviewText(channel, true)).toBe('Изображение');
+		expect(plainPreviewText({ ...channel, type: 2 }, true)).toBe('Вы: Изображение');
+		expect(plainPreviewText({ ...channel, type: 2 }, false)).toBe('11: Изображение');
 	});
 });

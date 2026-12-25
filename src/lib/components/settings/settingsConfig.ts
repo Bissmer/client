@@ -142,6 +142,7 @@ export const INTERFACE_SUBNAV: SubNavGroup[] = [
 			{ id: 'interface-users', title: 'Пользователи', icon: 'profile' },
 			{ id: 'interface-votes', title: 'Оценки', icon: 'votes' },
 			{ id: 'interface-comments', title: 'Комментарии', icon: 'comments' },
+			{ id: 'interface-messages', title: 'Сообщения', icon: 'messages' },
 			{ id: 'interface-editor', title: 'Редактор', icon: 'editor' },
 			{ id: 'animations', title: 'Анимации', icon: 'animations' }
 		]
@@ -162,6 +163,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
 	backup: 'резервная копия бэкап экспорт импорт файл перенос настроек сохранить восстановить пароль кодовая фраза шифрование синхронизация устройства',
 	animations: 'анимация движение переход слайд material скорость темп',
 	'interface-right-bar': 'правая колонка панель сайдбар райтбар топ блогов популярные комментарии live лайв',
+	'interface-messages': 'личка лс мессенджер чат диалоги переписка пузыри',
 	app: 'вибрация отклик тактильный жест назад предиктивный иконка значок водяной знак невидимая метка подпись redtf',
 	debug: 'отладка дебаг safe area hud'
 };
@@ -188,6 +190,8 @@ const PAGE_ALIASES: Record<string, { folderId: string | null; pageId: string; se
 	'interface-comments': { folderId: 'interface', pageId: 'interface-comments' },
 	comments: { folderId: 'interface', pageId: 'interface-comments' },
 	'behavior-comments': { folderId: 'interface', pageId: 'interface-comments' },
+	'interface-messages': { folderId: 'interface', pageId: 'interface-messages' },
+	messages: { folderId: 'interface', pageId: 'interface-messages' },
 	'interface-editor': { folderId: 'interface', pageId: 'interface-editor' },
 	editor: { folderId: 'interface', pageId: 'interface-editor' },
 	'appearance-editor': { folderId: 'interface', pageId: 'interface-editor' },
@@ -580,6 +584,7 @@ const THEME_GROUP_KEYS = {
 	mobileBar: new Set(['mobileBarBlur', 'mobileBarFloating']),
 	content: new Set(['centeredLayout', 'floatingContent', 'floatingActions', 'contentWidth', 'postMediaWidth', 'repostsView']),
 	votes: new Set(['votes', 'arrowsSide', 'arrowsOrder', 'reactionOverflow']),
+	messages: new Set(['messengerStyle']),
 	editor: new Set(['editorFullscreen']),
 	comment: new Set(['pinnedBackground', 'swipeColumn']),
 	app: new Set(['transparencyEffects']),
@@ -984,6 +989,13 @@ export function buildDeclarativePages(
 					]
 				}
 			]
+		},
+		{
+			pageId: 'interface-messages',
+			folderId: 'interface',
+			icon: 'messages',
+			searchPath: 'Интерфейс › Сообщения',
+			sections: [{ id: 'messages', entries: themeEntries(group(THEME_GROUP_KEYS.messages), themeValues) }]
 		},
 		{
 			pageId: 'interface-editor',

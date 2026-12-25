@@ -192,12 +192,12 @@
 							<use href="#v_messenger"></use>
 						</svg>
 						{#if messenger.unread > 0}
-							<span class="header-notifications__badge">{messenger.unread}</span>
+							<span class={['header-notifications__badge', themeSettings.messengerCanon && 'header-notifications__badge--blue']}>{messenger.unread}</span>
 						{/if}
 					</div>
 
 					{#if openMenu === 'messenger'}
-						<div class="messenger-dropdown" {@attach appear('popoverIn')} out:disappear|global={'popoverOut'}>
+						<div class={['messenger-dropdown', themeSettings.messengerCanon && 'messenger-dropdown--canon']} {@attach appear('popoverIn')} out:disappear|global={'popoverOut'}>
 							<MessengerPanel
 								onselect={(id) => {
 									openMenu = null;
@@ -517,6 +517,12 @@
 		font-size: 13px;
 	}
 
+	/* Выпадашка мессенджера DTF: .messenger-panel__down */
+	.messenger-dropdown--canon {
+		right: 0;
+		width: 375px;
+	}
+
 	/* Уведомления */
 	.header-notifications {
 		display: flex;
@@ -562,6 +568,10 @@
 		color: var(--text-on-accent);
 		font-size: 12px;
 		line-height: 1em;
+	}
+
+	.header-notifications__badge--blue {
+		background-color: var(--color-blue);
 	}
 
 	.notifications-panel {

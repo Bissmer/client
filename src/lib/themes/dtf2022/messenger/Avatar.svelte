@@ -1,11 +1,23 @@
 <script lang="ts">
 	import { animatedAvatar } from '$lib/actions/animatedAvatar.svelte';
 
-	/** Аватар диалога или автора; без картинки — первая буква имени */
-	let { url, title, size }: { url?: string; title?: string; size: number } = $props();
+	/** Цвета букв вместо аватара в мессенджере DTF */
+	const COLORS = ['#613dc1', '#ee7674', '#f08700', '#00a6a6', '#efca08', '#d33f49', '#266dd3', '#c64191'];
+
+	/** Аватар диалога или автора; без картинки — первая буква имени. `seed` (id) — на цветном фоне, как у DTF */
+	let { url, title, size, seed }: { url?: string; title?: string; size: number; seed?: string } = $props();
+
+	let color = $derived(url || !seed ? undefined : COLORS[(parseInt(seed.slice(-1), 16) || 0) >> 1]);
 </script>
 
-<span class="avatar" style:width="{size}px" style:height="{size}px" style:font-size="{Math.round(size * 0.4)}px">
+<span
+	class="avatar"
+	style:width="{size}px"
+	style:height="{size}px"
+	style:font-size="{Math.round(size * (color ? 0.52 : 0.4))}px"
+	style:background={color}
+	style:color={color && '#fff'}
+>
 	{#if url}
 		<img src={url} alt="" loading="lazy" {@attach animatedAvatar(url)} />
 	{:else}

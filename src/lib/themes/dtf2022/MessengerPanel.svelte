@@ -6,7 +6,9 @@
 	import { authStorage } from '$lib/storage/auth.svelte';
 	import Preloader from './ui/Preloader.svelte';
 	import ChannelItem from './messenger/ChannelItem.svelte';
+	import PlainChannelItem from './messenger/PlainChannelItem.svelte';
 	import { loadOnVisible } from './loadOnVisible';
+	import { themeSettings } from './themeSettings.svelte';
 
 	let {
 		page = false,
@@ -22,6 +24,7 @@
 		onclose?: () => void;
 	} = $props();
 
+	let canon = $derived(themeSettings.messengerCanon);
 	let myId = $derived(currentUser.value ? String(currentUser.value.id) : undefined);
 
 	// После ошибки сам не повторяет: для этого есть «Повторить» и переподключение
@@ -38,10 +41,10 @@
 	}
 </script>
 
-<div class={['messenger-panel', page && 'messenger-panel--page']}>
+<div class={['messenger-panel', { 'messenger-panel--page': page, 'messenger-panel--canon': canon }]}>
 	<header class="messenger-panel__header">
 		<span class="messenger-panel__title">Сообщения</span>
-		{#if authStorage.isAuthenticated && messenger.channelsLoaded}
+		{#if authStorage.isAuthenticated && messenger.channelsLoaded && !canon}
 			<button
 				type="button"
 				class={['messenger-panel__refresh', messenger.channelsLoading && 'messenger-panel__refresh--busy']}
@@ -64,18 +67,29 @@
 				<button type="button" class="messenger-panel__retry" onclick={() => messenger.loadChannels(true)}>Повторить</button>
 			</div>
 		{:else if messenger.channelsLoading && messenger.channels.length === 0}
-			<div class="messenger-panel__loader"><Preloader /></div>
+			{#if canon}
+				<!-- Заготовки строк, как в выпадашке DTF -->
+				<div role="status" aria-label="Загрузка">
+					{#each { length: 3 }}
+						<div class="messenger-panel__skeleton"><span></span><span></span><span></span></div>
+					{/each}
+				</div>
+			{:else}
+				<div class="messenger-panel__loader"><Preloader /></div>
+			{/if}
 		{:else if messenger.channels.length === 0}
 			<p class="messenger-panel__status">Пока нет диалогов. Начать общение можно кнопкой «Написать» в профиле пользователя.</p>
 		{:else}
 			<div class="messenger-panel__list">
 				{#each messenger.channels as channel (channel.id)}
-					<ChannelItem
-						{channel}
-						mine={myId !== undefined && channel.lastMessage?.author?.id === myId}
-						selected={selectedId !== undefined && (selectedId === channel.id || selectedId === channel.idOriginal)}
-						onclick={() => onselect(channel.id)}
-					/>
+					{@const mine = myId !== undefined && channel.lastMessage?.author?.id === myId}
+					{@const selected = selectedId !== undefined && (selectedId === channel.id || selectedId === channel.idOriginal)}
+					{@const onclick = () => onselect(channel.id)}
+					{#if canon}
+						<PlainChannelItem {channel} {mine} {selected} {page} {onclick} />
+					{:else}
+						<ChannelItem {channel} {mine} {selected} {onclick} />
+					{/if}
 				{/each}
 				{#if messenger.channelsError}
 					<button type="button" class="messenger-panel__retry" onclick={loadMore}>Не удалось загрузить. Повторить</button>
@@ -98,7 +112,7 @@
 					onclose?.();
 				}}
 			>
-				Все сообщения
+				{canon ? 'Перейти к сообщениям' : 'Все сообщения'}
 			</a>
 		</footer>
 	{/if}
@@ -226,5 +240,72 @@
 
 	.messenger-panel__footer-link:hover {
 		color: var(--text-hover);
+	}
+
+	/* Канонический вид: мессенджер DTF, .messenger-panel */
+	.messenger-panel--canon .messenger-panel__list {
+		padding: 0;
+	}
+
+	.messenger-panel--canon:not(.messenger-panel--page) .messenger-panel__header {
+		padding: 12px 13px;
+		border-bottom: 1px solid var(--border-subtle);
+	}
+
+	.messenger-panel--canon:not(.messenger-panel--page) .messenger-panel__title {
+		font-size: 13px;
+		line-height: 13px;
+	}
+
+	.messenger-panel--canon.messenger-panel--page .messenger-panel__header {
+		height: 51px;
+		border-bottom: 1px solid var(--border-subtle-2);
+	}
+
+	.messenger-panel--canon.messenger-panel--page .messenger-panel__title {
+		font-size: 15px;
+		font-weight: 700;
+	}
+
+	.messenger-panel--canon:not(.messenger-panel--page) .messenger-panel__body {
+		max-height: 444px;
+	}
+
+	.messenger-panel--canon .messenger-panel__footer-link {
+		padding: 15px;
+		font-size: 13px;
+		line-height: 13px;
+	}
+
+	.messenger-panel__skeleton {
+		display: grid;
+		grid-template: 10px 10px / 36px minmax(0, 210px);
+		gap: 8px 12px;
+		align-content: center;
+		height: 60px;
+		padding: 0 15px;
+		animation: messenger-panel-pulse 1.5s ease infinite;
+	}
+
+	.messenger-panel__skeleton span {
+		border-radius: 5px;
+		background: var(--bg-secondary);
+	}
+
+	.messenger-panel__skeleton span:first-child {
+		grid-row: span 2;
+		align-self: center;
+		height: 36px;
+		border-radius: 50%;
+	}
+
+	.messenger-panel__skeleton span:nth-child(2) {
+		width: 33%;
+	}
+
+	@keyframes messenger-panel-pulse {
+		50% {
+			opacity: 0.6;
+		}
 	}
 </style>
