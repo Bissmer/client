@@ -328,6 +328,7 @@
 						replying={composer.replyTo === row.key}
 						canReply={!blocked}
 						hiddenReplies={collapsed.has(row.key) && row.comment.children.length > 0 ? (row.comment._totalReplies ?? row.comment.children.length) : 0}
+						headerTap
 						panObserver={isAutopan ? logic.engine.panObserver : undefined}
 						onreply={() => composer.reply(row.key)}
 						onedit={() => composer.edit(row.key, row.comment.content, row.comment.media)}

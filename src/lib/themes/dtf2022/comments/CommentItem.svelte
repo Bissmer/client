@@ -7,6 +7,7 @@
 	import { openExternalUrl } from '$lib/capacitor';
 	import { lazyVideo } from '$lib/actions/lazyVideo';
 	import MediaGate from '$lib/components/MediaGate.svelte';
+	import { haptics } from '$lib/haptics';
 	import { animatedAvatar } from '$lib/actions/animatedAvatar.svelte';
 	import { mediaContextMenu } from '$lib/actions/mediaContextMenu';
 	import { api } from '$lib/api/index.svelte';
@@ -51,6 +52,7 @@
 		replying = false,
 		canReply = true,
 		hiddenReplies = 0,
+		headerTap = false,
 		measure,
 		panObserver,
 		onreply,
@@ -71,6 +73,8 @@
 		/** Писать нельзя (бан, чёрный список): кнопки «Ответить» нет */
 		canReply?: boolean;
 		hiddenReplies?: number;
+		/** Касание пустого места в шапке сворачивает и разворачивает ответы: линия ветки для пальца узкая */
+		headerTap?: boolean;
 		/** Замер высоты строки для окна списка */
 		measure?: Attachment<HTMLElement>;
 		panObserver?: IntersectionObserver;
@@ -148,6 +152,9 @@
 	const onopenchange = (open: boolean) => { openPickers += open ? 1 : -1; };
 	let canEdit = $state(false);
 	let menuItems = $derived([
+		...(comment.children.length > 0
+			? [{ value: 'branch' as const, label: hiddenReplies ? 'Развернуть ветку' : 'Свернуть ветку', icon: hiddenReplies ? 'v_chevron_down' : 'v_chevron_up', group: 'branch' }]
+			: []),
 		{ value: 'copy' as const, label: 'Копировать ссылку', icon: 'v_link', group: 'content' },
 		...openDtfItem(comment.sourceId, 'content'),
 		{
@@ -170,8 +177,23 @@
 		api.getCommentControls(comment.id).then((controls) => (canEdit = controls.edit)).catch(() => (canEdit = false));
 	}
 
-	function selectMenuItem(item: 'history' | 'edit' | 'open_dtf' | 'copy' | 'favorite' | 'complain' | AuthorAction) {
+	function toggleBranch() {
+		if (hiddenReplies) onexpand();
+		else onlineclick(row.key);
+	}
+
+	/** Шапка — всё до низа аватара. Имя, время и кнопки в ней остаются собой: считается только сам фон */
+	function onHeaderTap(e: MouseEvent & { currentTarget: HTMLElement }) {
+		if (e.target !== e.currentTarget || !comment.children.length || menuOpen || openPickers > 0) return;
+		const avatar = e.currentTarget.querySelector(':scope > .comment-item__avatar');
+		if (!avatar || e.clientY > avatar.getBoundingClientRect().bottom) return;
+		// Мышью удобнее линия, а щелчок по фону снимает выделение текста
+		if (matchMedia('(pointer: coarse)').matches) toggleBranch();
+	}
+
+	function selectMenuItem(item: 'branch' | 'history' | 'edit' | 'open_dtf' | 'copy' | 'favorite' | 'complain' | AuthorAction) {
 		if (item.endsWith('_author')) runAuthorAction(item as AuthorAction, comment.author);
+		else if (item === 'branch') toggleBranch();
 		else if (item === 'history') showingHistory = true;
 		else if (item === 'edit') onedit();
 		else if (item === 'open_dtf') openExternalUrl(`https://dtf.ru/${comment.postId}?comment=${comment.id}`);
@@ -291,9 +313,12 @@
 					}
 				]}
 				title="Свернуть ветку"
-				onmouseenter={() => onlinehover(i)}
-				onmouseleave={() => onlinehover(null)}
-				onclick={() => onlineclick(line.owner)}
+				onpointerenter={(e) => (activeTheme.gestures || e.pointerType !== 'touch') && onlinehover(i)}
+				onpointerleave={() => onlinehover(null)}
+				onclick={() => {
+					if (activeTheme.gestures) haptics.tick();
+					onlineclick(line.owner);
+				}}
 			>
 				{#if line.border}
 					<span class="comment-item__thread-bar"></span>
@@ -302,7 +327,9 @@
 		{/each}
 	</div>
 
-	<div class="comment-item__content" {@attach authorZoneMenu(() => (comment.isRemoved && !isRestoredShown ? undefined : shownAuthor), '.comment-item__time')}>
+	<!-- То же действие есть в меню комментария, поэтому касание шапки без роли и фокуса -->
+	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+	<div class="comment-item__content" onclick={headerTap ? onHeaderTap : undefined} {@attach authorZoneMenu(() => (comment.isRemoved && !isRestoredShown ? undefined : shownAuthor), '.comment-item__time')}>
 		{#if comment.isRemoved && !isRestoredShown}
 			<div class="comment-item__avatar">
 				<div class="comment-item__avatar-image">
@@ -762,16 +789,15 @@
 		pointer-events: none;
 	}
 
-	@media (hover: hover) and (pointer: fine) {
-		.comment-item__thread-line--highlighted > .comment-item__thread-bar {
-			border-color: var(--color-branch-hover);
-			border-left-width: 2px;
-		}
+	/* Без условия на мышь: под пальцем подсветку ставит разметка, пока он на линии, и только в темах с жестами */
+	.comment-item__thread-line--highlighted > .comment-item__thread-bar {
+		border-color: var(--color-branch-hover);
+		border-left-width: 2px;
+	}
 
-		.comment-item__thread-line--highlighted:not(.comment-item__thread-line--max-level):last-child::before {
-			border-color: var(--color-branch-hover);
-			border-width: 0 0 2px 2px;
-		}
+	.comment-item__thread-line--highlighted:not(.comment-item__thread-line--max-level):last-child::before {
+		border-color: var(--color-branch-hover);
+		border-width: 0 0 2px 2px;
 	}
 
 	/* Содержимое: строки-flex, переносы — через .comment-item__break */
