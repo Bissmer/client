@@ -62,6 +62,7 @@ describe('auth & proxy failover', () => {
 			videoAutoplay: 'auto',
 			gifAutoplay: 'auto',
 			feedMediaClick: 'post',
+			announcements: true,
 			remarkView: 'text',
 			autoUpvoteComments: false,
 			restoreScope: 'all',

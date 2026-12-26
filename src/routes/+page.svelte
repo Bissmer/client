@@ -2,7 +2,9 @@
 	import { page, navigating } from '$app/state';
 	import { disableScrollHandling } from '$app/navigation';
 	import { flushSync, onMount, untrack } from 'svelte';
+	import { announcements } from '$lib/announcements.svelte';
 	import FeedList from '$lib/components/FeedList.svelte';
+	import ImportantAnnouncement from '$lib/components/ImportantAnnouncement.svelte';
 	import ScreenBar from '$lib/components/ScreenBar.svelte';
 	import { FEEDS, feed, feedFromUrl, neighborFeed, openFeedTab, sortingFromUrl, type FeedName } from '$lib/feed.svelte';
 	import { feedSwipe, swipeAllowed } from '$lib/feedSwipe';
@@ -108,6 +110,15 @@
 		refresh: () => feed.refresh(true)
 	});
 
+	// Объявления: при открытии, обновлении ленты и возврате в приложение. Проскролленную ленту новое объявление сдвинуло бы под пальцем
+	$effect(() => {
+		void feed.refreshCount;
+		untrack(() => announcements.load());
+	});
+	const onReturn = () => {
+		if (document.visibilityState === 'visible' && scrollY < 100) announcements.load();
+	};
+
 	onMount(() => {
 		pageReady().then(warmNeighbors);
 	});
@@ -118,9 +129,13 @@
 </svelte:head>
 
 <svelte:window onscroll={rememberScroll} />
+<svelte:document onvisibilitychange={onReturn} />
 
 <div class="feeds">
 	<ScreenBar screen="feed" />
+	{#each announcements.important as item (item.id)}
+		<ImportantAnnouncement {item} />
+	{/each}
 	<div class={['feeds__track', { 'feeds__track--swipe': activeTheme.gestures }]} bind:this={track} {@attach activeTheme.gestures ? swipe : undefined} {@attach activeTheme.gestures ? pull : undefined}>
 		{#each FEEDS as name (name)}
 			{#if feed.kept.includes(name)}

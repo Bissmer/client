@@ -362,6 +362,14 @@ const openOnDtfField: ToggleField = {
 	default: true
 };
 
+const announcementsField: ToggleField = {
+	key: 'announcements',
+	type: 'toggle',
+	title: 'Анонсы reDTF в ленте',
+	description: 'Новости проекта первым постом в «Популярном». Важные объявления показываются всегда',
+	default: true
+};
+
 const watermarkField: ToggleField = {
 	key: 'watermark',
 	type: 'toggle',
@@ -796,6 +804,14 @@ export function buildDeclarativePages(
 					}]
 				},
 				{ id: 'other-theme-fields', entries: themeEntries(otherFields, themeValues) },
+				{
+					id: 'announcements',
+					entries: [{
+						field: announcementsField,
+						getValue: () => settings.value.announcements,
+						setValue: (value) => settings.patch({ announcements: Boolean(value) })
+					}]
+				},
 				{
 					id: 'sharing',
 					entries: [{

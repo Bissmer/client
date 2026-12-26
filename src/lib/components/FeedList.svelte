@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { announcements } from '$lib/announcements.svelte';
 	import { api } from '$lib/api/index.svelte';
 	import type { PaginatedResult, Post } from '$lib/api/types';
 	import { appendUnique, postKey } from '$lib/api/utils';
@@ -16,6 +17,7 @@
 	import { markFeedLoaded } from '$lib/ready';
 	import { editorialNews } from '$lib/editorialNews.svelte';
 	import { hidesSeenIn, seenSnapshot, trackInFeed, tracksFeed } from '$lib/storage/seen.svelte';
+	import { settings } from '$lib/storage/settings.svelte';
 
 	/*
 	 * Одна лента главной. Страница держит несколько таких сразу: неактивная скрыта, но сохраняет посты,
@@ -26,6 +28,8 @@
 	const CHUNK_SIZE = 5;
 	// Сколько страниц подряд, целиком из прочитанного, пропускаем, пока ищем непрочитанные
 	const MAX_SKIPPED_PAGES = 10;
+	// Сколько лента ждёт пост анонса, мс: потом показывается без него, а он встанет на место, когда загрузится
+	const ANNOUNCED_WAIT = 1500;
 
 	// Прочитанное на момент загрузки ленты: за сессию оно остаётся на месте, пока ленту не обновят
 	let seen = $state.raw(new Set<string>());
@@ -36,9 +40,22 @@
 	const withoutSeen = (result: PaginatedResult<Post>): PaginatedResult<Post> => ({ ...result, items: unseen(result.items) });
 	const hasMore = (result: PaginatedResult<Post>) => !!result.cursors && Object.keys(result.cursors).length > 0;
 
+	// Анонс проекта — первым постом после новостей редакции. Опубликованный на DTF грузится сам, из ленты его копия убирается
+	let announcement = $derived(name === 'popular' && sorting === 'now' && hasThemeComponent(activeTheme.chain, 'Announcement') ? announcements.post : undefined);
+	let announcedId = $derived(announcement?.postId);
+	// Последний ответ: `post` нет, если пост не загрузился. Следующая загрузка ленты попробует снова
+	let announced = $state.raw<{ id: number; post?: Post }>();
+	let announcedPost = $derived(announced?.id === announcedId ? announced?.post : undefined);
+	async function loadAnnounced(isRefresh = false) {
+		const id = announcedId;
+		if (!id) return;
+		const post = await api.getPost(id, 'dtf', isRefresh).catch(() => undefined);
+		if (id === announcedId) announced = { id, post: post ?? announcedPost };
+	}
+
 	let feedResult = $state.raw<PaginatedResult<Post> | null>(null);
 	let renderedCount = $state(0);
-	let renderedItems = $derived(feedResult ? feedResult.items.slice(0, renderedCount) : []);
+	let renderedItems = $derived(feedResult ? feedResult.items.slice(0, renderedCount).filter((post) => !announcedPost || postKey(post) !== postKey(announcedPost)) : []);
 	let loading = $state(true);
 	let loadingMore = $state(false);
 	let refreshing = $state(false);
@@ -92,7 +109,8 @@
 				loadFeed(name, sorting, isRefresh),
 				preloadThemeComponent(activeTheme.chain, 'Post'),
 				preloadThemeComponent(activeTheme.chain, 'FeedTabs'),
-				...(showNews ? [preloadThemeComponent(activeTheme.chain, 'EditorialNews'), editorialNews.loadInitial(isRefresh)] : [])
+				...(showNews ? [preloadThemeComponent(activeTheme.chain, 'EditorialNews'), editorialNews.loadInitial(isRefresh)] : []),
+				...(announcement ? [preloadThemeComponent(activeTheme.chain, 'Announcement'), Promise.race([loadAnnounced(isRefresh), new Promise((done) => setTimeout(done, ANNOUNCED_WAIT))])] : [])
 			]);
 			// Скрытая лента (соседняя для свайпа) строит список в простое: сборка десятков карточек не должна совпасть с прокруткой
 			if (!active) await new Promise((done) => ('requestIdleCallback' in window ? requestIdleCallback(done, { timeout: 300 }) : setTimeout(done)));
@@ -181,6 +199,11 @@
 		});
 	});
 
+	// Анонс пришёл, когда лента уже загружена
+	$effect(() => {
+		if (announcedId) untrack(() => loadAnnounced());
+	});
+
 	// Вернулись на ленту: свежие посты, если она у верха
 	let wasActive = untrack(() => active);
 	$effect(() => {
@@ -244,6 +267,16 @@
 						{:else}
 							{#if name === 'popular' && sorting === 'now'}
 								<ThemeLoader componentName="EditorialNews" />
+							{/if}
+							<!-- Пост анонса не загрузился: остаётся карточка, если у анонса есть свой заголовок -->
+							{#if announcement && (announcedPost || (announcement.title && (!announcedId || announced?.id === announcedId)))}
+								<ThemeLoader
+									componentName="Announcement"
+									{announcement}
+									post={announcedPost}
+									onhide={() => announcement && announcements.hidePost(announcement.id)}
+									onnever={() => settings.patch({ announcements: false })}
+								/>
 							{/if}
 							{#each renderedItems as post, i (post.sourceId + '_' + post.id)}
 								{#if i === NOTICE_AFTER_POST && showNotice}

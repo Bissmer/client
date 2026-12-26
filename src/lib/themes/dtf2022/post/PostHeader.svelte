@@ -1,3 +1,14 @@
+<script lang="ts" module>
+	/** Пункт меню «⋯» сверх обычных: его действие знает тот, кто рисует карточку */
+	export interface ExtraMenuItem {
+		value: string;
+		label: string;
+		icon?: string;
+		group?: string;
+		onselect: () => void;
+	}
+</script>
+
 <script lang="ts">
 	import type { ContentControls, Post } from '$lib/api/types';
 	import { goto } from '$app/navigation';
@@ -23,6 +34,7 @@
 		variant = 'card',
 		subscribe = false,
 		onoverlaychange,
+		extraMenu = [],
 		onsummary,
 		summaryOpen = false
 	}: {
@@ -32,6 +44,7 @@
 		/** Кнопка «Подписаться» справа */
 		subscribe?: boolean;
 		onoverlaychange?: (open: boolean) => void;
+		extraMenu?: ExtraMenuItem[];
 		/** Кнопка «Кратко» слева от «⋯»: показать или убрать краткое содержание (Generative Intelligence) */
 		onsummary?: () => void;
 		summaryOpen?: boolean;
@@ -83,7 +96,8 @@
 		...(others && currentUser.value ? [{ value: 'hide_post' as const, label: 'Скрыть пост', icon: 'v_eye', hint: 'Пост пропадёт из всех ваших лент на DTF' }] : []),
 		...(others ? authorMenuItems(post.author) : []),
 		...(others ? [{ value: 'complain' as const, label: 'Пожаловаться', icon: 'v_flag', group: 'moderation' }] : []),
-		...(isOwnDtf && controls?.remove ? [{ value: 'delete_post' as const, label: 'Удалить', icon: 'v_delete', group: 'moderation' }] : [])
+		...(isOwnDtf && controls?.remove ? [{ value: 'delete_post' as const, label: 'Удалить', icon: 'v_delete', group: 'moderation' }] : []),
+		...extraMenu
 	]);
 	let showMenu = $derived(menuItems.length > 0);
 
@@ -121,8 +135,11 @@
 		}
 	}
 
-	function selectMenuItem(item: 'open_dtf' | 'copy' | 'hide_post' | 'complain' | 'copy_to_draft' | 'delete_post' | AuthorAction) {
-		if (item.endsWith('_author')) {
+	function selectMenuItem(item: string) {
+		const extra = extraMenu.find(({ value }) => value === item);
+		if (extra) {
+			extra.onselect();
+		} else if (item.endsWith('_author')) {
 			runAuthorAction(item as AuthorAction, post.author);
 		} else if (item === 'open_dtf') {
 			openExternalUrl(`https://dtf.ru/${post.id}`);

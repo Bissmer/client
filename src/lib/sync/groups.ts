@@ -108,6 +108,7 @@ export const KEYS: Record<string, KeyRule> = {
 	'redtf:settings:pinned-subsites': { group: 'app' },
 	[INTELLIGENCE_KEY]: { group: 'app' },
 	'redtf:data:feedNotice': { group: 'app', merge: mergeNotice },
+	'redtf:data:announcements': { group: 'app' },
 	'redtf:settings:filter': {
 		group: 'filters',
 		merge: { fields: { tags: { id: String }, keywords: { id: String }, users: { id: (user) => (user as HiddenUser | null)?.id ?? '' } } },

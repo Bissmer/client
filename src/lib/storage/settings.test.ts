@@ -60,6 +60,7 @@ describe('settings & shouldVirtualizeComments', () => {
 			videoAutoplay: 'auto',
 			gifAutoplay: 'auto',
 			feedMediaClick: 'post',
+			announcements: true,
 			remarkView: 'text',
 			autoUpvoteComments: false,
 			restoreScope: 'all',

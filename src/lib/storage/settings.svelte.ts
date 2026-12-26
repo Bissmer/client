@@ -96,6 +96,8 @@ export interface AppSettings {
 	gifAutoplay: MediaAutoplay;
 	/** Нажатие на картинку, GIF или кадр галереи в карточке поста: 'image' (просмотр), 'post' (открыть пост), 'none' (ничего) */
 	feedMediaClick: FeedMediaClick;
+	/** Анонсы проекта первым постом «Популярного» (см. announcements.svelte.ts). Важных объявлений не касается */
+	announcements: boolean;
 	/** Заметки о пользователях рядом с именем: 'text' (точка и текст), 'plain' (только текст), 'dot' (только точка), 'off' (не показывать) */
 	remarkView: RemarkView;
 	/** Выбранная иконка приложения и вкладки браузера: 'default' | 'bluer' | 'white' | 'newyear' | 'custom' */
@@ -216,6 +218,7 @@ export const settings = persistedState<AppSettings>(
 		videoAutoplay: 'auto',
 		gifAutoplay: 'auto',
 		feedMediaClick: 'post',
+		announcements: true,
 		remarkView: 'text',
 		autoUpvoteComments: false,
 		restoreScope: 'all',
