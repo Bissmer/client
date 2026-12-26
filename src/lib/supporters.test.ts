@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
 	formatAmount,
 	normalizeSupportersData,
-	safeJsonParse,
 	fetchSupportersFromNetwork,
 	resetSupportersMemoryCache
 } from './supporters';
+import { safeJsonParse } from './dataRepo';
 
 describe('supporters', () => {
 	beforeEach(() => {
@@ -120,6 +120,11 @@ describe('supporters', () => {
 				"name": "Тест"
 			}`;
 			expect(safeJsonParse(raw)).toEqual({ name: 'Тест' });
+		});
+
+		it('не портит ссылки и запятые внутри строк', () => {
+			const raw = '{ "link": "https://t.me/x", // канал\n "text": "a, ]", }';
+			expect(safeJsonParse(raw)).toEqual({ link: 'https://t.me/x', text: 'a, ]' });
 		});
 	});
 
