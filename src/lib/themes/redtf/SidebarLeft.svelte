@@ -105,6 +105,9 @@
 					<svg class="icon" height="50" width="128" aria-hidden="true">
 						<use href="#redtf_logo"></use>
 					</svg>
+					{#if themeSettings.season}
+						{#await import('./season/LogoSnow.svelte') then { default: LogoSnow }}<LogoSnow />{/await}
+					{/if}
 				</a>
 			</div>
 
@@ -238,6 +241,7 @@
 	}
 
 	.panel-logo {
+		position: relative;
 		display: flex;
 		align-items: center;
 		padding-left: 15px;

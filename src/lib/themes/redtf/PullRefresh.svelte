@@ -3,6 +3,7 @@
 	import { isOnTop } from '$lib/navigation';
 	import Preloader from '../dtf2022/ui/Preloader.svelte';
 	import { sidebar } from '../dtf2022/sidebar.svelte';
+	import { themeSettings } from './themeSettings.svelte';
 
 	/*
 	 * Обновление жестом на смартфоне, тем же приёмом, что боковая панель (pushDrawer.ts): шапка стоит, страница уезжает вниз,
@@ -19,6 +20,7 @@
 	let inner = $state<HTMLElement>();
 	let loading = $state(false);
 	let notificationsPull = $state(false);
+	let pulling = $state(false);
 	// Страница, которая уезжает. Берётся на старте: страницы пересоздаются
 	let content: HTMLElement | null = null;
 	// Панель видимого экрана лежит внутри страницы, но при жесте стоит на месте: её сдвиг гасится, а щель открывается под ней
@@ -37,6 +39,7 @@
 			const header = body?.previousElementSibling;
 			if (!bar?.offsetHeight) bar = null;
 			area.style.visibility = 'visible';
+			pulling = true;
 			if (header) {
 				// Щель едет со списком при прокрутке к началу, в том числе при повторном нажатии на вкладку.
 				const gap = area;
@@ -60,6 +63,8 @@
 		if (bar || notificationsPull) area.style.height = `${y}px`;
 		// Подсказка стоит посередине щели и выходит из глубины к порогу; загрузка — к своей щели
 		const q = Math.min(1, y / (loading ? LOADING : THRESHOLD));
+		// Чем дальше тянут, тем гуще метель
+		area.style.setProperty('--density', `${q}`);
 		inner.style.transform = `translate3d(0, ${y / 2}px, 0) scale(${DEPTH + (1 - DEPTH) * q})`;
 		inner.style.opacity = `${Math.max(0, q * 1.5 - 0.5)}`;
 	}
@@ -74,6 +79,7 @@
 		if (inner) inner.style.transform = inner.style.opacity = '';
 		content = null;
 		loading = false;
+		pulling = false;
 		notificationsPull = false;
 	}
 
@@ -98,6 +104,9 @@
 </script>
 
 <div class={['pull', { 'pull--notifications': notificationsPull }]} hidden={notificationsPull && !isOnTop('notifications')} bind:this={area} aria-hidden="true">
+	{#if pulling && themeSettings.season}
+		{#await import('./season/Snow.svelte') then { default: Snow }}<Snow wind />{/await}
+	{/if}
 	<div class="pull__inner" bind:this={inner}>
 		<span class={['pull__hint', { 'pull__hint--hidden': loading }]}>Отпустите, чтобы перезагрузить</span>
 		{#if loading}

@@ -1,3 +1,4 @@
+import { currentSeason, type SeasonId } from '$lib/season';
 import { activeThemeSettings } from '../settings.svelte';
 
 /**
@@ -30,6 +31,13 @@ export const themeSettings = {
 		if (typeof val === 'boolean') return val;
 		if (typeof window === 'undefined') return true;
 		return !window.matchMedia?.('(prefers-reduced-transparency: reduce)').matches;
+	},
+	/**
+	 * Идущий сейчас сезон праздничного оформления, если оно не выключено.
+	 * ponytail: дата не реактивна, открытое приложение сменит сезон после перезапуска; понадобится точнее — таймер до границы сезона
+	 */
+	get season(): SeasonId | undefined {
+		return activeThemeSettings().value.season === false ? undefined : currentSeason();
 	},
 	/** Блюр верхней панели */
 	get headerBlur(): boolean {

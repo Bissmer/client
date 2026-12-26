@@ -587,7 +587,7 @@ const THEME_GROUP_KEYS = {
 	messages: new Set(['messengerStyle']),
 	editor: new Set(['editorFullscreen']),
 	comment: new Set(['pinnedBackground', 'swipeColumn']),
-	app: new Set(['transparencyEffects']),
+	app: new Set(['transparencyEffects', 'season']),
 	motion: new Set(['mobileTransition', 'transitionSpeed'])
 } as const;
 
@@ -703,7 +703,7 @@ export function buildDeclarativePages(
 						field: transparencyField,
 						getValue: () => themeValues.value.transparencyEffects ?? transparencyField.default,
 						setValue: (value) => themeValues.patch({ transparencyEffects: Boolean(value) })
-					}],
+					}, ...themeEntries(themeFields.filter((f) => f.key === 'season'), themeValues)],
 					link: {
 						title: 'Иконка приложения',
 						targetPageId: 'app-icon',

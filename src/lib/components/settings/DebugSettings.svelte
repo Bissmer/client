@@ -46,6 +46,7 @@
 	let isMobile = $state(false);
 
 	let copied = $state(false);
+	let salute = $state(false);
 
 	function refreshMetrics() {
 		if (typeof window === 'undefined') return;
@@ -327,6 +328,9 @@
 				{copied ? 'Скопировано!' : 'Скопировать метрики'}
 			</SettingsButton>
 		</SettingsRow>
+		<SettingsRow title="Новогодний салют" subtitle="Как в полночь 31 декабря. Нажатие убирает его">
+			<SettingsButton onclick={() => (salute = true)}>Показать</SettingsButton>
+		</SettingsRow>
 		<SettingsRow title="Сбросить оверлеи" subtitle="Отключить подсветку и HUD">
 			<SettingsButton
 				variant="flat"
@@ -350,6 +354,12 @@
 		{/if}
 	</SettingsGroup>
 </div>
+
+{#if salute}
+	{#await import('$lib/components/NewYearSalute.svelte') then { default: NewYearSalute }}
+		<NewYearSalute ondone={() => (salute = false)} />
+	{/await}
+{/if}
 
 <style>
 	.settings-cards {

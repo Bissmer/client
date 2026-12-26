@@ -7,6 +7,13 @@ import { SETTINGS_VERSION, THEME_SETTINGS_VERSION } from '$lib/storage/defaults'
 const template = readFileSync('.svelte-kit/app-template.html', 'utf8');
 const script = template.match(/<script>([\s\S]*?)<\/script>/)![1];
 
+/** Скрипт запускается в новогоднюю ночь */
+class NewYearsEve extends Date {
+	constructor() {
+		super(2026, 11, 31);
+	}
+}
+
 function boot(
 	theme: string,
 	themeData: Record<string, unknown>,
@@ -23,6 +30,7 @@ function boot(
 	const colors: string[] = [];
 	const scheme = { setAttribute: (_: string, value: string) => colors.push(value) };
 	runInNewContext(script, {
+		Date: NewYearsEve,
 		localStorage: { getItem: (key: string) => data[key] ?? null },
 		window: { matchMedia: () => ({ matches: dark }) },
 		document: {
@@ -63,6 +71,12 @@ describe('синхронное оформление до загрузки при
 		const auto = boot('redtf', { palette: 'auto' }, true, SETTINGS_VERSION, 1);
 		expect(auto.dataset.themeMode).toBe('dark');
 		expect(auto.dataset.palette).toBe('dark');
+	});
+
+	it('ставит сезон для заставки только теме, которая украшается', () => {
+		expect(boot('redtf', {}, true).dataset.season).toBe('newyear');
+		expect(boot('redtf', { season: false }, true).dataset.season).toBeUndefined();
+		expect(boot('dtf2022', { season: true }, true).dataset.season).toBeUndefined();
 	});
 
 	it('отбрасывает старую версию общих настроек', () => {

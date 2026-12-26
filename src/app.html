@@ -33,8 +33,10 @@
 						|| matchMedia('(display-mode: standalone)').matches
 						|| matchMedia('(display-mode: window-controls-overlay)').matches;
 					document.documentElement.dataset.splash = standalone ? 'none' : 'quick';
-					// Заливка знака каждый раз своя
-					document.documentElement.dataset.splashFill = ['sweep', 'drop', 'ripple', 'outline'][Math.floor(Math.random() * 4)];
+					// Заливка знака каждый раз своя. Зимой к ним добавляется снег, под Новый год — только он (сезон поставил скрипт выше)
+					const season = document.documentElement.dataset.season;
+					const fills = season === 'newyear' ? ['snow'] : ['sweep', 'drop', 'ripple', 'outline', ...(season === 'winter' ? ['snow'] : [])];
+					document.documentElement.dataset.splashFill = fills[Math.floor(Math.random() * fills.length)];
 				}
 				const st = JSON.parse(localStorage.getItem('redtf:settings'));
 				const themeId = st?.d?.theme ?? 'redtf';
@@ -335,7 +337,45 @@
 			}
 			html[data-splash-fill='outline'] #splash .splash-mark { --run: 1s cubic-bezier(0.65, 0, 0.35, 1) 1.1s; }
 
+			/* Снег: сугроб с белым гребнем поднимается снизу и оставляет за собой цвет, вокруг знака идёт снег */
+			#splash .splash-drift {
+				inset: 0; background: linear-gradient(90deg, #1693e5 var(--split), var(--ink) 0);
+				animation: splash-drift 1.7s cubic-bezier(0.45, 0, 0.3, 1) 0.3s both;
+			}
+			#splash .splash-drift::before {
+				content: ''; position: absolute; left: -6px; right: -6px; bottom: calc(100% - 1px); height: 15px;
+				background: radial-gradient(ellipse 15px 9px at 50% 9px, #fff 96%, transparent) 0 0 / 22px 9px repeat-x,
+					linear-gradient(#fff, #fff) 0 100% / 100% 7px no-repeat;
+			}
+			#splash .splash-flakes {
+				--flake: #fff;
+				position: absolute; left: 50%; top: 50%; width: 340px; height: 260px; margin: -130px 0 0 -170px; overflow: hidden;
+				-webkit-mask-image: radial-gradient(closest-side, #000 45%, transparent); mask-image: radial-gradient(closest-side, #000 45%, transparent);
+			}
+			html[data-theme-mode='light'] #splash .splash-flakes { --flake: #8fc4ec; }
+			#splash .splash-flakes i {
+				position: absolute; inset: -130px 0 0; background-size: 170px 130px;
+				background-image: radial-gradient(circle at 20px 18px, var(--flake) 1px, transparent 1.7px), radial-gradient(circle at 66px 84px, var(--flake) 1.2px, transparent 1.9px),
+					radial-gradient(circle at 112px 40px, var(--flake) 0.9px, transparent 1.6px), radial-gradient(circle at 150px 110px, var(--flake) 1.1px, transparent 1.8px);
+				opacity: 0.7; animation: splash-snow 4.5s linear infinite;
+			}
+			#splash .splash-flakes i + i { background-size: 230px 130px; background-position-x: 40px; opacity: 1; animation-duration: 3.1s; }
+			@keyframes splash-drift { from { transform: translateY(calc(100% + 16px)); } }
+			@keyframes splash-snow { to { transform: translateY(130px); } }
+
+			/* Под Новый год двоеточие знака — две лампочки гирлянды, мигают по очереди */
+			#splash .splash-bulbs b {
+				position: absolute; left: 58.8%; top: 26.8%; width: 7.5%; height: 27.3%; border-radius: 20% / 23%;
+				background: #ff4f4f; box-shadow: 0 0 14px 1px #ff4f4f; animation: splash-bulb 0.75s ease-in-out infinite alternate;
+			}
+			#splash .splash-bulbs b + b { top: 72.4%; background: #ffc83d; box-shadow: 0 0 14px 1px #ffc83d; animation-delay: -0.75s; }
+			html:not([data-season='newyear']) #splash .splash-bulbs { display: none; }
+			@keyframes splash-bulb { from { opacity: 0.15; } }
+
 			/* Какие слои у какой заливки; без выбора — мягкий край */
+			html:not([data-splash-fill='snow']) #splash .splash-drift,
+			html:not([data-splash-fill='snow']) #splash .splash-flakes,
+			html[data-splash-fill='snow'] #splash .splash-fill,
 			html[data-splash-fill='drop'] #splash .splash-fill,
 			html[data-splash-fill='ripple'] #splash .splash-fill,
 			html:not([data-splash-fill='drop']):not([data-splash-fill='ripple']) #splash .splash-half,
@@ -351,6 +391,7 @@
 				#splash .splash-bg, #splash .splash-logo, #splash .splash-mark, #splash .splash-tagline, #splash .splash-hint { transition-duration: 0.01ms; transition-delay: 0s; }
 				#splash .g, #splash .dot { animation: none; opacity: 1; }
 				#splash .splash-mark, #splash .splash-mark * { animation: none; }
+				#splash .splash-flakes { display: none; }
 				html[data-splash='quick'] #splash[data-leaving] .splash-bg { animation-duration: 0.01ms; }
 			}
 		</style>
@@ -381,12 +422,15 @@
 					</defs>
 					<g class="splash-base"><use href="#splash-mark-re" /><use href="#splash-mark-d" /></g>
 				</svg>
+				<div class="splash-flakes"><i></i><i></i></div>
 				<div class="splash-color">
+					<div class="splash-drift"></div>
 					<div class="splash-fill"><i></i></div>
 					<div class="splash-half"><i></i><i class="ring"></i><i class="ring"></i></div>
 					<div class="splash-half"><i></i><i class="ring"></i><i class="ring"></i></div>
 				</div>
 				<svg class="splash-stroke" viewBox="0 0 494 119" xmlns="http://www.w3.org/2000/svg"><use class="stroke-re" href="#splash-mark-re" /><use class="stroke-d" href="#splash-mark-d" /></svg>
+				<div class="splash-bulbs"><b></b><b></b></div>
 			</div>
 			<div class="splash-hint" role="status">
 				Загрузка длится дольше ожидаемого

@@ -29,7 +29,8 @@ export function apply(id: string, variant: number): Scene | undefined {
 	const frame = scene.stack?.[variant];
 	preview(CHANNEL, () => {
 		settings.patch({ ...scene.settings, ...frame?.settings, theme });
-		getThemeSettings(theme).patch({ ...scene.themeSettings, ...frame?.themeSettings });
+		// Кадры не зависят от дня съёмки: праздничное оформление включает только сама сцена
+		getThemeSettings(theme).patch({ season: false, ...scene.themeSettings, ...frame?.themeSettings });
 		remarkStore.patch(remarks);
 		blueprintConsent.accept();
 	});

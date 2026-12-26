@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { authStorage } from '$lib/storage/auth.svelte';
 	import { cssUrl } from '$lib/sanitize';
@@ -23,12 +23,17 @@
 		avatarOpensMenu: avatarOpensMenuProp,
 		createButtonPos: createButtonPosProp,
 		searchBarMode: searchBarModeProp,
-		messengerPos: messengerPosProp
+		messengerPos: messengerPosProp,
+		backdrop,
+		logoDecor
 	}: {
 		avatarOpensMenu?: boolean;
 		createButtonPos?: 'top' | 'sidebar';
 		searchBarMode?: 'always' | 'button';
 		messengerPos?: 'header' | 'sidebar' | 'menu';
+		/** Для форков: слой под содержимым шапки и накладка поверх знака внутри ссылки-логотипа */
+		backdrop?: Snippet;
+		logoDecor?: Snippet;
 	} = $props();
 
 	let avatarOpensMenu = $derived(avatarOpensMenuProp ?? themeSettings.avatarOpensMenu);
@@ -102,6 +107,7 @@
 		}
 	]}
 >
+	{@render backdrop?.()}
 	<div class="header-container">
 		<div class="header-left">
 			<div
@@ -121,6 +127,7 @@
 				<svg class="icon" height="50" width="128" aria-hidden="true">
 					<use href="#redtf_logo"></use>
 				</svg>
+				{@render logoDecor?.()}
 			</a>
 		</div>
 
@@ -470,6 +477,7 @@
 	}
 
 	.header-logo {
+		position: relative;
 		padding-left: 15px;
 		display: flex;
 	}

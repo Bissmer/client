@@ -23,6 +23,13 @@
 	const wide = new MediaQuery('min-width: 1400px');
 	let rightBar = $derived(wide.current ? themeSettings.rightBar : undefined);
 
+	// Сезон читает CSS темы (иней на картинках); до загрузки приложения атрибут ставит ранний скрипт (bootstrap.ts)
+	$effect(() => {
+		const { dataset } = document.documentElement;
+		if (themeSettings.season) dataset.season = themeSettings.season;
+		return () => delete dataset.season;
+	});
+
 	// Ширину колонки читают и каркас, и шапка (theme.css), а шапка стоит вне каркаса
 	$effect(() => {
 		if (!rightBar) return;
@@ -56,6 +63,10 @@
 <MessengerWindow />
 
 <Toasts />
+
+{#if themeSettings.season === 'newyear'}
+	{#await import('./season/Midnight.svelte') then { default: Midnight }}<Midnight />{/await}
+{/if}
 
 {#if remarkEditor.target}
 	{#key remarkEditor.target}

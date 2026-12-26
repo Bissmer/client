@@ -101,6 +101,10 @@
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 		<div class="surface" onclick={toTop}>
 			{#if screen === 'feed'}
+				<!-- Снег только у ленты: на остальных экранах в панели заголовок -->
+				{#if themeSettings.season}
+					{#await import('./season/Snow.svelte') then { default: Snow }}<Snow />{/await}
+				{/if}
 				{@render control(sidebar.open ? 'Закрыть меню' : 'Открыть меню', 'v_menu', () => sidebar.toggle(), sidebar.open)}
 			{:else if page.state.overlays?.length}
 				{@render control('Назад', 'v_arrow_left', closeOverlay)}
@@ -195,6 +199,8 @@
 		--search-overlay-left: max(16px, env(safe-area-inset-left, 0px));
 		--search-overlay-right: max(16px, env(safe-area-inset-right, 0px));
 		position: relative;
+		/* Снег лежит под кнопками, но над фоном панели */
+		isolation: isolate;
 		display: flex;
 		align-items: center;
 		gap: 4px;

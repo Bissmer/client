@@ -576,6 +576,13 @@ export default defineTheme({
 			default: defaultTransparency()
 		},
 		{
+			key: 'season',
+			type: 'toggle',
+			title: 'Праздничное оформление',
+			description: 'Приложение украшается к праздникам',
+			default: true
+		},
+		{
 			key: 'centeredLayout',
 			type: 'toggle',
 			title: 'Раскладка по центру',

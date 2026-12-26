@@ -25,6 +25,7 @@
 | `src/lib/storage/` | всё, что хранится в localStorage | [storage](docs/architecture/storage.md) |
 | `src/lib/sync/`, `src/lib/components/sync/` | резервная копия и синхронизация: группы, снимки, слияние, шифрование, прогоны, окно подключения | [sync](docs/architecture/sync.md) |
 | `src/app.html`, `src/lib/splash.ts`, `src/lib/components/Welcome.svelte` | заставка при запуске и приветствие первого входа | [splash](docs/architecture/splash.md) |
+| `src/lib/season.ts`, папка `season/` темы | праздничное оформление: сезоны по датам, украшения темы | [seasons](docs/architecture/seasons.md) |
 | `src/lib/api/` | фасад `api`, провайдеры, подключаемые источники | [api](docs/architecture/api.md), [data-sources](docs/architecture/data-sources/README.md) |
 | `src/lib/api/providers/dtf/realtime.ts`, подписки `api.subscribe*` в фасаде | сокет DTF: транспорт, разбор событий, подписки на комментарии, уведомления и сообщения | [realtime](docs/architecture/realtime.md) |
 | `src/lib/api/messenger.svelte.ts` | личные сообщения: диалоги, переписка, счётчик, окно чата | [realtime](docs/architecture/realtime.md#личные-сообщения) |
