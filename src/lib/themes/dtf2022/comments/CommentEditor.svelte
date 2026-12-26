@@ -24,7 +24,7 @@
 	import GifPicker from './GifPicker.svelte';
 	import { attachmentThumbUrl } from './attachments';
 	import { extractMediaFiles, isVideoFile } from './clipboard';
-	import { findMentionQuery, mentionDisplayText, mergeMentionCandidates, parseCommentEditorParts, serializeEditorElement } from './mentions';
+	import { findMentionQuery, mentionDisplayText, mergeMentionCandidates, moveCaretToEnd, parseCommentEditorParts, serializeEditorElement } from './mentions';
 
 	let {
 		text = $bindable(''),
@@ -107,16 +107,6 @@
 		return span;
 	}
 
-	function moveCaretToEnd(el: HTMLElement) {
-		const sel = el.ownerDocument.getSelection();
-		if (!sel) return;
-		const range = el.ownerDocument.createRange();
-		range.selectNodeContents(el);
-		range.collapse(false);
-		sel.removeAllRanges();
-		sel.addRange(range);
-	}
-
 	function renderEditorText(el: HTMLElement, value: string) {
 		if (!value) {
 			el.replaceChildren();
@@ -125,6 +115,8 @@
 		const nodes = parseCommentEditorParts(value).map((part) =>
 			part.type === 'text' ? document.createTextNode(part.text) : createMentionSpan(part)
 		);
+		// Последний перевод строки браузер не рисует: без замыкающего <br> каретка осталась бы на прежней строке
+		if (value.endsWith('\n')) nodes.push(document.createElement('br'));
 		el.replaceChildren(...nodes);
 	}
 

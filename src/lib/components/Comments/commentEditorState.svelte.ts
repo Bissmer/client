@@ -16,6 +16,15 @@ interface Options {
 	onSent: (key: string) => void;
 }
 
+/** Цитата в комментарии DTF — строки с «>». Пустые строки выбрасываем: они разбили бы её на несколько */
+const toQuote = (text: string) =>
+	text
+		.split(/\r?\n/)
+		.map((line) => line.trim())
+		.filter(Boolean)
+		.map((line) => `> ${line}`)
+		.join('\n');
+
 /**
  * Редактор комментариев под постом, общий для тем: куда он встал (ответ, правка), что в нём набрано
  * и отправка. Набранное сохраняется черновиком (`commentDrafts`), тема только рисует `CommentEditor`.
@@ -120,6 +129,18 @@ export class CommentEditorState {
 
 	edit(key: string, content: string, attached: CommentMedia[] = []) {
 		this.moveTo(key, { content, attached });
+	}
+
+	/**
+	 * Цитата в конец набранного: из комментария — в ответ на него, из поста (`key` пуст) — в комментарий под постом.
+	 * Начатую правку переезд редактора стёр бы, поэтому тогда цитата дописывается в неё. Во время отправки не берём:
+	 * после неё редактор очистится вместе с цитатой
+	 */
+	quote(key: string | null, text: string) {
+		if (this.#opts.blocked() || this.sending) return;
+		if (!this.editMode && key !== this.replyTo) this.moveTo(key);
+		const before = this.#draft.trimEnd();
+		this.draft = `${before && `${before}\n\n`}${toQuote(text)}\n`;
 	}
 
 	/** «Отмена» выбрасывает набранное, в том числе сохранённый черновик */

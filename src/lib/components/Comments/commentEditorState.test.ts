@@ -76,6 +76,27 @@ describe('CommentEditorState', () => {
 		expect(composer.editMode).toBe(false);
 	});
 
+	it('цитата встаёт после набранного: из комментария — в ответ на него, из поста — под пост', () => {
+		const composer = make();
+		composer.quote(null, 'Первый абзац\n\n  Второй ');
+		expect(composer.draft).toBe('> Первый абзац\n> Второй\n');
+
+		composer.quote('dtf_1', 'раз');
+		composer.draft += 'ответ';
+		composer.quote('dtf_1', 'два');
+		expect(composer.replyTo).toBe('dtf_1');
+		expect(composer.draft).toBe('> раз\nответ\n\n> два\n');
+	});
+
+	it('цитата не бросает начатую правку', () => {
+		const composer = make();
+		composer.edit('dtf_2', 'мой текст');
+		composer.quote('dtf_1', 'чужой');
+		expect(composer.editMode).toBe(true);
+		expect(composer.replyTo).toBe('dtf_2');
+		expect(composer.draft).toBe('мой текст\n\n> чужой\n');
+	});
+
 	it('отмена удаляет сохранённый черновик', () => {
 		const composer = make();
 		composer.draft = 'набрано';
