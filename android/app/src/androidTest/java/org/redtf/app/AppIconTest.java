@@ -22,7 +22,7 @@ public class AppIconTest {
 		Intent link = new Intent(Intent.ACTION_VIEW, Uri.parse("https://dtf.ru/")).setPackage(pkg);
 		String previous = context.getPackageManager().queryIntentActivities(launcher, 0).get(0).activityInfo.name;
 		try {
-			for (String name : new String[]{"bluer", "white", "white", "default"}) {
+			for (String name : new String[]{"bluer", "white", "white", "newyear", "default"}) {
 				AppIconPlugin.select(context, name);
 				List<ResolveInfo> entries = context.getPackageManager().queryIntentActivities(launcher, 0);
 				assertEquals(1, entries.size());

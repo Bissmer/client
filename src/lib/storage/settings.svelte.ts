@@ -98,7 +98,7 @@ export interface AppSettings {
 	feedMediaClick: FeedMediaClick;
 	/** Заметки о пользователях рядом с именем: 'text' (точка и текст), 'plain' (только текст), 'dot' (только точка), 'off' (не показывать) */
 	remarkView: RemarkView;
-	/** Выбранная иконка приложения и вкладки браузера: 'default' | 'bluer' | 'white' | 'custom' */
+	/** Выбранная иконка приложения и вкладки браузера: 'default' | 'bluer' | 'white' | 'newyear' | 'custom' */
 	appIcon: AppIconId;
 	/** Пользовательская иконка в формате data URI (image/png или image/svg+xml) */
 	customIconData?: string | null;

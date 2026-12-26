@@ -30,7 +30,7 @@ describe('pwa manager', () => {
 	it('статические веб-манифесты содержат тёмные theme_color и background_color', async () => {
 		const fs = await import('fs');
 		const path = await import('path');
-		const manifests = ['manifest.webmanifest', 'manifest-bluer.webmanifest', 'manifest-white.webmanifest'];
+		const manifests = ['manifest.webmanifest', 'manifest-bluer.webmanifest', 'manifest-white.webmanifest', 'manifest-newyear.webmanifest'];
 
 		for (const filename of manifests) {
 			const filePath = path.resolve(__dirname, '../../static', filename);

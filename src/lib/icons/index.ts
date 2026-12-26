@@ -2,12 +2,12 @@ import { asset } from '$app/paths';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isNative } from '$lib/capacitor';
 
-export type AppIconId = 'default' | 'bluer' | 'white' | 'custom';
+export type AppIconId = 'default' | 'bluer' | 'white' | 'newyear' | 'custom';
 
-export type AppSvgAsset = 'icons/app-default.svg' | 'icons/app-bluer.svg' | 'icons/app-white.svg';
-export type FavSvgAsset = 'icons/fav-default.svg' | 'icons/fav-bluer.svg' | 'icons/fav-white.svg';
-export type AppleIconAsset = 'icons/app-default-180.png' | 'icons/app-bluer-180.png' | 'icons/app-white-180.png';
-export type ManifestAsset = 'manifest.webmanifest' | 'manifest-bluer.webmanifest' | 'manifest-white.webmanifest';
+export type AppSvgAsset = 'icons/app-default.svg' | 'icons/app-bluer.svg' | 'icons/app-white.svg' | 'icons/app-newyear.svg';
+export type FavSvgAsset = 'icons/fav-default.svg' | 'icons/fav-bluer.svg' | 'icons/fav-white.svg' | 'icons/fav-newyear.svg';
+export type AppleIconAsset = 'icons/app-default-180.png' | 'icons/app-bluer-180.png' | 'icons/app-white-180.png' | 'icons/app-newyear-180.png';
+export type ManifestAsset = 'manifest.webmanifest' | 'manifest-bluer.webmanifest' | 'manifest-white.webmanifest' | 'manifest-newyear.webmanifest';
 
 export interface AppIconInfo {
 	id: AppIconId;
@@ -50,6 +50,16 @@ export const APP_ICONS: AppIconInfo[] = [
 		favSvg: 'icons/fav-white.svg',
 		appleIcon: 'icons/app-white-180.png',
 		manifest: 'manifest-white.webmanifest'
+	},
+	{
+		id: 'newyear',
+		title: 'Новогодняя',
+		description: 'Зимняя ночь и колпак на логотипе',
+		bgColor: '#0E3A63',
+		appSvg: 'icons/app-newyear.svg',
+		favSvg: 'icons/fav-newyear.svg',
+		appleIcon: 'icons/app-newyear-180.png',
+		manifest: 'manifest-newyear.webmanifest'
 	}
 ];
 

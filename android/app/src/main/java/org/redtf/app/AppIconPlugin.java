@@ -12,7 +12,7 @@ import java.util.List;
 
 @CapacitorPlugin(name = "AppIcon")
 public class AppIconPlugin extends Plugin {
-	private static final List<String> ICONS = Arrays.asList("default", "bluer", "white");
+	private static final List<String> ICONS = Arrays.asList("default", "bluer", "white", "newyear");
 
 	@PluginMethod
 	public void change(PluginCall call) {
