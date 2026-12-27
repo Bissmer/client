@@ -27,7 +27,7 @@
 	import { commentSwipe, type SwipeView } from './comments/commentSwipe';
 	import SwipeColumn, { swipeColumnActions } from './comments/SwipeColumn.svelte';
 	import { reflow } from './comments/branchMotion';
-	import QuotePill from './comments/QuotePill.svelte';
+	import QuoteButton from './comments/QuoteButton.svelte';
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { reducedMotion } from '$lib/motion';
@@ -383,7 +383,7 @@
 	</div>
 </section>
 
-<QuotePill section={sectionEl} active={active && !blocked} onquote={quote} />
+<QuoteButton section={sectionEl} active={active && !blocked} onquote={quote} />
 
 <style>
 	.comments-section {

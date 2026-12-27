@@ -16,7 +16,7 @@ const SYSTEM_MENU = 64;
  * Где встать кнопке у выделения. Мышь: у того конца, где её отпустили, снаружи текста. Палец: под выделением, ниже
  * маркеров и системного меню. Выделение целиком за краем видимой области — `null`.
  */
-export function placePill({
+export function placeButton({
 	first,
 	last,
 	backward,

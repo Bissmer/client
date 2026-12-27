@@ -1,18 +1,18 @@
 <script lang="ts">
 	import { appear, disappear } from '$lib/themes/appear';
 	import { hasSelectionMenu, onSelectionItem, setSelectionItem } from '$lib/capacitor/selectionMenu';
-	import { placePill } from './quotePlace';
+	import { placeButton } from './quotePlace';
 
 	/*
 	 * «Цитировать» для выделенного текста поста или комментария. В приложении для Android это пункт системного меню
-	 * выделения. Браузер свои пункты туда не пускает, поэтому там рядом с выделением встаёт таблетка: только когда оно
+	 * выделения. Браузер свои пункты туда не пускает, поэтому там рядом с выделением встаёт кнопка: только когда оно
 	 * закончено, и не под системным меню. На время прокрутки и правки выделения она пропадает
 	 */
 
 	const TITLE = 'Цитировать';
 	/** Сколько выделение должно простоять без изменений: маркерами на телефоне его двигают рывками */
 	const SETTLE_MS = { mouse: 120, touch: 300 };
-	/** Тап по таблетке в части браузеров снимает выделение раньше, чем придёт click */
+	/** Тап по кнопке в части браузеров снимает выделение раньше, чем придёт click */
 	const CLICK_MS = 300;
 
 	interface Quote {
@@ -41,7 +41,7 @@
 	} = $props();
 
 	let shown = $state.raw<(Selected & { touch: boolean }) | null>(null);
-	let pill: HTMLElement | undefined;
+	let button: HTMLElement | undefined;
 
 	/**
 	 * Текст, который можно процитировать: блоки поста (без кнопок и карточки автора под ними) или комментарий,
@@ -102,7 +102,7 @@
 
 		function show() {
 			const found = read();
-			// Системное меню появляется только от пальца, мыши в приложении нужна та же таблетка
+			// Системное меню появляется только от пальца, мыши в приложении нужна та же кнопка
 			if (!found || (touch && hasSelectionMenu())) return;
 			shown = { ...found, touch };
 		}
@@ -123,12 +123,12 @@
 		window.addEventListener('resize', update, options);
 		window.addEventListener('pointerdown', (e) => {
 			touch = e.pointerType !== 'mouse';
-			pressed = !!pill?.contains(e.target as Node);
+			pressed = !!button?.contains(e.target as Node);
 			if (pressed) return;
 			// На полосе прокрутки отпускание мыши не приходит
 			dragging = !touch && e.clientX < document.documentElement.clientWidth;
 			changed = false;
-			// Нажатие мимо прячет таблетку: кнопка под ним может открыть меню или окно, а выделение не снимет
+			// Нажатие мимо прячет кнопку: элемент под ним может открыть меню или окно, а выделение не снимет
 			clearTimeout(timer);
 			shown = null;
 		}, options);
@@ -161,13 +161,13 @@
 	});
 
 	const place = ({ range, backward, touch }: NonNullable<typeof shown>) => (el: HTMLElement) => {
-		pill = el;
-		// Верхний слой: таблетку не обрезают и не сдвигают ни панорама веток, ни переходы страниц
+		button = el;
+		// Верхний слой: кнопку не обрезают и не сдвигают ни панорама веток, ни переходы страниц
 		el.showPopover?.();
 		const rects = [...range.getClientRects()].filter((r) => r.width && r.height);
 		const style = getComputedStyle(el);
 		const spot = rects.length
-			? placePill({
+			? placeButton({
 					first: rects[0],
 					last: rects[rects.length - 1],
 					backward,
@@ -186,7 +186,7 @@
 			appear('popoverIn')(el);
 		}
 		return () => {
-			if (pill === el) pill = undefined;
+			if (button === el) button = undefined;
 		};
 	};
 </script>
@@ -197,7 +197,7 @@
 		<!-- Нажатие не должно снимать выделение -->
 		<button
 			type="button"
-			class="quote-pill"
+			class="quote-button"
 			popover="manual"
 			data-haptic
 			onmousedown={(e) => e.preventDefault()}
@@ -205,63 +205,78 @@
 			{@attach place(current)}
 			out:disappear|global={'popoverOut'}
 		>
-			<svg class="icon" width="16" height="16" aria-hidden="true"><use href="#entry_quote"></use></svg>
-			{TITLE}
+			<span class="quote-button__item">
+				<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#entry_quote"></use></svg>
+				{TITLE}
+			</span>
 		</button>
 	{/key}
 {/if}
 
 <style>
-	/* Поля — видимая часть экрана между шапкой и нижней панелью: их читает `place` */
-	.quote-pill {
+	/* Меню из одного пункта: плашка и строка внутри те же, что у ContextMenu.
+	   Поля — видимая часть экрана между шапкой и нижней панелью: их читает `place` */
+	.quote-button {
 		position: fixed;
 		inset: auto;
 		z-index: 95;
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		height: 36px;
 		margin: 0;
-		padding: 0 14px 0 12px;
+		padding: 4px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: 8px;
 		overflow: visible;
 		scroll-margin: var(--header-height, 0px) 0 0;
-		background: var(--bg-card);
-		box-shadow: var(--shadow-dropdown), 0 0 0 1px var(--border-subtle-2);
+		background-color: var(--bg-card);
+		box-shadow: var(--shadow-dropdown);
 		color: var(--text-primary);
 		font: inherit;
-		font-size: 14px;
-		font-weight: 500;
+		font-size: 15px;
 		line-height: 20px;
 		white-space: nowrap;
 		user-select: none;
 		cursor: pointer;
+		outline: 0;
 	}
 
-	.quote-pill:hover {
-		background: var(--bg-card-hover);
+	.quote-button__item {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 6px 10px;
+		border-radius: 6px;
 	}
 
-	.quote-pill .icon {
+	.quote-button:hover .quote-button__item {
+		background-color: var(--bg-card-hover);
+	}
+
+	.quote-button:active .quote-button__item {
+		background-color: var(--bg-card-active);
+	}
+
+	.quote-button:focus-visible .quote-button__item {
+		outline: 2px solid var(--color-blue);
+		outline-offset: -2px;
+	}
+
+	.icon {
 		flex-shrink: 0;
-		color: var(--color-blue);
 	}
 
 	@media (pointer: coarse) {
-		.quote-pill {
-			height: 40px;
+		.quote-button {
+			border-radius: 12px;
+			font-size: 16px;
 		}
 
-		.quote-pill::after {
-			content: '';
-			position: absolute;
-			inset: -2px 0;
+		.quote-button__item {
+			padding: 10px 14px;
+			border-radius: 8px;
 		}
 	}
 
 	@media (max-width: 719px) {
-		.quote-pill {
+		.quote-button {
 			scroll-margin-bottom: var(--mobile-bar-height, 0px);
 		}
 	}
