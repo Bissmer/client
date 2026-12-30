@@ -185,13 +185,18 @@ class PwaManager {
 	onUpdateAction?: (immediate: boolean) => Promise<void> | void;
 
 	async update() {
-		if (this.onUpdateAction) {
-			await this.onUpdateAction(true);
-			return;
-		}
 		// Повторный тап, пока обновление идёт, ничего не делает
 		if (this.updating) return;
 		this.updating = true;
+
+		if (this.onUpdateAction) {
+			try {
+				await this.onUpdateAction(true);
+			} finally {
+				this.updating = false;
+			}
+			return;
+		}
 
 		// Сохранённый воркер мог устареть (его заменила более новая сборка): берём тот, что ждёт сейчас
 		const waiting = this.registration?.waiting ?? this.waitingWorker;

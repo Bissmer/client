@@ -6,6 +6,7 @@
 	import PullPill from '$lib/components/PullPill.svelte';
 	import { MOBILE_BREAKPOINT } from '$lib/themes/types';
 	import MobileBar from '../dtf2022/MobileBar.svelte';
+	import MessengerWindow from '../dtf2022/MessengerWindow.svelte';
 	import { sidebar } from '../dtf2022/sidebar.svelte';
 	import Toasts from '../dtf2022/ui/Toasts.svelte';
 	import RemarkEditor from '../dtf2022/ui/RemarkEditor.svelte';
@@ -21,6 +22,13 @@
 	// Правой колонке есть место только от 1400px; на узком окне её код, запросы и сокет не нужны
 	const wide = new MediaQuery('min-width: 1400px');
 	let rightBar = $derived(wide.current ? themeSettings.rightBar : undefined);
+
+	// Сезон читает CSS темы (иней на картинках); до загрузки приложения атрибут ставит ранний скрипт (bootstrap.ts)
+	$effect(() => {
+		const { dataset } = document.documentElement;
+		if (themeSettings.season) dataset.season = themeSettings.season;
+		return () => delete dataset.season;
+	});
 
 	// Ширину колонки читают и каркас, и шапка (theme.css), а шапка стоит вне каркаса
 	$effect(() => {
@@ -52,7 +60,13 @@
 
 <MobileBar />
 
+<MessengerWindow />
+
 <Toasts />
+
+{#if themeSettings.season === 'newyear'}
+	{#await import('./season/Midnight.svelte') then { default: Midnight }}<Midnight />{/await}
+{/if}
 
 {#if remarkEditor.target}
 	{#key remarkEditor.target}

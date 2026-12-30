@@ -46,12 +46,41 @@
 			target.removeEventListener('pointerleave', onLeave);
 		};
 	};
+
+	const retryOnError: Attachment<HTMLImageElement> = (img) => {
+		let attempts = 0;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const onError = () => {
+			if (attempts >= 2) return;
+			attempts += 1;
+			const targetSrc = img.getAttribute('src');
+			if (!targetSrc) return;
+			clearTimeout(timer);
+			// Пауза со сдвигом нужна на случай, если новая категория реакций ещё не прогрета и Leonardo отдал 429
+			timer = setTimeout(() => {
+				if (!img.isConnected || img.getAttribute('src') !== targetSrc) return;
+				img.removeAttribute('src');
+				img.src = targetSrc;
+			}, 500 * attempts + Math.floor(Math.random() * 500));
+		};
+		const onLoad = () => {
+			attempts = 0;
+			clearTimeout(timer);
+		};
+		img.addEventListener('error', onError);
+		img.addEventListener('load', onLoad);
+		return () => {
+			clearTimeout(timer);
+			img.removeEventListener('error', onError);
+			img.removeEventListener('load', onLoad);
+		};
+	};
 </script>
 
 {#if asset}
 	<img src={animated && asset.animatedUrl ? asset.animatedUrl : asset.url} width={size} height={size}
 		alt={labeled ? asset.name : ''} loading={lazy ? 'lazy' : undefined} decoding={lazy ? 'async' : undefined}
-		{@attach animMode === 'hover' ? hoverAttachment : undefined} />
+		{@attach animMode === 'hover' ? hoverAttachment : undefined} {@attach retryOnError} />
 {:else}
 	<span class="reaction-icon-placeholder" style:--reaction-size={`${size}px`}
 		role="img" aria-label={`Реакция #${id}`} aria-hidden={!labeled}>?</span>

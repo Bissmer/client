@@ -17,7 +17,7 @@
 	import { votesOf } from '$lib/reactions';
 	import { filterSettings, matchCommentFilter } from '$lib/storage/filter.svelte';
 	import { settings } from '$lib/storage/settings.svelte';
-	import { authorZoneMenu, ensureLogin, profileContextMenu } from '../actions.svelte';
+	import { authorZoneMenu, ensureLogin, openDtfItem, profileContextMenu } from '../actions.svelte';
 	import BadgeInfoModal from '../BadgeInfoModal.svelte';
 	import { parseCommentText, type TextSegment } from './commentText';
 	import { toggleCommentFavorite, toggleCommentReaction, voteComment } from './votes.svelte';
@@ -32,6 +32,7 @@
 	import UserBadge, { hasUserBadge } from '../ui/UserBadge.svelte';
 	import Popover from '../ui/Popover.svelte';
 	import CommentEmbed from './CommentEmbed.svelte';
+	import { thumbRefs } from '../thumbs';
 
 	/** Единая карточка комментария: используется в глобальном поиске и в профиле темы redtf */
 	let { comment }: { comment: Comment } = $props();
@@ -72,14 +73,14 @@
 
 	let paragraphs = $derived(parseCommentText(item.searchSnippet || item.content));
 	let images = $derived((item.media ?? []).filter((media) => media.type === 'image' && !isAnimatedMedia(media)));
-	const thumbEls: Record<string, HTMLImageElement | undefined> = {};
+	const thumbs = thumbRefs();
 	let score = $derived(votesOf(item));
 	let onreact = $derived(item.sourceId === 'dtf' ? (id: number) => toggleCommentReaction(item, id, onpatch) : undefined);
 	const onopenchange = (open: boolean) => { openPickers += open ? 1 : -1; };
 
 	let menuItems = $derived([
 		...(hasPost ? [{ value: 'copy' as const, label: 'Копировать ссылку', icon: 'v_link' }] : []),
-		...(hasPost && item.sourceId === 'dtf' ? [{ value: 'open_dtf' as const, label: 'Открыть на DTF', icon: 'v_external' }] : []),
+		...(hasPost ? openDtfItem(item.sourceId) : []),
 		...(item.sourceId === 'dtf' && item.author.id !== currentUser.value?.id
 			? [{ value: 'complain' as const, label: 'Пожаловаться', icon: 'v_flag', group: 'moderation' }]
 			: [])
@@ -217,11 +218,11 @@
 								openLightbox(
 									images.map((m) => m.data),
 									images.indexOf(media),
-									images.map((m) => thumbEls[m.data.uuid] ?? null)
+									images.map((m) => thumbs.of(m.data.uuid))
 								)}
 							{@attach mediaContextMenu({ ...media.data, kind: 'image' })}
 						>
-							<img bind:this={thumbEls[media.data.uuid]} src={getLeonardoUrl(media.data.uuid, { width: 800 })} alt="" loading="lazy" />
+							<img {@attach thumbs.track(media.data.uuid)} src={getLeonardoUrl(media.data.uuid, { width: 800 })} alt="" loading="lazy" />
 						</button>
 					{:else}
 					<CommentEmbed {media} postId={hasPost ? post.id : undefined} commentId={item.id} sourceId={item.sourceId} />

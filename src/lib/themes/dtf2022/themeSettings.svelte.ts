@@ -8,6 +8,7 @@ import { activeThemeSettings } from '../settings.svelte';
  * Варианты и подписи описаны в theme.ts, значение хранится в настройках выбранной темы (в том числе форка).
  */
 export type VotesStyle = 'likes' | 'rating' | 'reactions';
+export type MessengerPos = 'header' | 'sidebar' | 'menu';
 
 export const themeSettings = {
 	get votes(): VotesStyle {
@@ -66,5 +67,14 @@ export const themeSettings = {
 	/** Плавающая панель с кнопками поста, пока читают длинный пост. Настройка есть только у redtf */
 	get floatingActions(): boolean {
 		return activeThemeSettings().value.floatingActions === true;
+	},
+	/** Личные сообщения как в мессенджере DTF: плоский список вместо пузырей */
+	get messengerCanon(): boolean {
+		return activeThemeSettings().value.messengerStyle === 'canon';
+	},
+	/** Расположение кнопки «Сообщения» на десктопе: в dtf2022 всегда 'header', в redtf — из настройки */
+	get messengerPos(): MessengerPos {
+		const value = activeThemeSettings().value.messengerPos;
+		return value === 'sidebar' || value === 'menu' ? value : 'header';
 	}
 };

@@ -1,6 +1,7 @@
 <script lang="ts" module>
 	import CommentArt from './illustrations/CommentArt.svelte';
 	import DeskArt from './illustrations/DeskArt.svelte';
+	import MessengerArt from './illustrations/MessengerArt.svelte';
 	import PhoneArt from './illustrations/PhoneArt.svelte';
 	import PostArt from './illustrations/PostArt.svelte';
 	import RightBarArt from './illustrations/RightBarArt.svelte';
@@ -25,7 +26,8 @@
 		mobileBarBlur: 'phone',
 		pinnedBackground: 'comment',
 		remarkView: 'comment',
-		swipeColumn: 'comment'
+		swipeColumn: 'comment',
+		messengerStyle: 'messenger'
 	} as const;
 
 	/**
@@ -80,6 +82,8 @@
 		<PhoneArt {kind} {v} />
 	{:else if art === 'comment'}
 		<CommentArt {kind} {v} />
+	{:else if art === 'messenger'}
+		<MessengerArt {v} />
 	{/if}
 </div>
 

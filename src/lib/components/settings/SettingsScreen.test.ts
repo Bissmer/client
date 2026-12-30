@@ -284,7 +284,8 @@ describe('SettingsScreen', () => {
 		expect(desktop).not.toContain('Тактильный отклик');
 		expect(desktop).not.toContain('Управление на Android');
 		expect(desktop).not.toContain('Поддержка Predictive Gesture');
-		expect(desktop).not.toContain('data-setting-key="watermark"');
+		expect(desktop).toContain('data-setting-key="openOnDtf"');
+		expect(desktop).toContain('data-setting-key="watermark"');
 		expect(desktop).not.toContain('data-setting-key="useSharePreview"');
 		expect(desktop).toMatch(/Внешний вид[\s\S]*?<button[^>]*class="row[^>]*>[\s\S]*?Иконка приложения[\s\S]*?data-setting-key="transparencyEffects"/);
 		expect(desktop).toContain('Продвинутые визуальные эффекты');
@@ -445,7 +446,7 @@ describe('SettingsScreen', () => {
 		expect(body).toContain('Вес реакций и подсчёт рейтинга');
 	});
 
-	it('показывает переключатель подписи в Комментариях и учитывает touch-флаг', () => {
+	it('ведёт из Комментариев к подписи в Приложении и учитывает touch-флаг', () => {
 		const { body: desktopBody } = render(SettingsScreen, {
 			props: {
 				onclose: () => {},
@@ -458,8 +459,8 @@ describe('SettingsScreen', () => {
 		expect(desktopBody).toContain('Голос за себя при публикации');
 		expect(desktopBody).toContain('Вложенные комментарии');
 		expect(desktopBody).toContain('Виртуализация комментариев');
-		expect(desktopBody).toMatch(/Публикация[\s\S]*?data-setting-key="autoUpvoteComments"[\s\S]*?data-setting-key="watermark"/);
-		expect(desktopBody).toContain('Невидимая подпись reDTF');
+		expect(desktopBody).toMatch(/Публикация[\s\S]*?data-setting-key="autoUpvoteComments"[\s\S]*?<button[^>]*class="row[\s\S]*?Невидимая подпись reDTF/);
+		expect(desktopBody).not.toContain('data-setting-key="watermark"');
 		expect(desktopBody).not.toContain('Действия свайпа по комментарию');
 
 		const { body: tabletBody } = render(SettingsScreen, {

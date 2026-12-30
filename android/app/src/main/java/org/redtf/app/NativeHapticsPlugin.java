@@ -1,5 +1,6 @@
 package org.redtf.app;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.media.AudioAttributes;
 import android.os.Build;
@@ -204,52 +205,53 @@ public class NativeHapticsPlugin extends Plugin {
         call.resolve();
     }
 
+    /**
+     * A slice of the pull hum: short ticks back to back. JS repeats the call every 60 ms while the finger moves,
+     * and the slices join into one continuous texture, like DRAG_INDICATOR_CONTINUOUS in the Android 16 shade.
+     */
     @PluginMethod
     public void tension(PluginCall call) {
         Vibrator vibrator = getVibrator();
-        if (vibrator == null) {
-            call.resolve();
-            return;
-        }
-
-        Float scaleArg = call.getFloat("scale");
+        float scale = Math.max(0f, Math.min(1f, call.getFloat("scale", 0f)));
 
         try {
-            if (scaleArg != null) {
-                float clamped = Math.max(0.02f, Math.min(1.0f, scaleArg));
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isLowTickSupported(vibrator)) {
-                    VibrationEffect.Composition comp = VibrationEffect.startComposition();
-                    comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, clamped);
-                    vibrateWithAttributes(vibrator, comp.compose());
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && isPrimitiveSupported(vibrator, VibrationEffect.Composition.PRIMITIVE_TICK)) {
-                    VibrationEffect.Composition comp = VibrationEffect.startComposition();
-                    comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, Math.max(0.02f, clamped * 0.55f));
-                    vibrateWithAttributes(vibrator, comp.compose());
-                }
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isLowTickSupported(vibrator)) {
-                VibrationEffect.Composition comp = VibrationEffect.startComposition();
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.12f);
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.25f, 38);
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.42f, 30);
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.60f, 24);
-                if (isPrimitiveSupported(vibrator, VibrationEffect.Composition.PRIMITIVE_CLICK)) {
-                    comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.85f, 24);
-                }
-                vibrateWithAttributes(vibrator, comp.compose());
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && isPrimitiveSupported(vibrator, VibrationEffect.Composition.PRIMITIVE_TICK)) {
-                VibrationEffect.Composition comp = VibrationEffect.startComposition();
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.10f);
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.20f, 38);
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.32f, 30);
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.45f, 24);
-                if (isPrimitiveSupported(vibrator, VibrationEffect.Composition.PRIMITIVE_CLICK)) {
-                    comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.80f, 24);
-                }
-                vibrateWithAttributes(vibrator, comp.compose());
+            if (isLowTickSupported(vibrator)) {
+                vibratePipelined(vibrator, hum(vibrator, VibrationEffect.Composition.PRIMITIVE_LOW_TICK, scale));
+            } else if (isPrimitiveSupported(vibrator, VibrationEffect.Composition.PRIMITIVE_TICK)) {
+                vibratePipelined(vibrator, hum(vibrator, VibrationEffect.Composition.PRIMITIVE_TICK, scale * 0.55f));
             }
         } catch (Throwable ignored) {}
 
         call.resolve();
+    }
+
+    /** Enough ticks to outlast the 60 ms call interval plus a frame of jitter: tick length differs between devices */
+    private VibrationEffect hum(Vibrator vibrator, int primitiveId, float scale) {
+        int count = 5;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            int duration = vibrator.getPrimitiveDurations(primitiveId)[0];
+            if (duration > 0) count = Math.max(2, Math.min(12, (int) Math.ceil(70f / duration)));
+        }
+        VibrationEffect.Composition comp = VibrationEffect.startComposition();
+        for (int i = 0; i < count; i++) comp.addPrimitive(primitiveId, scale);
+        return comp.compose();
+    }
+
+    /**
+     * A new vibration normally cuts off the running one, which is felt as a step. FLAG_PIPELINED_EFFECT (Android 14+)
+     * makes it wait its turn instead. The constant is hidden, but setFlags is public and the system honours it for any app.
+     */
+    @SuppressLint("WrongConstant")
+    private void vibratePipelined(Vibrator vibrator, VibrationEffect effect) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            vibrateWithAttributes(vibrator, effect);
+            return;
+        }
+        int pipelined = 1 << 3;
+        vibrator.vibrate(effect, new VibrationAttributes.Builder()
+            .setUsage(VibrationAttributes.USAGE_TOUCH)
+            .setFlags(pipelined, pipelined)
+            .build());
     }
 
     @PluginMethod

@@ -79,6 +79,8 @@ export interface AppSettings {
 	predictiveBack?: boolean;
 	/** Использовать сервис предпросмотра при копировании и шеринге ссылок на посты */
 	useSharePreview: boolean;
+	/** Пункт «Открыть на DTF» в меню постов, комментариев и профилей */
+	openOnDtf: boolean;
 	/** Невидимая подпись reDTF к отправляемым комментариям */
 	watermark: boolean;
 	/** Режим отображения бейджей клиентов у комментариев: 'all' (все), 'redtf_only' (только re), 'none' (скрыты) */
@@ -101,9 +103,11 @@ export interface AppSettings {
 	gifAutoplay: MediaAutoplay;
 	/** Нажатие на картинку, GIF или кадр галереи в карточке поста: 'image' (просмотр), 'post' (открыть пост), 'none' (ничего) */
 	feedMediaClick: FeedMediaClick;
+	/** Анонсы проекта первым постом «Популярного» (см. announcements.svelte.ts). Важных объявлений не касается */
+	announcements: boolean;
 	/** Заметки о пользователях рядом с именем: 'text' (точка и текст), 'plain' (только текст), 'dot' (только точка), 'off' (не показывать) */
 	remarkView: RemarkView;
-	/** Выбранная иконка приложения и вкладки браузера: 'default' | 'bluer' | 'white' | 'custom' */
+	/** Выбранная иконка приложения и вкладки браузера: 'default' | 'bluer' | 'white' | 'newyear' | 'custom' */
 	appIcon: AppIconId;
 	/** Пользовательская иконка в формате data URI (image/png или image/svg+xml) */
 	customIconData?: string | null;
@@ -212,6 +216,7 @@ export const settings = persistedState<AppSettings>(
 		haptics: true,
 		predictiveBack: false,
 		useSharePreview: true,
+		openOnDtf: true,
 		watermark: true,
 		clientBadges: 'redtf_only',
 		mobileBadgesPosition: 'date',
@@ -223,6 +228,7 @@ export const settings = persistedState<AppSettings>(
 		videoAutoplay: 'auto',
 		gifAutoplay: 'auto',
 		feedMediaClick: 'post',
+		announcements: true,
 		remarkView: 'text',
 		autoUpvoteComments: false,
 		restoreScope: 'all',

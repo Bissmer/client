@@ -119,7 +119,7 @@ export function commentSwipe(options: CommentSwipeOptions): Attachment<HTMLEleme
 			render(x);
 			if (!view || !column || !content) return;
 			const armed = isArmed(x, view.armed);
-			if (!armed && !view.armed) tension.move(x, ARM, false);
+			if (!armed && !view.armed) tension.move(x, ARM);
 			// До первого порога колонка идёт за пальцем по вертикали, потом стоит, и палец выбирает в ней действие
 			if (armY === undefined && !armed) column.style.setProperty('--swipe-y', `${startY + dy - layerTop}px`);
 			if (armed && armY === undefined) armY = dy;

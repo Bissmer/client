@@ -15,6 +15,8 @@ import type {
 	GifResult,
 	IgnoredSubsite,
 	MentionUser,
+	MessengerChannel,
+	MessengerMessage,
 	Notification,
 	NotificationChannel,
 	PaginatedResult,
@@ -29,6 +31,7 @@ import type {
 	Reactions,
 	RealtimeCommentEvent,
 	RealtimeLiveEvent,
+	RealtimeMessengerEvent,
 	RealtimeNotificationEvent,
 	RealtimeSubscriptionOptions,
 	RecommendationsCursor,
@@ -51,8 +54,8 @@ import { authStorage } from '$lib/storage/auth.svelte';
 import { addWatermark } from '$lib/watermark';
 import { settings } from '$lib/storage/settings.svelte';
 import { login, loginByToken } from './auth';
-import { mapBadges, mapComment, mapCurrentUser, mapDonationAccount, mapEntryToPost, mapIgnoredSubsite, mapLiveComment, mapMentionUser, mapNotification, mapProfile, mapProfileListItem, mapQuizResult, mapReactionCatalog, mapReactions, mapSearchSnippet, mapSearchSubsite, mapTopBlog } from './mappers';
-import { parseNotificationRealtimeEvent, subscribeChannel, subscribeDtfComments, subscribeDtfLive } from './realtime';
+import { mapBadges, mapComment, mapCurrentUser, mapDonationAccount, mapEntryToPost, mapIgnoredSubsite, mapLiveComment, mapMentionUser, mapMessengerChannel, mapMessengerMessage, mapNotification, mapProfile, mapProfileListItem, mapQuizResult, mapReactionCatalog, mapReactions, mapSearchSnippet, mapSearchSubsite, mapTopBlog } from './mappers';
+import { parseMessengerRealtimeEvent, parseNotificationRealtimeEvent, subscribeChannel, subscribeDtfComments, subscribeDtfLive } from './realtime';
 
 /**
  * Публичный VAPID-ключ DTF: с ним браузер создаёт подписку, на которую шлёт пуши сервер DTF.
@@ -140,18 +143,101 @@ function entriesOf(items: unknown): any[] {
 	return (Array.isArray(items) ? items : []).map((item) => item?.data || item).filter((entry) => entry?.id !== undefined);
 }
 
-/** Личный хеш канала `mobile:{userHash}` приходит в /subsite/me; живёт в памяти только для текущего поколения сессии */
+/** Личные хеши каналов `mobile:{userHash}` и `m:{mHash}` приходят в /subsite/me; живут в памяти только для текущего поколения сессии */
 let userHash: { gen: number; value: string } | undefined;
-let meInFlight: { gen: number; promise: Promise<CurrentUser> } | undefined;
+let mHash: { gen: number; value: string } | undefined;
+let meInFlight: { gen: number; promise: Promise<Record<string, any>> } | undefined;
+
+const MESSENGER_HEADERS = { Accept: 'application/json', pwa: '1' } as const;
 
 function currentSessionGen(): number {
 	return untrack(() => authStorage.generation);
+}
+
+/** Общий in-flight запрос `/subsite/me` для `getMe` и `getAccountSettings`; заодно запоминает `userHash` и `mHash` */
+async function fetchSubsiteMe(fetchFn?: typeof fetch): Promise<Record<string, any>> {
+	requireAuth();
+	const gen = currentSessionGen();
+	if (meInFlight?.gen === gen) return meInFlight.promise;
+
+	const promise = (async () => {
+		// /user/me на всех версиях API отвечает 404; текущий профиль отдаёт /subsite/me (плоский объект,
+		// markdown=false — чтобы description (bio) пришёл сырым текстом)
+		const response = await fetchWithAuth(`${API_URL}/subsite/me?markdown=false`, {}, 'JWTAuthorization', fetchFn);
+		const json = await response.json();
+		const result = json.result ?? {};
+
+		const hash = result.userHash;
+		if (typeof hash === 'string' && hash && currentSessionGen() === gen) userHash = { gen, value: hash };
+		const nextMHash = result.mHash || result.m_hash;
+		if (typeof nextMHash === 'string' && nextMHash && currentSessionGen() === gen) mHash = { gen, value: nextMHash };
+
+		return result;
+	})().finally(() => {
+		if (meInFlight?.promise === promise) meInFlight = undefined;
+	});
+
+	meInFlight = { gen, promise };
+	return promise;
 }
 
 /** Запомненный хеш или, если его ещё нет, свежий /subsite/me; `undefined`, если сервер хеш не дал */
 async function resolveUserHash(): Promise<string | undefined> {
 	if (userHash?.gen !== currentSessionGen()) await dtfApiProvider.getMe();
 	return userHash?.gen === currentSessionGen() ? userHash.value : undefined;
+}
+
+/** Личный хеш канала мессенджера `m:{mHash}` из /subsite/me; `undefined`, если сервер его не дал */
+async function resolveMHash(): Promise<string | undefined> {
+	if (mHash?.gen !== currentSessionGen()) await dtfApiProvider.getMe();
+	return mHash?.gen === currentSessionGen() ? mHash.value : undefined;
+}
+
+/** Подписка на личный канал `{prefix}:{хеш}`: хеш приходит с профилем, поэтому сначала ждём его */
+function subscribePersonal<Event>(
+	label: string,
+	prefix: string,
+	resolveHash: () => Promise<string | undefined>,
+	parse: (raw: Record<string, unknown>) => Event | null,
+	onUpdate: (event: Event) => void,
+	options?: RealtimeSubscriptionOptions
+): () => void {
+	let active = true;
+	let attempt = 0;
+	let unsubChannel: (() => void) | undefined;
+	let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+	const attemptSubscribe = () => {
+		resolveHash()
+			.then((hash) => {
+				// Нет хеша: сервер его не дал, повторы не помогут
+				if (!active || !hash) return;
+				unsubChannel = subscribeChannel(`${prefix}:${hash}`, {
+					onEvent: (raw) => {
+						const ev = parse(raw);
+						if (ev) onUpdate(ev);
+					},
+					onReady: options?.onReady
+				});
+			})
+			.catch((err) => {
+				// Профиль не получен (сеть): повторяем с нарастающей задержкой, пока подписку не отменят
+				if (!active) return;
+				const error = err instanceof Error ? err : new Error(String(err));
+				console.warn(`[realtime] Не удалось подписаться на ${label}:`, error.message);
+				options?.onError?.(error);
+				retryTimer = setTimeout(attemptSubscribe, Math.min(30_000, 2_000 * 2 ** Math.min(attempt++, 4)));
+			});
+	};
+
+	attemptSubscribe();
+
+	return () => {
+		active = false;
+		clearTimeout(retryTimer);
+		unsubChannel?.();
+		unsubChannel = undefined;
+	};
 }
 
 /** Официальный API DTF. Все остальные части приложения ходят сюда только через фасад api. */
@@ -163,28 +249,9 @@ export const dtfApiProvider = {
 	getUserHash: resolveUserHash,
 
 	async getMe(): Promise<CurrentUser> {
-		requireAuth();
-		const gen = currentSessionGen();
-		if (meInFlight?.gen === gen) return meInFlight.promise;
-
-		const promise = (async () => {
-			// /user/me на всех версиях API отвечает 404; текущий профиль отдаёт /subsite/me (плоский объект,
-			// markdown=false — чтобы description (bio) пришёл сырым текстом)
-			const response = await fetchWithAuth(`${API_URL}/subsite/me?markdown=false`);
-			const json = await response.json();
-
-			if (!json.result?.id) throw new Error('Не удалось получить профиль пользователя');
-
-			const hash = json.result.userHash;
-			if (typeof hash === 'string' && hash && currentSessionGen() === gen) userHash = { gen, value: hash };
-
-			return mapCurrentUser(json.result);
-		})().finally(() => {
-			if (meInFlight?.promise === promise) meInFlight = undefined;
-		});
-
-		meInFlight = { gen, promise };
-		return promise;
+		const result = await fetchSubsiteMe();
+		if (!result.id) throw new Error('Не удалось получить профиль пользователя');
+		return mapCurrentUser(result);
 	},
 
 	async getDonationAccount(): Promise<DonationAccount | null> {
@@ -209,10 +276,8 @@ export const dtfApiProvider = {
 		await fetchWithAuth(`${API_URL}/subsite/update`, { method: 'POST', body: formData });
 	},
 
-	async getAccountSettings(): Promise<AccountSettings> {
-		requireAuth();
-		const response = await fetchWithAuth(`${API_URL}/subsite/me?markdown=false`);
-		const me = (await response.json()).result ?? {};
+	async getAccountSettings(options?: { fetch?: typeof fetch }): Promise<AccountSettings> {
+		const me = await fetchSubsiteMe(options?.fetch);
 
 		return {
 			id: me.id,
@@ -786,42 +851,84 @@ export const dtfApiProvider = {
 		onUpdate: (event: RealtimeNotificationEvent) => void,
 		options?: RealtimeSubscriptionOptions
 	): () => void {
-		let active = true;
-		let attempt = 0;
-		let unsubChannel: (() => void) | undefined;
-		let retryTimer: ReturnType<typeof setTimeout> | undefined;
+		return subscribePersonal('уведомления', 'mobile', resolveUserHash, parseNotificationRealtimeEvent, onUpdate, options);
+	},
 
-		const attemptSubscribe = () => {
-			resolveUserHash()
-				.then((hash) => {
-					// Нет хеша: сервер его не дал, повторы не помогут
-					if (!active || !hash) return;
-					unsubChannel = subscribeChannel(`mobile:${hash}`, {
-						onEvent: (raw) => {
-							const ev = parseNotificationRealtimeEvent(raw);
-							if (ev) onUpdate(ev);
-						},
-						onReady: options?.onReady
-					});
-				})
-				.catch((err) => {
-					// Профиль не получен (сеть): повторяем с нарастающей задержкой, пока подписку не отменят
-					if (!active) return;
-					const error = err instanceof Error ? err : new Error(String(err));
-					console.warn('[realtime] Не удалось подписаться на уведомления:', error.message);
-					options?.onError?.(error);
-					retryTimer = setTimeout(attemptSubscribe, Math.min(30_000, 2_000 * 2 ** Math.min(attempt++, 4)));
-				});
+	// --- Мессенджер (личные сообщения, v2.1) ---
+
+	async getMessengerChannels(page = 0): Promise<MessengerChannel[]> {
+		requireAuth();
+		const response = await fetchWithAuth(`${apiV('2.1')}/m/channels?page=${page}`, { headers: MESSENGER_HEADERS });
+		const result = await resultOf(response, 'Не удалось загрузить список диалогов');
+		return (Array.isArray(result?.channels) ? result.channels : []).map(mapMessengerChannel);
+	},
+
+	async getMessengerChannel(id: string): Promise<MessengerChannel | null> {
+		requireAuth();
+		const response = await fetchWithAuth(`${apiV('2.1')}/m/channel?id=${encodeURIComponent(id)}`, { headers: MESSENGER_HEADERS });
+		const result = await resultOf(response, 'Не удалось открыть диалог');
+		return result?.channel ? mapMessengerChannel(result.channel) : null;
+	},
+
+	async getMessengerMessages(channelId: string, beforeTime = 0): Promise<MessengerMessage[]> {
+		requireAuth();
+		const params = new URLSearchParams({ channelId, beforeTime: String(beforeTime) });
+		const response = await fetchWithAuth(`${apiV('2.1')}/m/messages?${params}`, { headers: MESSENGER_HEADERS });
+		const result = await resultOf(response, 'Не удалось загрузить сообщения');
+		return (Array.isArray(result?.messages) ? result.messages : []).map((m: any) => mapMessengerMessage(m, channelId));
+	},
+
+	async sendMessengerMessage(
+		channelId: string,
+		text: string,
+		options?: { idTmp?: number; ts?: number; replyTo?: string }
+	): Promise<{ message: MessengerMessage; channel?: MessengerChannel }> {
+		requireAuth();
+		const ts = options?.ts ?? Date.now() / 1000;
+		const idTmp = options?.idTmp ?? Math.floor(100_000 + Math.random() * 900_000);
+		const fields: Record<string, string | number | boolean> = {
+			channelId,
+			text,
+			media: '[]',
+			idTmp,
+			ts
 		};
+		if (options?.replyTo) fields.replyTo = options.replyTo;
+		const response = await fetchWithAuth(`${apiV('2.1')}/m/send`, {
+			method: 'POST',
+			headers: MESSENGER_HEADERS,
+			body: formOf(fields)
+		});
+		const result = await resultOf(response, 'Не удалось отправить сообщение');
+		if (!result?.message) throw new Error('Не удалось отправить сообщение');
+		const channel = result.channel ? mapMessengerChannel(result.channel) : undefined;
+		const message = mapMessengerMessage(result.message, channel?.id || channelId);
+		const resIdTmp = result.idTmp != null && Number.isFinite(Number(result.idTmp)) ? Number(result.idTmp) : idTmp;
+		return { message: { ...message, idTmp: resIdTmp }, ...(channel && { channel }) };
+	},
 
-		attemptSubscribe();
+	async markMessengerRead(channelId: string): Promise<void> {
+		requireAuth();
+		const response = await fetchWithAuth(`${apiV('2.1')}/m/markAsRead`, {
+			method: 'POST',
+			headers: MESSENGER_HEADERS,
+			body: formOf({ channelId })
+		});
+		await resultOf(response, 'Не удалось отметить диалог прочитанным');
+	},
 
-		return () => {
-			active = false;
-			clearTimeout(retryTimer);
-			unsubChannel?.();
-			unsubChannel = undefined;
-		};
+	async getMessengerCounter(): Promise<number> {
+		requireAuth();
+		const response = await fetchWithAuth(`${apiV('2.1')}/m/counter`, { headers: MESSENGER_HEADERS });
+		const result = await resultOf(response, 'Не удалось получить счётчик сообщений');
+		return Math.max(0, Number(result?.counter) || 0);
+	},
+
+	subscribeMessenger(
+		onUpdate: (event: RealtimeMessengerEvent) => void,
+		options?: RealtimeSubscriptionOptions
+	): () => void {
+		return subscribePersonal('сообщения', 'm', resolveMHash, parseMessengerRealtimeEvent, onUpdate, options);
 	},
 
 	/** Новости редакции порциями (как «Показать ещё» у DTF): курсор — id последней новости, первая порция — без него */

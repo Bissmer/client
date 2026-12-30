@@ -5,7 +5,7 @@
 	import { feed } from '$lib/feed.svelte';
 	import { scrollBehavior } from '$lib/motion';
 	import { closeOverlay, openFeed } from '$lib/navigation';
-	import { authorMenuItems, runAuthorAction, shareLink, sharePost, startWriting, startWritingIn, tagMenuItems, tagTitle, toggleIgnoredTag } from '../dtf2022/actions.svelte';
+	import { profileActionItems, runProfileAction, sharePost, shareProfile, startWriting, startWritingIn, tagMenuItems, tagTitle, toggleIgnoredTag } from '../dtf2022/actions.svelte';
 	import SearchBar from '../dtf2022/SearchBar.svelte';
 	import { sidebar } from '../dtf2022/sidebar.svelte';
 	import Popover from '../dtf2022/ui/Popover.svelte';
@@ -23,6 +23,7 @@
 	/** Писать «сюда» можно в свой блог и в тему; у чужого пользователя нечего предлагать */
 	let canWriteHere = $derived(!!profile && (isMe || !!profile.isCommunity));
 	let menuOpen = $state(false);
+	let profileMenuItems = $derived(profile ? profileActionItems(profile, { isMe }) : []);
 
 	// Заголовок поста появляется, когда его собственный заголовок ушёл за верх экрана
 	let postTitleShown = $state(false);
@@ -100,6 +101,10 @@
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 		<div class="surface" onclick={toTop}>
 			{#if screen === 'feed'}
+				<!-- Снег только у ленты: на остальных экранах в панели заголовок -->
+				{#if themeSettings.season}
+					{#await import('./season/Snow.svelte') then { default: Snow }}<Snow />{/await}
+				{/if}
 				{@render control(sidebar.open ? 'Закрыть меню' : 'Открыть меню', 'v_menu', () => sidebar.toggle(), sidebar.open)}
 			{:else if page.state.overlays?.length}
 				{@render control('Назад', 'v_arrow_left', closeOverlay)}
@@ -132,12 +137,12 @@
 					{#if canWriteHere}
 						{@render control(isMe ? 'Написать пост' : `Написать в «${shared.name}»`, 'v_plus', () => startWritingIn(shared.id))}
 					{/if}
-					{@render control('Поделиться профилем', 'v_share', () => shareLink(shared.url ?? `https://dtf.ru/u/${shared.id}`, shared.name))}
-					{#if !isMe}
+					{@render control('Поделиться профилем', 'v_share', () => shareProfile(shared))}
+					{#if profileMenuItems.length > 0}
 						<Popover
 							bind:open={menuOpen}
-							items={authorMenuItems(shared, { noun: '', blocked: !!currentUser.value && !!shared.isMuted })}
-							onselect={(action) => runAuthorAction(action, shared)}
+							items={profileMenuItems}
+							onselect={(action) => runProfileAction(action, shared)}
 							width="max-content"
 							label="Действия с профилем"
 						>
@@ -194,6 +199,8 @@
 		--search-overlay-left: max(16px, env(safe-area-inset-left, 0px));
 		--search-overlay-right: max(16px, env(safe-area-inset-right, 0px));
 		position: relative;
+		/* Снег лежит под кнопками, но над фоном панели */
+		isolation: isolate;
 		display: flex;
 		align-items: center;
 		gap: 4px;

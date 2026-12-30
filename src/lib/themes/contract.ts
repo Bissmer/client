@@ -1,5 +1,6 @@
 import type { Snippet } from 'svelte';
 import type { Comment, CommentEditorState, CommentTreeItem, Post, Profile, ProfileListItem, ProfileSorting, SearchFilters, SearchSorting, SearchSubsite, TopBlog } from '$lib/api/types';
+import type { Announcement } from '$lib/announcements.svelte';
 import type { FeedName, FeedSorting } from '$lib/feed.svelte';
 
 export type SearchTab = 'posts' | 'comments' | 'blogs' | 'topics';
@@ -10,9 +11,9 @@ export type BookmarkItem = { kind: 'post'; item: Post } | { kind: 'comment'; ite
  * Какие компоненты есть у темы и какие пропсы им передают.
  * Каждый лежит в корне папки темы: `<тема>/<Имя>.svelte`.
  *
- * Обязательные: Header, EditorialNews, FeedTabs, Post, Comments, Profile, ProfileDetails, Notifications, TagPage, RepostsPage, SearchPage, DraftsPage, BookmarksPage, LoginModal, NetworkErrorModal, EditorScreen, Spinner, ReloadPrompt.
+ * Обязательные: Header, EditorialNews, FeedTabs, Post, Comments, Profile, ProfileDetails, Notifications, Messages, TagPage, RepostsPage, SearchPage, DraftsPage, BookmarksPage, LoginModal, NetworkErrorModal, EditorScreen, Spinner, ReloadPrompt.
  * Необязательные (если нет, ядро обходится без них): MainLayout, Lightbox.
- * Необязательные, которых без темы просто нет на экране: FeedNotice, Recommendations, AccountPage, ScreenBar, PagePeek, TopPage, образцы визуального редактора (CommentPreview, HeaderPreview, PostCardPreview, PostPagePreview, MobileBarPreview).
+ * Необязательные, которых без темы просто нет на экране: Announcement, FeedNotice, Recommendations, AccountPage, ScreenBar, PagePeek, TopPage, образцы визуального редактора (CommentPreview, HeaderPreview, PostCardPreview, PostPagePreview, MobileBarPreview).
  * Форк темы (`extends`) может не иметь ничего из этого и взять недостающее у основы.
  */
 export interface ThemeComponents {
@@ -20,6 +21,16 @@ export interface ThemeComponents {
 	/** Каркас страницы, в него вставляется содержимое */
 	MainLayout: { children?: Snippet };
 	EditorialNews: {};
+	/** Анонс проекта первым постом «Популярного»; какой и когда показывать, решает ядро (`announcements`) */
+	Announcement: {
+		announcement: Announcement;
+		/** Анонс опубликован на DTF: показать этот пост. Без него тема рисует свою карточку по `announcement` */
+		post?: Post;
+		/** «Скрыть до следующего анонса» */
+		onhide: () => void;
+		/** «Не показывать анонсы» */
+		onnever: () => void;
+	};
 	/** Плашка между постами ленты с просьбой поддержать проект; её показом управляет ядро (`feedNotice`) */
 	FeedNotice: {
 		/** «Показать позже» */
@@ -130,6 +141,8 @@ export interface ThemeComponents {
 	};
 	/** Страница уведомлений (оверлей notifications) */
 	Notifications: { active?: boolean };
+	/** Страница личных сообщений (оверлей messages) */
+	Messages: { channelId?: string; active?: boolean; onchatopen?: (open: boolean) => void };
 	/** Записи с тегом `tag` (без `#`): одна страница без подгрузки */
 	TagPage: {
 		tag: string;

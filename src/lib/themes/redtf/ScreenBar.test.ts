@@ -20,14 +20,16 @@ it('набор кнопок зависит от экрана', () => {
 
 	expect(render(ScreenBar, { props: { screen: 'tag', tag: 'тег' } }).body).toContain('#Тег');
 
-	// Чужой профиль: поделиться и «⋯»; свой — написать пост и поделиться, без «⋯»
+	// Чужой профиль: поделиться и «⋯»; свой на DTF — написать пост, поделиться и «⋯» (открыть на DTF), не DTF — без «⋯»
 	expect(labels({ screen: 'profile', profile })).toEqual(expect.arrayContaining(['Поделиться профилем', 'Больше']));
 	const me = currentUser as { value?: { id: number } };
 	me.value = { id: 7 };
 	const own = labels({ screen: 'profile', profile });
+	const ownNonDtf = labels({ screen: 'profile', profile: { ...profile, sourceId: 'other' } });
 	me.value = undefined;
-	expect(own).toEqual(expect.arrayContaining(['Написать пост', 'Поделиться профилем']));
-	expect(own).not.toContain('Больше');
+	expect(own).toEqual(expect.arrayContaining(['Написать пост', 'Поделиться профилем', 'Больше']));
+	expect(ownNonDtf).toEqual(expect.arrayContaining(['Написать пост', 'Поделиться профилем']));
+	expect(ownNonDtf).not.toContain('Больше');
 
 	// Уведомления и аккаунт: только полоска безопасной зоны
 	for (const screen of ['notifications', 'messages', 'account'] as const) {

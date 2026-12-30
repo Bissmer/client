@@ -1,20 +1,31 @@
 <script lang="ts">
+	import { messenger } from '$lib/api/messenger.svelte';
+	import { isOnTop } from '$lib/navigation';
+	import { pullRefresh } from '$lib/pullRefresh';
+	import { authStorage } from '$lib/storage/auth.svelte';
+	import ThemeLoader, { isThemeComponentLoaded, preloadThemeComponent } from '$lib/themes/ThemeLoader.svelte';
+	import { activeTheme } from '$lib/themes/index.svelte';
+	import Reveal from './Reveal.svelte';
 	import ScreenBar from './ScreenBar.svelte';
+
+	let { channelId, active = true }: { channelId?: string; active?: boolean } = $props();
+
+	let chatOpen = $state(false);
+	const preloaded = isThemeComponentLoaded(activeTheme.chain, 'Messages');
+	let shown = $state(preloaded);
+	if (!preloaded) preloadThemeComponent(activeTheme.chain, 'Messages').then(() => (shown = true));
+
+	const pull = pullRefresh({
+		enabled: () => authStorage.isAuthenticated && active && isOnTop('messages') && !chatOpen,
+		refresh: () => messenger.loadChannels(true)
+	});
 </script>
 
-<div class="messages-screen under-mobile-bar">
+<div class="messages-screen under-mobile-bar" {@attach activeTheme.gestures ? pull : undefined}>
 	<ScreenBar screen="messages" />
-	<div class="messages-page">
-		<header class="messages__header">
-			<span class="messages__title">Сообщения</span>
-		</header>
-		<div class="messages__body">
-			<svg class="icon messages__icon" width="40" height="40" aria-hidden="true">
-				<use href="#v_messenger"></use>
-			</svg>
-			<p class="messages__status">Личные сообщения пока в разработке</p>
-		</div>
-	</div>
+	<Reveal ready={shown} anim="contentIn">
+		<ThemeLoader componentName="Messages" {channelId} {active} onchatopen={(open) => (chatOpen = open)} />
+	</Reveal>
 </div>
 
 <style>
@@ -26,54 +37,19 @@
 		width: 100%;
 	}
 
-	.messages-page {
+	.messages-screen > :global(.reveal) {
 		display: flex;
 		flex-direction: column;
-		width: 100%;
-		max-width: var(--content-width);
 		flex-grow: 1;
-		background: var(--bg-card);
-		color: var(--text-primary);
+		align-items: center;
+		width: 100%;
 	}
 
-	.messages__header {
-		display: flex;
-		align-items: baseline;
-		padding: 16px;
-		border-bottom: 1px solid var(--bg-main);
-	}
-
-	.messages__title {
-		font-size: 20px;
-		line-height: 24px;
-		font-weight: 700;
-	}
-
-	.messages__body {
+	.messages-screen > :global(.reveal > .stage) {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		justify-content: center;
 		flex-grow: 1;
-		gap: 12px;
-		padding: 48px 16px;
-		color: var(--text-muted);
-		text-align: center;
-	}
-
-	.messages__icon {
-		opacity: 0.45;
-	}
-
-	.messages__status {
-		margin: 0;
-		font-size: 15px;
-		line-height: 22px;
-	}
-
-	@media (max-width: 719px) {
-		.messages-page {
-			padding-bottom: var(--mobile-bar-height);
-		}
+		width: 100%;
 	}
 </style>

@@ -37,6 +37,7 @@
 | `redtf:data:blueprint-notice` | data | принято ли предупреждение об экспериментальном визуальном редакторе; не синхронизируется | `components/settings/blueprintConsent.svelte.ts` |
 | `redtf:data:bio-cleanup` | data | отложенная очистка «О себе» после проверки владения аккаунтом | `storage/sources.svelte.ts` |
 | `redtf:data:feedNotice` | data | когда начали пользоваться, отложена ли и отключена ли плашка поддержки в ленте | `feedNotice.svelte.ts` |
+| `redtf:data:announcements` | data | до какого времени скрыты важные объявления и какой анонс скрыт до следующего | `announcements.svelte.ts` |
 | `redtf:data:hidden-posts` | data | журнал постов, скрытых через «Скрыть пост»: у DTF списка скрытых постов нет | `storage/hiddenPosts.svelte.ts` |
 | `redtf:data:comment-drafts` | data | неотправленный текст комментариев и ответов по месту ввода, 24 часа с последней правки; не синхронизируется | `storage/commentDrafts.svelte.ts` |
 | `redtf:data:remarks` | data | личные заметки о пользователях (текст, цвет, имя на момент записи) по id пользователя; видит только владелец | `storage/remarks.svelte.ts` |
@@ -46,6 +47,7 @@
 | `redtf:settings:sync` | settings | включена ли синхронизация, аккаунт, выбранные группы, ожидаемая защита, согласие на запасной адрес; не переносится | `sync/sync.svelte.ts` |
 | `redtf:cache:sync-base` | cache | снимок после прошлой синхронизации; без него она просит подключиться заново | `sync/sync.svelte.ts` |
 | `redtf:cache:current-user` | cache | вошедший пользователь, чтобы аватар в шапке был сразу | `api/currentUser.svelte.ts` |
+| `redtf:cache:announcements` | cache | последний ответ с объявлениями и когда он получен | `announcements.svelte.ts` |
 | `redtf:cache:search-rate-limit` | cache | время недавних поисковых запросов, чтобы не превысить лимит | `storage/searchLimit.svelte.ts` |
 | `redtf:cache:source-updates` | cache | когда проверяли обновления источников и найденные новые манифесты | `api/sources/updates.svelte.ts` |
 | `redtf:cache:sync-times` | cache | время последнего изменения остальных ключей; по нему синхронизация решает конфликты | `storage/persisted.svelte.ts` |

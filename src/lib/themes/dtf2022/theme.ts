@@ -72,6 +72,17 @@ export default defineTheme({
 			]
 		},
 		{
+			key: 'messengerStyle',
+			type: 'radio',
+			title: 'Вид личных сообщений',
+			description: 'Как выглядят переписка, список диалогов и окно чата.',
+			default: 'canon',
+			options: [
+				{ value: 'canon', title: 'Как на DTF', description: 'Мессенджер старого DTF: сообщения сплошным списком, с аватаром и именем' },
+				{ value: 'modern', title: 'Современный', description: 'Сообщения пузырями: свои справа, чужие слева' }
+			]
+		},
+		{
 			key: 'liveEnabled',
 			type: 'toggle',
 			title: 'Колонка «Комментарии»',

@@ -12,4 +12,4 @@ export const palettes: ThemePalettes = {
 	]
 };
 
-export default { extends: extendsTheme, palettes };
+export default { extends: extendsTheme, palettes, season: true };

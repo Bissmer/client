@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
 	setPostIgnored: vi.fn(),
 	setSubsiteIgnored: vi.fn(),
 	openOverlay: vi.fn(),
+	openExternalUrl: vi.fn(),
 	auth: { isAuthenticated: true }
 }));
 
@@ -11,6 +12,7 @@ vi.mock('$lib/api/index.svelte', () => ({
 	api: { setPostIgnored: mocks.setPostIgnored, setSubsiteIgnored: mocks.setSubsiteIgnored }
 }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
+vi.mock('$lib/capacitor', () => ({ isNative: () => false, openExternalUrl: mocks.openExternalUrl }));
 vi.mock('$lib/navigation', () => ({ openOverlay: mocks.openOverlay, getProfilePath: (id: number) => `/u/${id}` }));
 vi.mock('$lib/storage/auth.svelte', () => ({ authStorage: mocks.auth }));
 vi.mock('$lib/api/currentUser.svelte', () => ({ currentUser: { value: undefined as { id: number } | undefined } }));
@@ -18,10 +20,11 @@ vi.mock('./ui/notify.svelte', () => ({ notify: { success: vi.fn(), error: vi.fn(
 
 import { currentUser } from '$lib/api/currentUser.svelte';
 import { filterSettings, removeIgnoredTag } from '$lib/storage/filter.svelte';
+import { settings } from '$lib/storage/settings.svelte';
 import { hiddenPostsLog } from '$lib/storage/hiddenPosts.svelte';
 import { notify } from './ui/notify.svelte';
 import { removeRemark, setRemark } from '$lib/storage/remarks.svelte';
-import { authorMenuItems, hidePost, remarkEditor, isPostHidden, isSubsiteMuted, postProfileTarget, profileMenu, runAuthorAction, setSubsiteMuted, toggleIgnoredTag } from './actions.svelte';
+import { authorMenuItems, hidePost, remarkEditor, isPostHidden, isSubsiteMuted, postProfileTarget, profileActionItems, profileMenu, runAuthorAction, runProfileAction, setSubsiteMuted, toggleIgnoredTag } from './actions.svelte';
 
 const post = (id: number, authorId = 1) => ({ id, sourceId: 'dtf', author: { id: authorId, name: 'Автор' } }) as any;
 const flush = () => new Promise((resolve) => setTimeout(resolve));
@@ -169,6 +172,32 @@ describe('скрытие через меню «⋯»', () => {
 		runAuthorAction('block_author', topic);
 		await flush();
 		expect(notify.success).toHaveBeenCalledWith('Подсайт «Тема» заблокирован', undefined);
+	});
+
+	it('меню профиля: добавляет «Открыть на DTF» с группировкой и открывает через openExternalUrl', () => {
+		const other = { id: 80, sourceId: 'dtf', name: 'Автор', url: 'https://dtf.ru/games' };
+		const otherItems = profileActionItems(other, {
+			extra: [{ value: 'toggle_pin' as const, label: 'Закрепить', icon: 'ui_pin_stroked', group: 'content' }]
+		});
+		expect(otherItems.slice(0, 2)).toEqual([
+			{ value: 'open_dtf', label: 'Открыть на DTF', icon: 'v_external', group: 'content' },
+			{ value: 'toggle_pin', label: 'Закрепить', icon: 'ui_pin_stroked', group: 'content' }
+		]);
+		expect(otherItems.slice(2).every((item) => !('group' in item))).toBe(true);
+
+		expect(profileActionItems(other, { isMe: true })).toEqual([
+			{ value: 'open_dtf', label: 'Открыть на DTF', icon: 'v_external', group: 'content' }
+		]);
+		expect(profileActionItems({ ...other, sourceId: 'custom' }, { isMe: true })).toEqual([]);
+		settings.patch({ openOnDtf: false });
+		expect(profileActionItems(other, { isMe: true })).toEqual([]);
+		settings.patch({ openOnDtf: true });
+
+		runProfileAction('open_dtf', other);
+		expect(mocks.openExternalUrl).toHaveBeenLastCalledWith('https://dtf.ru/games');
+
+		runProfileAction('open_dtf', { id: 81, name: 'Без ссылки' });
+		expect(mocks.openExternalUrl).toHaveBeenLastCalledWith('https://dtf.ru/id81');
 	});
 
 	it('без входа открывает окно входа и ничего не скрывает', () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { Comment, CommentUpdate, CommentTreeItem } from '$lib/api/types';
 	import { api } from '$lib/api/index.svelte';
@@ -16,7 +17,7 @@
 	import CommentItem from '../dtf2022/comments/CommentItem.svelte';
 	import CommentRestriction from '../dtf2022/comments/CommentRestriction.svelte';
 	import { commentKey, flattenComments, patchCommentRow } from '../dtf2022/comments/flatten';
-	import { collectThreadMentionAuthors } from '../dtf2022/comments/mentions';
+	import { collectThreadMentionAuthors, moveCaretToEnd } from '../dtf2022/comments/mentions';
 	import { bindCommentsView } from '../dtf2022/comments/commentsView.svelte';
 	import { VirtualRows } from '../dtf2022/comments/virtualRows.svelte';
 	import { toggleCommentReaction, voteComment } from '../dtf2022/comments/votes.svelte';
@@ -28,6 +29,7 @@
 	import { commentSwipe, type SwipeView } from './comments/commentSwipe';
 	import SwipeColumn, { swipeColumnActions } from './comments/SwipeColumn.svelte';
 	import { reflow } from './comments/branchMotion';
+	import QuoteButton from './comments/QuoteButton.svelte';
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { reducedMotion } from '$lib/motion';
@@ -208,6 +210,21 @@
 		run: runSwipeAction
 	});
 
+	let sectionEl = $state<HTMLElement>();
+
+	async function quote(key: string | null, text: string) {
+		composer.quote(key, text);
+		await tick();
+		// Прежний редактор ответа ещё сворачивается, поэтому ищем поле там, где он теперь стоит
+		const place = composer.replyTo ? listEl?.children.namedItem(`comment-${composer.replyTo}`) : sectionEl;
+		const input = place?.querySelector<HTMLElement>('.comment-editor-box__input');
+		if (!input) return;
+		// Прокрутит к полю keepInView
+		input.focus({ preventScroll: true });
+		moveCaretToEnd(input);
+		input.scrollTop = input.scrollHeight;
+	}
+
 	// Сброс горизонтального смещения и ширины при переключении режима
 	$effect(() => {
 		if (!isAutopan && logic.viewportElement) {
@@ -244,7 +261,7 @@
 	</div>
 {/snippet}
 
-<section class={['comments-section', { autopan: isAutopan }]} id="comments" aria-label="Комментарии">
+<section class={['comments-section', { autopan: isAutopan }]} id="comments" aria-label="Комментарии" bind:this={sectionEl}>
 	<div class="comments-wrapper">
 		<div class="comments-header">
 			<h2 class="comments-header__title">{title}</h2>
@@ -341,6 +358,7 @@
 						replying={composer.replyTo === row.key}
 						canReply={!blocked}
 						hiddenReplies={collapsed.has(row.key) && row.comment.children.length > 0 ? (row.comment._totalReplies ?? row.comment.children.length) : 0}
+						headerTap
 						panObserver={isAutopan ? logic.engine.panObserver : undefined}
 						onreply={() => composer.reply(row.key)}
 						onedit={() => composer.edit(row.key, row.comment.content, row.comment.media)}
@@ -378,6 +396,8 @@
 		{/if}
 	</div>
 </section>
+
+<QuoteButton section={sectionEl} active={active && !blocked} onquote={quote} />
 
 <style>
 	.comments-section {

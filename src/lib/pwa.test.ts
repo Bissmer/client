@@ -8,6 +8,8 @@ describe('pwa manager', () => {
 		pwa.offlineReady = false;
 		pwa.newVersion = null;
 		pwa.currentVersion = version;
+		pwa.updating = false;
+		pwa.onUpdateAction = undefined;
 	});
 
 	it('начальные значения и dismiss сбрасывают состояние обновления', () => {
@@ -28,7 +30,7 @@ describe('pwa manager', () => {
 	it('статические веб-манифесты содержат тёмные theme_color и background_color', async () => {
 		const fs = await import('fs');
 		const path = await import('path');
-		const manifests = ['manifest.webmanifest', 'manifest-bluer.webmanifest', 'manifest-white.webmanifest'];
+		const manifests = ['manifest.webmanifest', 'manifest-bluer.webmanifest', 'manifest-white.webmanifest', 'manifest-newyear.webmanifest'];
 
 		for (const filename of manifests) {
 			const filePath = path.resolve(__dirname, '../../static', filename);
@@ -134,5 +136,27 @@ describe('pwa manager', () => {
 
 		pwa.newVersion = '0.0.1-abc1234';
 		expect(pwa.changelogUrl).toBeNull();
+	});
+
+	it('update() выставляет updating при onUpdateAction, игнорирует повторный вызов и сбрасывает флаг после завершения', async () => {
+		let finish!: () => void;
+		const action = vi.fn(
+			() =>
+				new Promise<void>((resolve) => {
+					finish = resolve;
+				})
+		);
+		pwa.onUpdateAction = action;
+
+		const first = pwa.update();
+		expect(pwa.updating).toBe(true);
+
+		const second = pwa.update();
+		expect(action).toHaveBeenCalledTimes(1);
+		expect(action).toHaveBeenCalledWith(true);
+
+		finish();
+		await Promise.all([first, second]);
+		expect(pwa.updating).toBe(false);
 	});
 });

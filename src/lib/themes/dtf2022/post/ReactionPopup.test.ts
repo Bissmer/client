@@ -58,4 +58,12 @@ describe('ReactionPopup interactions', () => {
 		expect(reactions).not.toContain(':has(');
 		expect(reactions).toContain('if (!picking) return;');
 	});
+
+	it('Reactions и ReactionPopup используют одинаковую ширину пикера', () => {
+		const reactions = fs.readFileSync(path.join(__dirname, 'Reactions.svelte'), 'utf8');
+		for (const file of [content, reactions]) {
+			expect(file).toContain('width: max-content;');
+			expect(file).toContain('max-width: min(340px, calc(100vw - 32px));');
+		}
+	});
 });

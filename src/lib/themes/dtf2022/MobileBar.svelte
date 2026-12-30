@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { isNewTabClick, isOnTop, openFeed, openMessages, openNotifications, openOverlay } from '$lib/navigation';
 	import { notifications } from '$lib/api/notifications.svelte';
+	import { messenger } from '$lib/api/messenger.svelte';
 	import { authStorage } from '$lib/storage/auth.svelte';
 	import { currentUser } from '$lib/api/currentUser.svelte';
 	import { cssUrl } from '$lib/sanitize';
@@ -32,6 +33,7 @@
 		if (messagesOpen) {
 			e.preventDefault();
 			window.scrollTo({ top: 0, behavior: scrollBehavior() });
+			if (authStorage.isAuthenticated) refreshWithIndicator(() => messenger.loadChannels(true));
 		} else {
 			openMessages(e);
 		}
@@ -74,12 +76,14 @@
 				</svg>
 			</a>
 		</div>
-		<!-- TODO: мессенджер у DTF по подписке, на аккаунте без неё его запросы не снять -->
 		<div class="mobile-bar__link-wrapper">
-			<a href={resolve('/messages')} class={['mobile-bar__link', { 'mobile-bar__link--is-active': messagesOpen }]} aria-label="Сообщения" data-haptic onclick={handleMessages}>
+			<a href={resolve('/messages')} class={['mobile-bar__link mobile-bar__messenger', { 'mobile-bar__link--is-active': messagesOpen }]} aria-label="Сообщения" data-haptic onclick={handleMessages}>
 				<svg height="28" width="28" class="icon" aria-hidden="true">
 					<use href="#v_messenger"></use>
 				</svg>
+				{#if messenger.unread > 0}
+					<span class="mobile-bar__badge">{messenger.unread}</span>
+				{/if}
 			</a>
 		</div>
 		<div class="mobile-bar__link-wrapper">
@@ -143,6 +147,7 @@
 		cursor: pointer;
 	}
 
+	.mobile-bar__messenger,
 	.mobile-bar__notifications {
 		position: relative;
 	}

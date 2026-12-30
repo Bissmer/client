@@ -334,7 +334,8 @@ async function withAuthRetry(
 export async function fetchWithAuth(
 	url: string,
 	options: RequestInit = {},
-	authHeader: 'x-device-token' | 'JWTAuthorization' = 'JWTAuthorization'
+	authHeader: 'x-device-token' | 'JWTAuthorization' = 'JWTAuthorization',
+	fetchFn: typeof fetch = fetch
 ): Promise<Response> {
 	return withAuthRetry(url, authHeader, (token) => {
 		const headers = new Headers(options.headers || { 'Accept': 'application/json' });
@@ -343,7 +344,7 @@ export async function fetchWithAuth(
 		} else {
 			headers.delete(authHeader);
 		}
-		return fetch(url, { ...options, headers }).catch((e: unknown) => {
+		return fetchFn(url, { ...options, headers }).catch((e: unknown) => {
 			const raw = e instanceof Error ? e.message : 'Неизвестная ошибка';
 			throw new ApiError(`Сетевая ошибка: ${raw}`, {
 				url,

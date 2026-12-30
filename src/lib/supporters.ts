@@ -1,3 +1,5 @@
+import { fetchDataFile } from './dataRepo';
+
 export interface Supporter {
 	name: string;
 	amount?: string | number;
@@ -11,11 +13,6 @@ export interface SupportersPayload {
 	supporters: Supporter[];
 }
 
-export const SUPPORTERS_URLS = [
-	'https://raw.githubusercontent.com/re-dtf/data/main/supporters.json',
-	'https://cdn.jsdelivr.net/gh/re-dtf/data@main/supporters.json'
-];
-
 let memoryCache: SupportersPayload | null = null;
 
 export function formatAmount(value?: string | number): string | undefined {
@@ -28,18 +25,6 @@ export function formatAmount(value?: string | number): string | undefined {
 		return `${Number(trimmed).toLocaleString('ru-RU').replace(/\s/g, ' ')} ₽`;
 	}
 	return trimmed;
-}
-
-export function safeJsonParse(text: string): unknown {
-	try {
-		return JSON.parse(text);
-	} catch {
-		// Очистка однострочных комментариев и висячих запятых перед } или ]
-		const relaxed = text
-			.replace(/\/\/[^\n\r]*/g, '')
-			.replace(/,\s*([\]}])/g, '$1');
-		return JSON.parse(relaxed);
-	}
 }
 
 export function normalizeSupportersData(raw: unknown): SupportersPayload {
@@ -111,35 +96,8 @@ export function resetSupportersMemoryCache(): void {
 	memoryCache = null;
 }
 
-/**
- * Загрузка списка спонсоров с GitHub с перебором зеркал и сохранением в памяти сессии.
- */
+/** Список спонсоров из репозитория данных; хранится в памяти сессии */
 export async function fetchSupportersFromNetwork(force = false): Promise<SupportersPayload> {
-	if (!force && memoryCache) {
-		return memoryCache;
-	}
-
-	let lastError: unknown = null;
-
-	for (const baseUrl of SUPPORTERS_URLS) {
-		try {
-			const url = force ? `${baseUrl}?t=${Date.now()}` : baseUrl;
-			const res = await fetch(url, {
-				headers: { Accept: 'application/json' },
-				signal: AbortSignal.timeout(8000)
-			});
-			if (!res.ok) {
-				throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-			}
-			const text = await res.text();
-			const json = safeJsonParse(text);
-			const normalized = normalizeSupportersData(json);
-			memoryCache = normalized;
-			return normalized;
-		} catch (err) {
-			lastError = err;
-		}
-	}
-
-	throw lastError ?? new Error('Не удалось загрузить список спонсоров');
+	if (!force && memoryCache) return memoryCache;
+	return (memoryCache = await fetchDataFile('supporters.json', normalizeSupportersData, { force }));
 }

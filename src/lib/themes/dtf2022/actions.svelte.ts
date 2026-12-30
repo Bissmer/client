@@ -4,7 +4,7 @@ import { resolve } from '$app/paths';
 import type { Post, Profile } from '$lib/api/types';
 import { api } from '$lib/api/index.svelte';
 import { getPostPath, getPostShareUrl, getProfilePath, openOverlay } from '$lib/navigation';
-import { isNative } from '$lib/capacitor';
+import { isNative, openExternalUrl } from '$lib/capacitor';
 import { contextMenu, type ContextMenuItem, type ContextMenuPayload } from '$lib/contextMenu.svelte';
 import { parseDtfUrl } from '$lib/dtfLinks';
 import { currentUser } from '$lib/api/currentUser.svelte';
@@ -14,6 +14,7 @@ import { logHiddenPost, unlogHiddenPost } from '$lib/storage/hiddenPosts.svelte'
 import { getRemark } from '$lib/storage/remarks.svelte';
 import { pinSubsite, rememberPinnedType, STANDARD_SUBSITES, unpinSubsite, type PinnedSubsite } from '$lib/storage/pinnedSubsites.svelte';
 import { ruleOf } from '$lib/storage/reactions.svelte';
+import { settings } from '$lib/storage/settings.svelte';
 import { applyReaction, nextReactionId, nextVoteReactionId } from '$lib/reactions';
 import { notify } from './ui/notify.svelte';
 import { haptics } from '$lib/haptics';
@@ -223,6 +224,33 @@ export function runAuthorAction(action: AuthorAction, author: ProfileTarget) {
 	else if (action === 'unblock_author') setSubsiteMuted(author, false);
 }
 
+/** Пункт меню «⋯» «Открыть на DTF»: только у того, что есть на DTF, и если его не убрали в настройках */
+export const openDtfItem = (sourceId: string, group?: string) =>
+	sourceId === 'dtf' && settings.value.openOnDtf ? [{ value: 'open_dtf' as const, label: 'Открыть на DTF', icon: 'v_external', ...(group && { group }) }] : [];
+
+/** Внешняя ссылка на профиль или подсайт на DTF */
+export const profileExternalUrl = (profile: Pick<Profile, 'id' | 'url'>) =>
+	profile.url || `https://dtf.ru/id${profile.id}`;
+
+export type ProfileMenuAction = 'open_dtf' | AuthorAction;
+
+/** Пункты меню «⋯» профиля: «Открыть на DTF», дополнительные пункты места и (для чужих) действия с автором */
+export function profileActionItems<Extra extends { value: string; label: string; icon?: string; group?: string; hint?: string } = never>(
+	profile: Pick<Profile, 'id' | 'sourceId' | 'isCommunity' | 'isMuted'>,
+	{ isMe = profile.id === currentUser.value?.id, extra = [] as Extra[] } = {}
+) {
+	return [
+		...openDtfItem(profile.sourceId, 'content'),
+		...extra,
+		...(!isMe ? authorMenuItems(profile, { noun: '', blocked: !!currentUser.value && !!profile.isMuted }) : [])
+	];
+}
+
+export function runProfileAction(action: ProfileMenuAction, profile: Pick<Profile, 'id' | 'name' | 'isCommunity' | 'url'>) {
+	if (action === 'open_dtf') openExternalUrl(profileExternalUrl(profile));
+	else runAuthorAction(action, profile);
+}
+
 /** Название тега для заголовка: первая буква заглавная, как у DTF */
 export const tagTitle = (tag: string) => tag.charAt(0).toUpperCase() + tag.slice(1);
 
@@ -343,8 +371,16 @@ export async function shareLink(url: string, title?: string) {
 	}
 }
 
+const profileAppUrl = (id: number) => {
+	const href = resolve(getProfilePath(id) as any);
+	return typeof location !== 'undefined' ? new URL(href, location.href).href : new URL(href, 'http://localhost').href;
+};
+
 export const sharePost = (post: Pick<Post, 'id' | 'sourceId'> & { title?: string; url?: string }) =>
 	shareLink(getPostShareUrl(post, undefined, typeof location !== 'undefined' ? location.href : 'http://localhost'), post.title);
+
+export const shareProfile = (profile: Pick<Profile, 'id' | 'name'>) =>
+	shareLink(profileAppUrl(profile.id), profile.name);
 
 /*
  * Подписки на пользователей и темы. Состояние живёт по id, поэтому подписка из карточки поста видна
@@ -431,7 +467,7 @@ export function profileMenu(
 ): ContextMenuPayload {
 	const isCommunity = subsite.isCommunity === undefined ? false : subsite.isCommunity;
 	const href = resolve(getProfilePath(subsite.id) as any);
-	const fullUrl = typeof location !== 'undefined' ? new URL(href, location.href).href : href;
+	const fullUrl = profileAppUrl(subsite.id);
 
 	const items: ContextMenuItem[] = [
 		{

@@ -24,6 +24,7 @@
 		['searchBarMode', ['.header-search-toggle', '.header-search']],
 		// Кнопка, переехавшая в левый сайдбар, была бы под меню и логотипом
 		['createButtonPos', ['.header-create', '.header-left']],
+		['messengerPos', ['.header-messenger', '.header-left', '.header-profile']],
 		['avatarOpensMenu', ['.header-profile', '.header-user']],
 		['headerBlur', [BAR, '.header']],
 		['postTitleInBar', [`${BAR} .title--shown`, BAR]],

@@ -401,7 +401,7 @@ class OtaUpdater {
 	 * Загружает и применяет обновление только по прямому согласию пользователя.
 	 */
 	async downloadAndApply(): Promise<void> {
-		if (!isNative()) return;
+		if (!isNative() || this.status === 'downloading') return;
 
 		// Если бандл уже скачан ранее
 		if (this.downloadedBundleId) {
@@ -441,9 +441,12 @@ class OtaUpdater {
 	async applyUpdate(): Promise<void> {
 		if (!this.downloadedBundleId || !isNative()) return;
 
+		this.errorMessage = null;
 		try {
 			await CapacitorUpdater.set({ id: this.downloadedBundleId });
-		} catch (e) {
+		} catch (e: any) {
+			this.status = 'error';
+			this.errorMessage = e?.message || 'Не удалось применить обновление';
 			console.error('[OTA] Apply failed:', e);
 		}
 	}

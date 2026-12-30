@@ -3,6 +3,8 @@
 	import SettingsGroup from './SettingsGroup.svelte';
 	import SettingsRow from './SettingsRow.svelte';
 	import SettingsButton from './SettingsButton.svelte';
+	import { isNative } from '$lib/capacitor';
+	import { createTension } from '$lib/haptics';
 	import { nativeHapticsEngine, type HapticsDiagnostics } from '$lib/haptics/hardware';
 
 	let diagnostics = $state<HapticsDiagnostics | null>(null);
@@ -24,6 +26,15 @@
 		lastEffect = `Вызов: ${name}...`;
 		const ok = await fn();
 		lastEffect = ok ? `Сработало: ${name}` : `Не поддерживается: ${name}`;
+	}
+
+	/** Ровно то, что чувствует палец в жесте: плавно дотянуть до порога и сорваться */
+	async function testTension() {
+		if (!isNative()) return false;
+		const tension = createTension('click');
+		const start = performance.now();
+		while (!tension.move(performance.now() - start, 1200)) await new Promise(requestAnimationFrame);
+		return true;
 	}
 
 	onMount(() => {
@@ -93,7 +104,7 @@
 			<button type="button" class="haptic-btn haptic-btn--accent" data-haptic onclick={() => testAction('double (успех)', () => nativeHapticsEngine.double())}>
 				double
 			</button>
-			<button type="button" class="haptic-btn haptic-btn--accent" data-haptic onclick={() => testAction('tension (натяжение Resist)', () => nativeHapticsEngine.tension())}>
+			<button type="button" class="haptic-btn haptic-btn--accent" data-haptic onclick={() => testAction('tension (натяжение до срыва)', testTension)}>
 				tension
 			</button>
 			<button type="button" class="haptic-btn haptic-btn--danger" data-haptic onclick={() => testAction('error (ошибка)', () => nativeHapticsEngine.error())}>

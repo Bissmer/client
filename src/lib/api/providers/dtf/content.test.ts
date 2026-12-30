@@ -37,8 +37,8 @@ it('загружает бейджи и реакции одним запросо�
 	expect(badges.map(({ id }) => id)).toEqual(['badge']);
 	expect(reactions).toEqual([{
 		id: 410,
-		url: 'https://leonardo.osnova.io/00000000-0000-0000-0000-000000000001/-/scale_crop/64x64/-/format/webp/',
-		animatedUrl: 'https://leonardo.osnova.io/00000000-0000-0000-0000-000000000002/-/scale_crop/64x64/-/format/raw/',
+		url: 'https://leonardo.osnova.io/00000000-0000-0000-0000-000000000001/-/scale_crop/72x72/-/format/png/',
+		animatedUrl: 'https://leonardo.osnova.io/00000000-0000-0000-0000-000000000002/-/scale_crop/72x72/-/format/raw/',
 		category: { id: 'cats', title: 'Коты' }, tags: ['кот'], usageIndex: 7
 	}]);
 	expect(request.mock.calls).toEqual([['https://api.dtf.ru/v2.12/assets'], ['https://api.dtf.ru/v2.12/assets']]);

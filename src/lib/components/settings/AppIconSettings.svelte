@@ -38,7 +38,7 @@
 				await changeNativeAppIcon(id);
 				applySelection(id);
 			} catch {
-				nativeError = 'Не удалось сменить иконку. Попробуйте ещё раз.';
+				nativeError = 'Не удалось сменить иконку. Обновите приложение или попробуйте ещё раз.';
 			} finally {
 				changing = false;
 			}

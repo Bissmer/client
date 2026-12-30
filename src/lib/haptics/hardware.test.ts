@@ -133,9 +133,6 @@ describe('Native Haptics Engine', () => {
 
 			expect(await nativeHapticsEngine.error()).toBe(true);
 			expect(NativeHaptics.error).toHaveBeenCalled();
-
-			expect(await nativeHapticsEngine.tension(0.5)).toBe(true);
-			expect(NativeHaptics.tension).toHaveBeenCalledWith({ scale: 0.5 });
 		});
 
 		it('поддерживает тестовые вызовы по поколениям API', async () => {

@@ -424,6 +424,30 @@ export default defineTheme({
 				{ value: 'sidebar', title: 'В боковой панели' }
 			]
 		},
+		{
+			key: 'messengerPos',
+			type: 'select',
+			title: 'Расположение кнопки «Сообщения»',
+			description: 'В шапке открываются мини-панель и плавающее окно чата, в остальных местах — страница сообщений.',
+			default: 'header',
+			device: 'desktop',
+			options: [
+				{ value: 'header', title: 'В шапке · мини-окно' },
+				{ value: 'sidebar', title: 'В боковой панели · страница' },
+				{ value: 'menu', title: 'В меню профиля · страница' }
+			]
+		},
+		{
+			key: 'messengerStyle',
+			type: 'radio',
+			title: 'Вид личных сообщений',
+			description: 'Как выглядят переписка, список диалогов и окно чата.',
+			default: 'modern',
+			options: [
+				{ value: 'canon', title: 'Как на DTF', description: 'Мессенджер старого DTF: сообщения сплошным списком, с аватаром и именем' },
+				{ value: 'modern', title: 'Современный', description: 'Сообщения пузырями: свои справа, чужие слева' }
+			]
+		},
 		// Колонку Live основы (liveEnabled и её настройки) в redtf заменяет режим rightBar
 		{
 			key: 'liveEnabled',
@@ -550,6 +574,13 @@ export default defineTheme({
 			title: 'Продвинутые визуальные эффекты',
 			description: 'Отключите при проблемах с производительностью',
 			default: defaultTransparency()
+		},
+		{
+			key: 'season',
+			type: 'toggle',
+			title: 'Праздничное оформление',
+			description: 'Приложение украшается к праздникам',
+			default: true
 		},
 		{
 			key: 'centeredLayout',

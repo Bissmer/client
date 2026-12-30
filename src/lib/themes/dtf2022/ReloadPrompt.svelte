@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { pwa } from '$lib/pwa.svelte';
 	import { isNative, openExternalUrl } from '$lib/capacitor';
-	import { shellUpdater } from '$lib/capacitor/updater.svelte';
+	import { otaUpdater, shellUpdater } from '$lib/capacitor/updater.svelte';
 
 	const TELEGRAM_URL = 'https://t.me/re_dtf';
 
@@ -13,6 +13,10 @@
 	}
 
 	const shell = $derived(isNative() && shellUpdater.hasUpdate);
+	const ota = $derived(isNative() && !shell);
+	const otaDownloading = $derived(ota && otaUpdater.status === 'downloading');
+	const otaError = $derived(ota && otaUpdater.status === 'error');
+	const updating = $derived(pwa.updating || otaDownloading);
 </script>
 
 {#if pwa.needRefresh || shell}
@@ -26,6 +30,10 @@
 			<span class="pwa-prompt__title">
 				{#if shell}
 					{shellUpdater.statusTitle}
+				{:else if otaDownloading}
+					Загрузка обновления
+				{:else if otaError}
+					Ошибка обновления
 				{:else if isNative()}
 					Доступно обновление интерфейса
 				{:else}
@@ -39,6 +47,8 @@
 					{:else}
 						{shellUpdater.statusSubtitle}
 					{/if}
+				{:else if otaDownloading || otaError}
+					{otaUpdater.statusSubtitle}
 				{:else if pwa.newVersion && pwa.newVersion !== pwa.currentVersion}
 					Версия <strong class="pwa-prompt__badge">{pwa.newVersion}</strong> (текущая: {pwa.currentVersion})
 				{:else}
@@ -50,6 +60,13 @@
 					class="pwa-prompt__progress"
 					max="100"
 					value={shellUpdater.progress ?? undefined}
+					aria-label="Загрузка обновления"
+				></progress>
+			{:else if otaDownloading}
+				<progress
+					class="pwa-prompt__progress"
+					max="100"
+					value={otaUpdater.downloadProgress > 0 ? otaUpdater.downloadProgress : undefined}
 					aria-label="Загрузка обновления"
 				></progress>
 			{/if}
@@ -114,15 +131,24 @@
 					<button
 						type="button"
 						class="pwa-prompt__btn pwa-prompt__btn--primary"
-						disabled={pwa.updating}
+						disabled={updating}
 						onclick={() => pwa.update()}
 					>
-						{pwa.updating ? 'Обновляем…' : 'Обновить'}
+						{#if otaDownloading}
+							{otaUpdater.downloadProgress > 0 ? `Загрузка ${otaUpdater.downloadProgress}%` : 'Загрузка…'}
+						{:else if updating}
+							Обновляем…
+						{:else if otaError}
+							Повторить
+						{:else}
+							Обновить
+						{/if}
 					</button>
 				{/if}
 				<button
 					type="button"
 					class="pwa-prompt__btn pwa-prompt__btn--secondary"
+					disabled={updating}
 					onclick={() => {
 						if (isNative()) shellUpdater.dismiss();
 						pwa.dismiss();

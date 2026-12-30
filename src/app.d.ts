@@ -21,7 +21,7 @@ declare global {
 			| { type: 'profileDetails'; data: { profileId: number | string; page?: 'subscribers' | 'subscriptions' } }
 			| { type: 'settings'; data?: { page?: string; section?: string; solo?: boolean } }
 			| { type: 'notifications' }
-			| { type: 'messages' }
+			| { type: 'messages'; data?: { channelId?: string } }
 			| { type: 'tag'; data: { tag: string } }
 			| { type: 'reposts'; data: { postId: number } }
 			| { type: 'search'; data: { query: string } }

@@ -25,8 +25,11 @@
 | `src/lib/storage/` | всё, что хранится в localStorage | [storage](docs/architecture/storage.md) |
 | `src/lib/sync/`, `src/lib/components/sync/` | резервная копия и синхронизация: группы, снимки, слияние, шифрование, прогоны, окно подключения | [sync](docs/architecture/sync.md) |
 | `src/app.html`, `src/lib/splash.ts`, `src/lib/components/Welcome.svelte` | заставка при запуске и приветствие первого входа | [splash](docs/architecture/splash.md) |
+| `src/lib/announcements.svelte.ts`, `src/lib/dataRepo.ts`, `src/lib/components/ImportantAnnouncement.svelte` | важные объявления и анонсы на главной, файлы из `re-dtf/data` | [announcements](docs/architecture/announcements.md) |
+| `src/lib/season.ts`, папка `season/` темы | праздничное оформление: сезоны по датам, украшения темы | [seasons](docs/architecture/seasons.md) |
 | `src/lib/api/` | фасад `api`, провайдеры, подключаемые источники | [api](docs/architecture/api.md), [data-sources](docs/architecture/data-sources/README.md) |
-| `src/lib/api/providers/dtf/realtime.ts`, подписки `api.subscribe*` в фасаде | сокет DTF: транспорт, разбор событий, подписки на комментарии и уведомления | [realtime](docs/architecture/realtime.md) |
+| `src/lib/api/providers/dtf/realtime.ts`, подписки `api.subscribe*` в фасаде | сокет DTF: транспорт, разбор событий, подписки на комментарии, уведомления и сообщения | [realtime](docs/architecture/realtime.md) |
+| `src/lib/api/messenger.svelte.ts` | личные сообщения: диалоги, переписка, счётчик, окно чата | [realtime](docs/architecture/realtime.md#личные-сообщения) |
 | `src/lib/push.svelte.ts`, `src/lib/pushMessage.ts`, обработчики `push` в `src/service-worker/` | веб-пуши через Web Push DTF: подписка, выход из аккаунта, показ и нажатие | [push](docs/architecture/push.md) |
 | `src/lib/intelligence/`, `src/lib/storage/intelligence.svelte.ts` | Generative Intelligence: провайдеры и ключи, запросы к моделям (текст, решения, векторы) | [ADR 0019](decisions/0019-generative-intelligence-byok.md) |
 | `src/showcase/`, `src/routes/showcase/` | витрина: сцены на вымышленных данных для рендеров сайта с историей версий, только в сборке с `VITE_SHOWCASE=1` | [showcase](docs/architecture/showcase.md) |

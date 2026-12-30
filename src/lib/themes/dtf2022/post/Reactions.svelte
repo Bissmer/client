@@ -66,7 +66,8 @@
 
 		const place = () => {
 			const offset = trigger.offsetLeft - strip.scrollLeft;
-			const left = Math.max(0, Math.min(offset, container.clientWidth - panel.offsetWidth));
+			const minLeft = panel.offsetWidth > container.clientWidth ? Math.min(0, 16 - container.getBoundingClientRect().left) : 0;
+			const left = Math.max(minLeft, Math.min(offset, container.clientWidth - panel.offsetWidth));
 			const origin = Math.max(0, Math.min(panel.offsetWidth, offset + trigger.offsetWidth / 2 - left));
 			panel.style.left = `${left}px`;
 			panel.style.transformOrigin = `${origin}px top`;
@@ -74,6 +75,7 @@
 		place();
 		const resize = new ResizeObserver(place);
 		resize.observe(container);
+		resize.observe(panel);
 		strip.addEventListener('scroll', place, { passive: true });
 		return () => {
 			resize.disconnect();
@@ -289,16 +291,14 @@
 		position: absolute;
 		top: calc(100% + 4px);
 		left: 0;
-		z-index: 10;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
-		box-sizing: border-box;
-		width: min(320px, 100%);
+		z-index: 50;
+		width: max-content;
+		max-width: min(340px, calc(100vw - 32px));
 		padding: 8px;
 		border-radius: 16px;
 		background-color: var(--bg-card);
 		box-shadow: var(--shadow-picker);
+		user-select: none;
 	}
 
 	/* Расширенная зона нажатия реакций на мобильных / тач-экранах */

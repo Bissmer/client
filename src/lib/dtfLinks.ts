@@ -4,7 +4,8 @@ export type DtfTarget =
 	| { type: 'post'; postId: number; commentId?: number; toComments?: boolean; anchor?: string; sourceId?: string }
 	| { type: 'profile'; profileId: number | string }
 	| { type: 'tag'; tag: string }
-	| { type: 'notifications' };
+	| { type: 'notifications' }
+	| { type: 'messages'; channelId?: string };
 
 /**
  * Ссылки DTF и reDTF:
@@ -53,6 +54,14 @@ export function parseDtfUrl(href: string): DtfTarget | undefined {
 		return { type: 'notifications' };
 	}
 
+	const messagesPath = /^\/(?:m|messages)(?:\/([^/]+))?\/?$/i.exec(url.pathname);
+	if (messagesPath) {
+		const fromPath = messagesPath[1] ? safeDecode(messagesPath[1]) : undefined;
+		const fromQuery = url.searchParams.get('chat') || undefined;
+		const channelId = fromPath || fromQuery;
+		return channelId ? { type: 'messages', channelId } : { type: 'messages' };
+	}
+
 	const profile = /^\/(?:id|(?:u|s)\/)(\d+)(?:-[^/]*)?(?:\/(?:entries|comments|favorites|subscribers|subscriptions)?)?\/?$/i.exec(url.pathname);
 	if (profile) return { type: 'profile', profileId: Number(profile[1]) };
 
@@ -97,6 +106,7 @@ export function safeDecode(value: string): string {
 export function dtfTargetToPath(target: DtfTarget): string {
 	if (target.type === 'feed') return target.feed ? `/?feed=${target.feed}` : '/';
 	if (target.type === 'notifications') return '/notifications';
+	if (target.type === 'messages') return target.channelId ? `/messages?chat=${encodeURIComponent(target.channelId)}` : '/messages';
 	if (target.type === 'tag') return `/tag/${encodeURIComponent(target.tag)}`;
 	if (target.type === 'post') {
 		const hash = target.toComments

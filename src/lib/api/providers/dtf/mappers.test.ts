@@ -31,7 +31,7 @@ describe('mapAvatarUrl', () => {
 		expect(mapAvatarUrl({ avatar: { url: 'https://x/a.png' } })).toBe('https://x/a.png');
 		expect(mapAvatarUrl({ avatar: { data: { uuid: 'abc' } } }, '80x80')).toContain('/abc/-/scale_crop/80x80/');
 		expect(mapAvatarUrl({ avatar: { type: 'image', data: { uuid: 'anim', type: 'gif', duration: 2 } } })).toBe(
-			'https://leonardo.osnova.io/anim/-/scale_crop/64x64/-/format/webp/#video'
+			'https://leonardo.osnova.io/anim/-/scale_crop/72x72/-/format/webp/#video'
 		);
 		expect(mapAvatarUrl({})).toBeUndefined();
 	});
@@ -256,7 +256,7 @@ describe('mapNotification', () => {
 			users: [{ avatar: { data: { uuid: 'notif-avatar-uuid' } } }]
 		});
 
-		expect(notification.avatarUrl).toContain('/notif-avatar-uuid/-/scale_crop/64x64/');
+		expect(notification.avatarUrl).toContain('/notif-avatar-uuid/-/scale_crop/72x72/');
 	});
 });
 
@@ -342,7 +342,7 @@ describe('mapMentionUser', () => {
 			id: 3182655,
 			name: 'Евгеник',
 			nickname: 'vinki',
-			avatarUrl: 'https://leonardo.osnova.io/u1/-/scale_crop/64x64/-/format/webp/'
+			avatarUrl: 'https://leonardo.osnova.io/u1/-/scale_crop/72x72/-/format/webp/'
 		});
 		expect(mapMentionUser({ id: 201006, name: 'Вадим', nickname: null })).toEqual({
 			id: 201006,
@@ -378,7 +378,7 @@ describe('mapLiveComment', () => {
 			donate: 500,
 			user: { id: 106670, name: 'Автор', isVerified: true }
 		});
-		expect(item?.user.avatarUrl).toContain('/av-1/-/scale_crop/64x64/');
+		expect(item?.user.avatarUrl).toContain('/av-1/-/scale_crop/72x72/');
 		expect(item?.media?.[0]).toEqual({
 			type: 'movie',
 			value: 'https://leonardo.osnova.io/m-1/-/scale_crop/68x68/-/format/jpg/'

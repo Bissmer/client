@@ -1,3 +1,4 @@
+import { currentSeason, type SeasonId } from '$lib/season';
 import { activeThemeSettings } from '../settings.svelte';
 
 /**
@@ -6,6 +7,7 @@ import { activeThemeSettings } from '../settings.svelte';
  * Варианты и подписи описаны в theme.ts, значение хранится в настройках выбранной темы (в том числе форка).
  */
 export type VotesStyle = 'likes' | 'rating' | 'reactions';
+export type MessengerPos = 'header' | 'sidebar' | 'menu';
 
 export const themeSettings = {
 	get votes(): VotesStyle {
@@ -29,6 +31,13 @@ export const themeSettings = {
 		if (typeof val === 'boolean') return val;
 		if (typeof window === 'undefined') return true;
 		return !window.matchMedia?.('(prefers-reduced-transparency: reduce)').matches;
+	},
+	/**
+	 * Идущий сейчас сезон праздничного оформления, если оно не выключено.
+	 * ponytail: дата не реактивна, открытое приложение сменит сезон после перезапуска; понадобится точнее — таймер до границы сезона
+	 */
+	get season(): SeasonId | undefined {
+		return activeThemeSettings().value.season === false ? undefined : currentSeason();
 	},
 	/** Блюр верхней панели */
 	get headerBlur(): boolean {
@@ -79,5 +88,10 @@ export const themeSettings = {
 	/** Отладка: поднять панель редактора над клавиатурой на поправку (костыль для Chrome на Android, см. EditorToolbar) */
 	get keyboardBarGap(): boolean {
 		return activeThemeSettings().value.keyboardBarGap === true;
+	},
+	/** Расположение кнопки «Сообщения» на десктопе: 'header' (мини-окно), 'sidebar' или 'menu' (страница) */
+	get messengerPos(): MessengerPos {
+		const value = activeThemeSettings().value.messengerPos;
+		return value === 'sidebar' || value === 'menu' ? value : 'header';
 	}
 };

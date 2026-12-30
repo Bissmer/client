@@ -159,8 +159,8 @@ describe('voteReaction', () => {
 });
 
 describe('free vs plus reactions', () => {
-	it('разделяет бесплатные реакции (14 штук) и плюс реакции', () => {
-		expect(FREE_REACTION_IDS).toEqual([1, 2, 22, 4, 6, 3, 23, 24, 5, 38, 9, 40, 14, 33]);
+	it('разделяет бесплатные реакции (10 штук) и плюс реакции', () => {
+		expect(FREE_REACTION_IDS).toEqual([1, 2, 22, 4, 6, 3, 23, 24, 5, 9]);
 
 		for (const id of FREE_REACTION_IDS) {
 			expect(REACTIONS[id]?.isPlus).toBe(false);

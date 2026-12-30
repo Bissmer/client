@@ -2,4 +2,5 @@
 <resources>
     <color name="ic_launcher_background">#D9F5FF</color>
 	<color name="ic_launcher_background_bluer">#BEE6FF</color>
+	<color name="ic_launcher_background_newyear">#0E3A63</color>
 </resources>

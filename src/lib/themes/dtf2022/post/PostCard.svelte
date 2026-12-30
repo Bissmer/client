@@ -12,7 +12,7 @@
 	import { reactToPost, sharePost, toggleFavoritePost, votePost, withActions } from '../actions.svelte';
 	import { votesOf } from '$lib/reactions';
 	import { themeSettings } from '../themeSettings.svelte';
-	import PostHeader from './PostHeader.svelte';
+	import PostHeader, { type ExtraMenuItem } from './PostHeader.svelte';
 	import PostBlocks from './PostBlocks.svelte';
 	import PostButton from './PostButton.svelte';
 	import PostCard from './PostCard.svelte';
@@ -26,6 +26,7 @@
 		embed = false,
 		subscribe = !embed,
 		showRepost = true,
+		menu,
 		onoverlaychange,
 		onedit,
 		ondelete
@@ -37,6 +38,8 @@
 		subscribe?: boolean;
 		/** Пометка «Репост» и вложенный оригинал: на странице репостов они не нужны */
 		showRepost?: boolean;
+		/** Дополнительные пункты меню «⋯» */
+		menu?: ExtraMenuItem[];
 		onoverlaychange?: (open: boolean) => void;
 		/** Для черновика: открыть в редакторе (кнопка «Редактировать») */
 		onedit?: (post: Post) => void;
@@ -87,15 +90,15 @@
 	}
 </script>
 
-{#snippet postLink(menu?: Attachment<HTMLElement>)}
+{#snippet postLink(contextMenu?: Attachment<HTMLElement>)}
 	<a
-		class={['post-link', { 'post-link--media': menu }]}
+		class={['post-link', { 'post-link--media': contextMenu }]}
 		href={postPath}
 		aria-label={post.title || undefined}
-		tabindex={menu ? -1 : undefined}
+		tabindex={contextMenu ? -1 : undefined}
 		onclick={(e) => openPost(e, post)}
 		use:preloadIntent={post}
-		{@attach menu}
+		{@attach contextMenu}
 	></a>
 {/snippet}
 
@@ -108,7 +111,7 @@
 			<RepostLabel />
 		{/if}
 
-		<PostHeader {post} variant="card" subscribe={subscribe && !draft} onoverlaychange={(v) => { headerOverlay = v; if (embed) onoverlaychange?.(v); }} />
+		<PostHeader {post} variant="card" subscribe={subscribe && !draft} extraMenu={menu} onoverlaychange={(v) => { headerOverlay = v; if (embed) onoverlaychange?.(v); }} />
 
 		<div class={['post-content', { 'post-content--blur': blurred }]}>
 			<PostBlocks title={post.title} editorial={post.isEditorial} {blocks} variant={embed ? 'embed' : 'card'} postId={post.id} sourceId={post.sourceId} evictMedia={!near} mediaLink={draftActions ? undefined : postLink} inert={blurred} />

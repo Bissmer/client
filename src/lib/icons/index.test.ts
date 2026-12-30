@@ -71,8 +71,8 @@ describe('App Icons & PWA Manifest management', () => {
 		vi.restoreAllMocks();
 	});
 
-	it('содержит 3 набора иконок: default, bluer, white', () => {
-		expect(icons.APP_ICONS.map((i) => i.id)).toEqual(['default', 'bluer', 'white']);
+	it('содержит наборы иконок: default, bluer, white, newyear', () => {
+		expect(icons.APP_ICONS.map((i) => i.id)).toEqual(['default', 'bluer', 'white', 'newyear']);
 	});
 
 	it('getAppIcon возвращает правильные данные для каждого id', () => {

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as capacitorModule from '$lib/capacitor';
 import { NativeHaptics } from './hardware';
-import { haptics, createTension, triggerHaptic, HAPTIC_PATTERNS } from './index';
+import { haptics, createTension, pullScale, triggerHaptic, HAPTIC_PATTERNS } from './index';
 import { triggerWebHaptic, webHaptics } from './web';
 import { triggerNativeHaptic, nativeHaptics } from './native';
 import { settings } from '$lib/storage/settings.svelte';
@@ -202,40 +202,42 @@ describe('Haptics System', () => {
 			expect(NativeHaptics.tick).not.toHaveBeenCalled();
 		});
 
-		it('createTension наращивает импульсы натяжения до порога, щёлкает на пороге и мягко отпускает при возврате', () => {
+		it('createTension ведёт гул по времени, а не по пикселям, щёлкает на пороге и мягко отпускает при возврате', () => {
 			vi.spyOn(capacitorModule, 'isNative').mockReturnValue(true);
 			let now = 100;
 			vi.spyOn(performance, 'now').mockImplementation(() => now);
+			const hum = vi.mocked(NativeHaptics.tension);
 
 			const tension = createTension('click');
-			expect(tension.armed).toBe(false);
+			// Палец ползёт по пикселю за кадр: импульсы всё равно идут ровно, и каждый сильнее прошлого
+			for (let x = 1; x <= 40; x++, now += 10) expect(tension.move(x, 100)).toBe(false);
+			expect(hum).toHaveBeenCalledTimes(7);
+			const scales = hum.mock.calls.map(([o]) => o.scale);
+			expect(scales).toEqual([...scales].sort((a, b) => a - b));
+			// Рывок на много пикселей внутри интервала лишнего импульса не даёт
+			tension.move(90, 100);
+			expect(hum).toHaveBeenCalledTimes(7);
 
-			// Небольшое движение (20px из 100px порога) — срабатывает лёгкий импульс tension
-			now += 30;
-			expect(tension.move(20, 100)).toBe(false);
-			expect(NativeHaptics.tension).toHaveBeenCalledTimes(1);
-			const firstScale = (NativeHaptics.tension as any).mock.calls[0][0].scale;
-			expect(firstScale).toBeGreaterThan(0.08);
-			expect(firstScale).toBeLessThan(0.3);
-
-			// Дальнейшее натяжение (80px из 100px) — амплитуда растёт
-			now += 30;
-			expect(tension.move(80, 100)).toBe(false);
-			expect(NativeHaptics.tension).toHaveBeenCalledTimes(2);
-			const secondScale = (NativeHaptics.tension as any).mock.calls[1][0].scale;
-			expect(secondScale).toBeGreaterThan(firstScale);
-
-			// Пересечение порога (105px >= 100px) — отсечка click и взвод armed = true
-			now += 30;
+			// Порог — щелчок, за порогом тишина
 			expect(tension.move(105, 100)).toBe(true);
-			expect(tension.armed).toBe(true);
+			now += 500;
+			expect(tension.move(130, 100)).toBe(true);
 			expect(NativeHaptics.click).toHaveBeenCalledTimes(1);
+			expect(hum).toHaveBeenCalledTimes(7);
 
-			// Возврат пальца под порог (85px < 100px) — мягкая отмена soft и сброс armed = false
-			now += 30;
+			// Возврат под порог — мягкая отмена, дальше гул продолжается
 			expect(tension.move(85, 100)).toBe(false);
-			expect(tension.armed).toBe(false);
 			expect(NativeHaptics.soft).toHaveBeenCalledTimes(1);
+			now += 60;
+			tension.move(80, 100);
+			expect(hum).toHaveBeenCalledTimes(8);
+		});
+
+		it('pullScale повторяет кривую шторки Android 16', () => {
+			expect(pullScale(0)).toBe(0);
+			expect(pullScale(1)).toBeCloseTo(0.061, 3);
+			expect(pullScale(1, false)).toBeGreaterThan(2 * pullScale(1));
+			expect(pullScale(100, false)).toBe(1);
 		});
 	});
 });

@@ -2,10 +2,11 @@ import type {
 	RealtimeCommentEvent,
 	RealtimeCommentVotedEvent,
 	RealtimeLiveEvent,
+	RealtimeMessengerEvent,
 	RealtimeNotificationEvent,
 	RealtimeSubscriptionOptions
 } from '../../types';
-import { mapComment, mapLiveComment } from './mappers';
+import { mapComment, mapLiveComment, mapMessengerChannel, mapMessengerMessage } from './mappers';
 import { extractWatermark } from '$lib/watermark';
 
 const WS_URL = 'wss://ws-sio.dtf.ru/socket.io/?EIO=3&transport=websocket';
@@ -516,6 +517,89 @@ export function parseNotificationRealtimeEvent(data: Record<string, unknown>): R
 		type: data.type,
 		unread: Math.trunc(data.counter)
 	};
+}
+
+/**
+ * Разбор событий личного канала мессенджера `m:{mHash}`.
+ * Веб DTF присылает `type: "messenger_event"` вместе с `action`, APK смотрит напрямую на `action`: поддерживаем обе формы.
+ */
+export function parseMessengerRealtimeEvent(data: Record<string, unknown>): RealtimeMessengerEvent | null {
+	const counter = typeof data.counter === 'number' && Number.isFinite(data.counter) && data.counter >= 0
+		? Math.trunc(data.counter)
+		: undefined;
+	const action = typeof data.action === 'string' ? data.action : undefined;
+
+	if (action === 'addMessage') {
+		const rawMessage = data.message;
+		if (!rawMessage || typeof rawMessage !== 'object' || Array.isArray(rawMessage)) {
+			return counter !== undefined ? { type: 'counterChanged', counter } : null;
+		}
+		const rawChannel = data.channel && typeof data.channel === 'object' && !Array.isArray(data.channel)
+			? (data.channel as Record<string, unknown>)
+			: undefined;
+		const messageChannel = (rawMessage as { channel?: { id?: unknown } }).channel;
+		const channelId = String(data.channelId ?? rawChannel?.id ?? messageChannel?.id ?? '');
+		const channel = rawChannel ? mapMessengerChannel(rawChannel) : undefined;
+		const resolvedChannelId = channel?.id || channelId;
+		const message = mapMessengerMessage(rawMessage, resolvedChannelId);
+		const idTmp = data.idTmp != null && Number.isFinite(Number(data.idTmp)) ? Number(data.idTmp) : message.idTmp;
+		return {
+			type: 'addMessage',
+			channelId: resolvedChannelId || message.channelId,
+			message: idTmp !== undefined ? { ...message, idTmp } : message,
+			...(channel && { channel }),
+			...(counter !== undefined && { counter })
+		};
+	}
+
+	if (action === 'messageEdited') {
+		const messageId = data.messageId != null ? String(data.messageId) : '';
+		if (!messageId || typeof data.text !== 'string') {
+			return counter !== undefined ? { type: 'counterChanged', counter } : null;
+		}
+		const channelId = data.channelId != null ? String(data.channelId) : undefined;
+		return {
+			type: 'messageEdited',
+			...(channelId && { channelId }),
+			messageId,
+			text: data.text,
+			...(counter !== undefined && { counter })
+		};
+	}
+
+	if (action === 'messagesRemoved') {
+		const ids = Array.isArray(data.messagesIds)
+			? data.messagesIds.map((id) => String(id)).filter(Boolean)
+			: [];
+		if (ids.length === 0) return counter !== undefined ? { type: 'counterChanged', counter } : null;
+		const channelId = data.channelId != null ? String(data.channelId) : undefined;
+		return {
+			type: 'messagesRemoved',
+			...(channelId && { channelId }),
+			messagesIds: ids,
+			...(counter !== undefined && { counter })
+		};
+	}
+
+	if (action === 'markAsRead') {
+		const channelId = data.channelId != null ? String(data.channelId) : '';
+		if (!channelId) return counter !== undefined ? { type: 'counterChanged', counter } : null;
+		const rawTime = Number(data.beforeTime);
+		const beforeTime = Number.isFinite(rawTime) && rawTime > 0 ? (rawTime > 1e12 ? rawTime / 1000 : rawTime) : undefined;
+		return {
+			type: 'markAsRead',
+			channelId,
+			...(beforeTime !== undefined && { beforeTime }),
+			...(data.isSelf === true && { isSelf: true }),
+			...(counter !== undefined && { counter })
+		};
+	}
+
+	if (counter !== undefined) {
+		return { type: 'counterChanged', counter };
+	}
+
+	return null;
 }
 
 /** Разбор событий общей ленты комментариев из канала `live` */

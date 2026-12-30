@@ -13,10 +13,15 @@ vi.mock('$lib/api/index.svelte', () => ({
 	api: {}
 }));
 
+vi.mock('$app/paths', () => ({
+	resolve: (path: string) => path
+}));
+
 vi.mock('$lib/navigation', () => ({
 	openOverlay: mocks.openOverlay,
 	getPostPath: (post: { id: number; sourceId: string }) => `/post/${post.id}`,
-	getPostShareUrl: (post: { id: number; sourceId: string }) => `https://share.example.com/post/${post.id}`
+	getPostShareUrl: (post: { id: number; sourceId: string }) => `https://share.example.com/post/${post.id}`,
+	getProfilePath: (id: number) => `/u/${id}`
 }));
 
 vi.mock('$lib/storage/auth.svelte', () => ({
@@ -27,7 +32,7 @@ vi.mock('./ui/notify.svelte', () => ({
 	notify: mocks.notify
 }));
 
-import { sharePost } from './actions.svelte';
+import { sharePost, shareProfile } from './actions.svelte';
 
 describe('sharePost', () => {
 	beforeEach(() => {
@@ -91,5 +96,24 @@ describe('sharePost', () => {
 		await sharePost({ id: 98765, sourceId: 'dtf', title: 'Ошибка буфера' });
 
 		expect(mocks.notify.error).toHaveBeenCalledWith('Не удалось скопировать ссылку');
+	});
+});
+
+describe('shareProfile', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it('делится ссылкой на профиль в reDTF, а не на dtf.ru', async () => {
+		const shareMock = vi.fn().mockResolvedValue(undefined);
+		vi.stubGlobal('navigator', { share: shareMock });
+
+		await shareProfile({ id: 120658, name: 'Джамиль' });
+
+		expect(shareMock).toHaveBeenCalledWith({
+			title: 'Джамиль',
+			url: expect.stringMatching(/\/u\/120658$/)
+		});
+		expect(shareMock.mock.calls[0][0].url).not.toContain('dtf.ru');
 	});
 });

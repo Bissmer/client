@@ -28,6 +28,7 @@ import {
 	type Stats
 } from '$lib/storage/stats.svelte';
 // Хранилища должны быть в реестре к моменту чтения и записи: без него не узнать версию ключа
+import '$lib/announcements.svelte';
 import '$lib/feedNotice.svelte';
 import '$lib/storage/filter.svelte';
 import '$lib/storage/hiddenPosts.svelte';

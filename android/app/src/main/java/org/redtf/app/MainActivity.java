@@ -93,6 +93,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativeInstallerPlugin.class);
 		registerPlugin(AppIconPlugin.class);
 		registerPlugin(FileSavePlugin.class);
+		registerPlugin(SelectionMenuPlugin.class);
         super.onCreate(savedInstanceState);
 
         try {

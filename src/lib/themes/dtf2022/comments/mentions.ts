@@ -103,6 +103,13 @@ export function serializeEditorElement(root: { childNodes: ArrayLike<Node> }): s
 	return out;
 }
 
+/** Каретка в конец поля. Замыкающий `<br>` держит пустую строку и текстом не считается: встаём перед ним */
+export function moveCaretToEnd(el: HTMLElement) {
+	const last = el.lastChild;
+	const end = last?.nodeName === 'BR' ? el.childNodes.length - 1 : el.childNodes.length;
+	el.ownerDocument.getSelection()?.collapse(el, end);
+}
+
 /** Ищет `@запрос` непосредственно перед кареткой в текстовом узле */
 export function findMentionQuery(textBeforeCaret: string): { query: string; start: number } | null {
 	const match = MENTION_QUERY_RE.exec(textBeforeCaret);

@@ -13,7 +13,7 @@
 	import { getLeonardoUrl, isAnimatedMedia, isGifMedia } from '$lib/api/utils';
 	import { getPostPath, getPostShareUrl, getProfilePath, openDtfLink, openLightbox, openPost, openProfile, preloadLightbox } from '$lib/navigation';
 	import { parseDtfUrl, dtfTargetToPath } from '$lib/dtfLinks';
-	import { authorZoneMenu, ensureLogin, profileContextMenu } from './actions.svelte';
+	import { authorZoneMenu, ensureLogin, openDtfItem, profileContextMenu } from './actions.svelte';
 	import { parseCommentText } from './comments/commentText';
 	import { toggleCommentFavorite } from './comments/votes.svelte';
 	import ComplaintDialog from './ComplaintDialog.svelte';
@@ -28,6 +28,7 @@
 	import BadgeInfoModal from './BadgeInfoModal.svelte';
 	import { themeSettings } from './themeSettings.svelte';
 	import BookmarkGhost from './ui/BookmarkGhost.svelte';
+	import { thumbRefs } from './thumbs';
 
 	/** Карточка комментария на вкладке «Комментарии» профиля, как profile_comment_favorite у DTF */
 	let { comment }: { comment: Comment } = $props();
@@ -41,7 +42,7 @@
 	let showAuthorBadge = $derived(clientBadge && (clientBadge.type === 'redtf' || settings.value.mobileBadgesPosition === 'author'));
 	let showDateBadge = $derived(clientBadge && clientBadge.type !== 'redtf' && settings.value.mobileBadgesPosition === 'date');
 	let images = $derived((comment.media ?? []).filter((media) => media.type === 'image' && !isAnimatedMedia(media)));
-	const thumbEls: Record<string, HTMLImageElement | undefined> = {};
+	const thumbs = thumbRefs();
 	let postPath = $derived(resolve(getPostPath(post) as any));
 	let commentPath = $derived(resolve(getPostPath(post, comment.id) as any));
 	let commentUrl = $derived(getPostShareUrl(post, `comment-${comment.sourceId}_${comment.id}`));
@@ -61,7 +62,7 @@
 	let showBadgeModal = $state(false);
 	let menuItems = $derived([
 		{ value: 'copy' as const, label: 'Копировать ссылку', icon: 'v_link' },
-		...(comment.sourceId === 'dtf' ? [{ value: 'open_dtf' as const, label: 'Открыть на DTF', icon: 'v_external' }] : []),
+		...openDtfItem(comment.sourceId),
 		...(comment.sourceId === 'dtf' && comment.author.id !== currentUser.value?.id ? [{ value: 'complain' as const, label: 'Пожаловаться', icon: 'v_flag', group: 'moderation' }] : [])
 	]);
 
@@ -185,11 +186,11 @@
 							openLightbox(
 								images.map((m) => m.data),
 								images.indexOf(media),
-								images.map((m) => thumbEls[m.data.uuid] ?? null)
+								images.map((m) => thumbs.of(m.data.uuid))
 							)}
 						{@attach mediaContextMenu({ ...media.data, kind: 'image' })}
 					>
-						<img bind:this={thumbEls[media.data.uuid]} src={getLeonardoUrl(media.data.uuid, { width: 800 })} alt="" loading="lazy" />
+						<img {@attach thumbs.track(media.data.uuid)} src={getLeonardoUrl(media.data.uuid, { width: 800 })} alt="" loading="lazy" />
 					</button>
 				{:else}
 					<CommentEmbed {media} postId={comment.postId} commentId={comment.id} sourceId={comment.sourceId} />

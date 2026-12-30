@@ -25,6 +25,7 @@
 	import { FEED_MEDIA_MAX_HEIGHT, isWideMedia, mediaMaxWidth, mediaPreviewUrl } from '../media';
 	import { themeSettings } from '../themeSettings.svelte';
 	import { tagLinksContextMenu } from '../actions.svelte';
+	import { thumbRefs } from '../thumbs';
 
 	/*
 	 * Блоки редактора DTF. Каждый блок — .post-block.post-block--{тип}.
@@ -69,7 +70,7 @@
 
 	const HEADINGS = ['h2', 'h3', 'h4'];
 	const GALLERY_LIMIT = 5;
-	const thumbEls: Record<string, HTMLImageElement | undefined> = {};
+	const thumbs = thumbRefs();
 
 	// Галочка липнет к последнему слову, чтобы не оказаться на строке одна (как .content-title__last-word)
 	let titleParts = $derived.by(() => {
@@ -263,13 +264,13 @@
 										openLightbox(
 											items.map(({ image, title }: any) => ({ ...image.data, video: isAnimatedMedia(image), gif: isGifMedia(image), caption: title })),
 											i,
-											tiles.map(({ image }: any) => thumbEls[image.data.uuid] ?? null)
+											tiles.map(({ image }: any) => thumbs.of(image.data.uuid))
 										)
 								: undefined}
 							{@attach mediaClick === 'post' && mediaLink ? undefined : menu}
 						>
 							{#if !evictMedia}
-								<img bind:this={thumbEls[image.data.uuid]} src={getLeonardoUrl(image.data.uuid, { width: variant === 'page' ? 680 : feedImageWidth(680), format: video ? 'jpg' : undefined })} alt="" loading="lazy" />
+								<img {@attach thumbs.track(image.data.uuid)} src={getLeonardoUrl(image.data.uuid, { width: variant === 'page' ? 680 : feedImageWidth(680), format: video ? 'jpg' : undefined })} alt="" loading="lazy" />
 							{/if}
 							{#if more}
 								<span class="media-gallery__more" aria-hidden="true">+{more}</span>

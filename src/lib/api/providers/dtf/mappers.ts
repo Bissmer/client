@@ -1,4 +1,4 @@
-import type { Badge, Checkmark, Comment, CommentEditorState, CommentMedia, CurrentUser, DonationAccount, IgnoredSubsite, Likes, LiveComment, LiveMedia, LiveMediaType, MentionUser, Notification, NotificationPart, Post, Profile, ProfileListItem, QuizResult, ReactionAsset, Reactions, SearchSubsite, User, TopBlog } from '../../types';
+import type { Badge, Checkmark, Comment, CommentEditorState, CommentMedia, CurrentUser, DonationAccount, IgnoredSubsite, Likes, LiveComment, LiveMedia, LiveMediaType, MentionUser, MessengerAuthor, MessengerChannel, MessengerMedia, MessengerMessage, Notification, NotificationPart, Post, Profile, ProfileListItem, QuizResult, ReactionAsset, Reactions, SearchSubsite, User, TopBlog } from '../../types';
 import { communityOf, getLeonardoUrl, isAnimatedMedia } from '../../utils';
 import { embedToPost } from '../../embed';
 import { extractWatermark } from '$lib/watermark';
@@ -11,7 +11,7 @@ import { extractWatermark } from '$lib/watermark';
 const HTML_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
 const decodeEntities = (s: string) => s.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, name) => HTML_ENTITIES[name]);
 
-export function mapAvatarUrl(subsite: any, size = '64x64'): string | undefined {
+export function mapAvatarUrl(subsite: any, size = '72x72'): string | undefined {
 	return subsite?.avatar?.url
 		|| (subsite?.avatar?.data?.uuid
 			? getLeonardoUrl(subsite.avatar.data.uuid, { scale_crop: size, animated: isAnimatedMedia(subsite.avatar) })
@@ -66,12 +66,12 @@ export function mapReactionCatalog(raw: unknown): ReactionAsset[] {
 		if (!Number.isSafeInteger(item?.id) || item.id <= 0 || typeof item.staticUuid !== 'string'
 			|| !UUID_RE.test(item.staticUuid)) continue;
 		const animatedUrl = typeof item.animatedUuid === 'string' && UUID_RE.test(item.animatedUuid)
-			? getLeonardoUrl(item.animatedUuid, { scale_crop: '64x64', format: 'raw' })
+			? getLeonardoUrl(item.animatedUuid, { scale_crop: '72x72', format: 'raw' })
 			: undefined;
 		const { category, tags, usageIndex } = item.meta ?? {};
 		assets.set(item.id, {
 			id: item.id,
-			url: getLeonardoUrl(item.staticUuid, { scale_crop: '64x64' }),
+			url: getLeonardoUrl(item.staticUuid, { scale_crop: '72x72', format: 'png' }),
 			...(animatedUrl ? { animatedUrl } : {}),
 			category: typeof category?.id === 'string' && typeof category?.title === 'string'
 				? { id: category.id, title: category.title }
@@ -330,7 +330,7 @@ export function mapLiveComment(item: any): LiveComment | null {
 		user: {
 			id: Number(item.user?.id) || 0,
 			name: item.user?.name || 'Аноним',
-			avatarUrl: typeof avatar === 'string' && avatar ? getLeonardoUrl(avatar, { scale_crop: '64x64' }) : undefined,
+			avatarUrl: typeof avatar === 'string' && avatar ? getLeonardoUrl(avatar, { scale_crop: '72x72' }) : undefined,
 			...(item.user?.isVerified && { isVerified: true })
 		},
 		text: extractWatermark(typeof item.text === 'string' ? item.text : '').text,
@@ -439,5 +439,104 @@ export function mapCurrentUser(me: any): CurrentUser {
 		rating,
 		subscribersCount,
 		subscriptionsCount
+	};
+}
+
+// ---------- Мессенджер ----------
+
+function normalizeUnixSeconds(value: unknown): number {
+	const num = Number(value);
+	if (!Number.isFinite(num) || num <= 0) return 0;
+	return num > 1e12 ? num / 1000 : num;
+}
+
+function mapMessengerPicture(picture: unknown, pictureData: any, size = '72x72'): string | undefined {
+	const uuid = pictureData?.data?.uuid;
+	if (typeof uuid === 'string' && uuid) {
+		return getLeonardoUrl(uuid, { scale_crop: size, animated: isAnimatedMedia(pictureData) });
+	}
+	return typeof picture === 'string' && /^https?:\/\//.test(picture) ? picture : undefined;
+}
+
+export function mapMessengerAuthor(raw: any): MessengerAuthor | undefined {
+	if (!raw || typeof raw !== 'object') return undefined;
+	const id = raw.id != null ? String(raw.id) : '';
+	if (!id) return undefined;
+	return {
+		id,
+		name: typeof raw.title === 'string' && raw.title.trim() ? raw.title : 'Пользователь',
+		avatarUrl: mapMessengerPicture(raw.picture, raw.pictureData),
+		isVerified: raw.isVerified ? true : undefined,
+		isBanned: raw.isBanned ? true : undefined
+	};
+}
+
+function mapMessengerMediaItem(raw: any): MessengerMedia | null {
+	if (!raw || typeof raw !== 'object') return null;
+	const type = typeof raw.type === 'string' ? raw.type : 'unknown';
+	const data = raw.data && typeof raw.data === 'object' ? raw.data : raw;
+	const uuid = typeof data.uuid === 'string' && data.uuid ? data.uuid : undefined;
+	const url = uuid
+		? getLeonardoUrl(uuid, { width: 640 })
+		: typeof data.url === 'string' && /^https?:\/\//.test(data.url)
+			? data.url
+			: undefined;
+	return {
+		type,
+		...(uuid && { uuid }),
+		...(url && { url }),
+		...(typeof data.width === 'number' && { width: data.width }),
+		...(typeof data.height === 'number' && { height: data.height })
+	};
+}
+
+export function mapMessengerMessage(raw: any, fallbackChannelId = ''): MessengerMessage {
+	const channelId = String(raw?.channel?.id ?? fallbackChannelId ?? '');
+	const replyRaw = raw?.replyTo && typeof raw.replyTo === 'object' ? raw.replyTo : undefined;
+	const media = Array.isArray(raw?.media)
+		? raw.media.map(mapMessengerMediaItem).filter((item: MessengerMedia | null): item is MessengerMedia => item !== null)
+		: undefined;
+	const idTmp = raw?.idTmp != null && Number.isFinite(Number(raw.idTmp)) ? Number(raw.idTmp) : undefined;
+	return {
+		id: String(raw?.id ?? ''),
+		...(idTmp !== undefined && { idTmp }),
+		channelId,
+		type: Number.isFinite(Number(raw?.type)) ? Number(raw.type) : 0,
+		status: Number.isFinite(Number(raw?.status)) ? Number(raw.status) : 1,
+		removed: raw?.removed ? true : undefined,
+		dtCreated: normalizeUnixSeconds(raw?.dtCreated),
+		isEdited: raw?.isEdited ? true : undefined,
+		author: mapMessengerAuthor(raw?.author),
+		text: typeof raw?.text === 'string' ? raw.text : '',
+		...(media && media.length > 0 && { media }),
+		...(replyRaw && {
+			replyTo: {
+				id: String(replyRaw.id ?? ''),
+				authorName: typeof replyRaw.author?.title === 'string' ? replyRaw.author.title : undefined,
+				text: typeof replyRaw.text === 'string' ? replyRaw.text : ''
+			}
+		})
+	};
+}
+
+export function mapMessengerChannel(raw: any): MessengerChannel {
+	const id = String(raw?.id ?? raw?.idOriginal ?? '');
+	const idOriginal = String(raw?.idOriginal ?? raw?.id ?? '');
+	return {
+		id,
+		idOriginal,
+		type: Number.isFinite(Number(raw?.type)) ? Number(raw.type) : 1,
+		title: typeof raw?.title === 'string' && raw.title.trim() ? raw.title : 'Диалог',
+		avatarUrl: mapMessengerPicture(raw?.picture, raw?.pictureData, '108x108'),
+		dtCreated: normalizeUnixSeconds(raw?.dtCreated),
+		dtUpdated: normalizeUnixSeconds(raw?.dtUpdated),
+		unreadCount: Math.max(0, Number(raw?.unreadCount) || 0),
+		isMuted: raw?.isMuted ? true : undefined,
+		isBanned: raw?.isBanned ? true : undefined,
+		isIgnored: raw?.isIgnored ? true : undefined,
+		isVerified: raw?.isVerified ? true : undefined,
+		isPlus: raw?.isPlus ? true : undefined,
+		isPro: raw?.isPro ? true : undefined,
+		lastMessage: raw?.lastMessage && typeof raw.lastMessage === 'object' ? mapMessengerMessage(raw.lastMessage, id) : undefined
 	};
 }
