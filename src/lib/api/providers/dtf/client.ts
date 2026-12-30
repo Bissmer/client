@@ -139,6 +139,30 @@ export function refreshSession(force = false): Promise<boolean> {
 	return pending;
 }
 
+function handleRefreshFailure(
+	session: NonNullable<typeof authStorage.session>,
+	gen: number,
+	status: number,
+	data: any
+): false {
+	// DTF отвечает 404 { code: 105 } только когда refresh-сессия реально отозвана или истекла:
+	// очищаем мёртвую сессию, чтобы авто-восстановление не долбило прокси впустую
+	if (status === 404 && data?.code === 105) {
+		const current = untrack(() => authStorage.session);
+		if (untrack(() => authStorage.generation) === gen && current?.refreshToken === session.refreshToken) {
+			authStorage.logout();
+		}
+	}
+	return false;
+}
+
+/** Восстанавливает сессию по сохранённому refresh-токену, если accessToken был сброшен после временного сбоя */
+export function restoreSession(force = false): Promise<boolean> {
+	const session = untrack(() => authStorage.session);
+	if (!session?.refreshToken || session.accessToken) return Promise.resolve(false);
+	return refreshSession(force);
+}
+
 async function refreshSessionNative(
 	session: NonNullable<typeof authStorage.session>,
 	gen: number
@@ -155,7 +179,10 @@ async function refreshSessionNative(
 			readTimeout: 15000
 		});
 
-		if (res.status < 200 || res.status >= 300) return false;
+		const parsed = parseJsonResponse(res.data);
+		if (res.status < 200 || res.status >= 300) {
+			return handleRefreshFailure(session, gen, res.status, parsed);
+		}
 
 		const headers = res.headers || {};
 		const getHeader = (name: string) => {
@@ -164,7 +191,7 @@ async function refreshSessionNative(
 			return entry?.[1];
 		};
 
-		return applyRefreshedSession(session, gen, parseJsonResponse(res.data), getHeader);
+		return applyRefreshedSession(session, gen, parsed, getHeader);
 	} catch {
 		return false;
 	}
@@ -188,8 +215,12 @@ function applyRefreshedSession(
 ): boolean {
 	// Защита от гонки: пока шёл запрос refresh, пользователь мог выйти или переключить аккаунт
 	const current = untrack(() => authStorage.session);
-	if (untrack(() => authStorage.generation) !== gen || !current || current.refreshToken !== session.refreshToken) {
+	if (untrack(() => authStorage.generation) !== gen || !current) {
 		return false;
+	}
+	if (current.refreshToken !== session.refreshToken) {
+		// Другая вкладка уже обновила сессию и записала свежие токены в localStorage
+		return Boolean(current.accessToken && current.accessToken !== session.accessToken);
 	}
 
 	const sessionData = data?.data || data || {};
@@ -241,8 +272,8 @@ async function doRefreshSession(gen: number): Promise<boolean> {
 				headers: { 'Accept': 'application/json' },
 				body: formData
 			});
-			if (!res.ok) return false;
 			const json = await res.json().catch(() => ({}));
+			if (!res.ok) return handleRefreshFailure(session, gen, res.status, json);
 			return applyRefreshedSession(session, gen, json, (k) => res.headers.get(k));
 		} catch {
 			return false;
@@ -260,9 +291,9 @@ async function doRefreshSession(gen: number): Promise<boolean> {
 			};
 		});
 
-		if (!response.ok) return false;
-
 		const json = await response.json().catch(() => ({}));
+		if (!response.ok) return handleRefreshFailure(session, gen, response.status, json);
+
 		return applyRefreshedSession(session, gen, json, (k) => response.headers.get(k));
 	} catch {
 		return false;
@@ -280,7 +311,15 @@ async function withAuthRetry(
 ): Promise<Response> {
 	const initialGen = untrack(() => authStorage.generation);
 	const sameSession = () => untrack(() => authStorage.generation) === initialGen;
-	const currentToken = untrack(() => authStorage.dtfToken) || null;
+	let currentToken = untrack(() => authStorage.dtfToken) || null;
+
+	// Если прошлый refresh сорвался временно (accessToken пуст, refreshToken сохранён),
+	// пробуем восстановить сессию автоматически, как только пройдёт кулдаун
+	if (!currentToken && untrack(() => !!authStorage.session?.refreshToken)) {
+		await refreshSession();
+		if (sameSession()) currentToken = untrack(() => authStorage.dtfToken) || null;
+	}
+
 	let response = await send(currentToken);
 
 	// Если сессия сменилась (выход, другой аккаунт), чужой запрос не повторяем и токены не трогаем
@@ -292,14 +331,14 @@ async function withAuthRetry(
 
 		if (sameSession()) {
 			const nextToken = untrack(() => authStorage.dtfToken);
-			if (refreshed && nextToken) {
+			if (nextToken && (refreshed || nextToken !== currentToken)) {
 				response = await send(nextToken);
 			} else {
-				// Прокси недоступен или токен устарел: сбрасываем невалидный accessToken,
-				// чтобы следующие вызовы не слали мёртвый токен и не тормозили на повторных попытках.
+				// Прокси недоступен или токен устарел: сбрасываем только тот мёртвый accessToken,
+				// с которым уходил запрос, чтобы не затереть свежий токен из другой вкладки.
 				// refreshToken сохраняем, чтобы сессию можно было восстановить при доступности прокси.
 				const session = untrack(() => authStorage.session);
-				if (session && session.accessToken) {
+				if (session && session.accessToken && session.accessToken === currentToken) {
 					authStorage.updateTokens({ ...session, accessToken: '' });
 				}
 				response = await send(null);
@@ -454,7 +493,7 @@ async function fetchSearchNative(url: string): Promise<Response> {
 	if (res.status === 401 && (currentToken || untrack(() => !!authStorage.session?.refreshToken))) {
 		const refreshed = await refreshSession();
 		const nextToken = untrack(() => authStorage.dtfToken);
-		if (refreshed && nextToken) {
+		if (nextToken && (refreshed || nextToken !== currentToken)) {
 			headers['JWTAuthorization'] = `Bearer ${nextToken}`;
 			res = await callNative();
 		} else {
@@ -501,7 +540,7 @@ async function fetchSearchProxy(cleanPath: string): Promise<Response> {
 	if (response.status === 401 && (currentToken || untrack(() => !!authStorage.session?.refreshToken))) {
 		const refreshed = await refreshSession();
 		const nextToken = untrack(() => authStorage.dtfToken);
-		if (refreshed && nextToken) {
+		if (nextToken && (refreshed || nextToken !== currentToken)) {
 			const retried = await fetchWithProxyFailover(cleanPath, () => ({
 				method: 'GET',
 				headers: createHeaders(nextToken)

@@ -692,6 +692,7 @@ export interface ApiProvider {
 	// Вход
 	login?(email: string, password: string): Promise<Session>;
 	loginByToken?(token: string): Promise<Session>;
+	restoreSession?(force?: boolean): Promise<boolean>;
 	getMe?(): Promise<CurrentUser>;
 	/** Счёт донатов; null, если донаты не подключали */
 	getDonationAccount?(): Promise<DonationAccount | null>;

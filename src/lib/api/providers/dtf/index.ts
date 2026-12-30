@@ -48,7 +48,7 @@ import type {
 	WebPushSubscription
 } from '../../types';
 import { buildEditorEntry, getLeonardoUrl } from '../../utils';
-import { API_URL, COMMENTS_API_URL, UPLOAD_URL, apiV, fetchSearch, fetchWithAuth, requireAuth, uploadWithAuth } from './client';
+import { API_URL, COMMENTS_API_URL, UPLOAD_URL, apiV, fetchSearch, fetchWithAuth, requireAuth, restoreSession, uploadWithAuth } from './client';
 import { untrack } from 'svelte';
 import { authStorage } from '$lib/storage/auth.svelte';
 import { addWatermark } from '$lib/watermark';
@@ -246,6 +246,7 @@ export const dtfApiProvider = {
 
 	login,
 	loginByToken,
+	restoreSession,
 	getUserHash: resolveUserHash,
 
 	async getMe(): Promise<CurrentUser> {

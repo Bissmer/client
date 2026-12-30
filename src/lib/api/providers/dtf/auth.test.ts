@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { parseRefreshToken, login, loginByToken } from './auth';
-import { refreshSession, fetchWithAuth, resetRefreshCooldown } from './client';
+import { refreshSession, fetchWithAuth, resetRefreshCooldown, restoreSession } from './client';
 import { authStorage } from '$lib/storage/auth.svelte';
 import { settings, DEFAULT_PROXIES } from '$lib/storage/settings.svelte';
 import { ApiError, ProxyError } from '../../errors';
@@ -398,6 +398,151 @@ describe('auth & proxy failover', () => {
 
 		authStorage.session = { ...authStorage.session!, accessToken: 'other' };
 		expect(authStorage.generation).toBe(gen + 1);
+	});
+
+	it('гонка вкладок: обновление токена в другой вкладке не затирает свежий accessToken и повторяет запрос с ним', async () => {
+		authStorage.session = {
+			type: 'Bearer',
+			accessToken: 'expired-acc',
+			refreshToken: 'old-ref',
+			accessExpTimestamp: 1000,
+			refreshExpTimestamp: 2000
+		};
+
+		let resolveRefresh!: (res: Response) => void;
+		const seenHeaders: Array<string | null> = [];
+		const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+			if (url.includes('/v3.4/auth/refresh')) {
+				return new Promise<Response>((resolve) => { resolveRefresh = resolve; });
+			}
+			const auth = (init?.headers as Headers)?.get('JWTAuthorization') ?? null;
+			seenHeaders.push(auth);
+			if (auth === 'Bearer expired-acc') {
+				return new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 401 });
+			}
+			return new Response(JSON.stringify({ result: { ok: true } }), { status: 200 });
+		});
+		vi.stubGlobal('fetch', fetchMock);
+
+		const reqPromise = fetchWithAuth('https://api.dtf.ru/v2.31/feed');
+		await vi.waitFor(() => expect(resolveRefresh).toBeDefined());
+
+		// Соседняя вкладка успела обновить токены раньше (updateTokens без смены generation, как при storage-событии)
+		authStorage.updateTokens({
+			type: 'Bearer',
+			accessToken: 'tab-a-fresh-acc',
+			refreshToken: 'tab-a-fresh-ref',
+			accessExpTimestamp: 3000,
+			refreshExpTimestamp: 4000
+		});
+
+		// Даже если наш запоздалый refresh вернул 200 со старыми токенами или упал — свежая сессия не затирается
+		resolveRefresh(new Response(
+			JSON.stringify({ data: { accessToken: 'tab-b-older-acc', refreshToken: 'tab-b-older-ref' } }),
+			{ status: 200, headers: { 'Content-Type': 'application/json' } }
+		));
+
+		const res = await reqPromise;
+		expect(res.status).toBe(200);
+		expect(seenHeaders).toEqual(['Bearer expired-acc', 'Bearer tab-a-fresh-acc']);
+		expect(authStorage.session?.accessToken).toBe('tab-a-fresh-acc');
+		expect(authStorage.session?.refreshToken).toBe('tab-a-fresh-ref');
+	});
+
+	it('гонка вкладок: ошибка прокси на запоздалом refresh не обнуляет свежий токен из другой вкладки', async () => {
+		authStorage.session = {
+			type: 'Bearer',
+			accessToken: 'expired-acc',
+			refreshToken: 'old-ref',
+			accessExpTimestamp: 1000,
+			refreshExpTimestamp: 2000
+		};
+
+		let resolveRefresh!: (res: Response) => void;
+		const seenHeaders: Array<string | null> = [];
+		const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+			if (url.includes('proxy1.example.com')) {
+				return new Promise<Response>((resolve) => { resolveRefresh = resolve; });
+			}
+			if (url.includes('proxy2.example.com')) {
+				return new Response('Down', { status: 502 });
+			}
+			const auth = (init?.headers as Headers)?.get('JWTAuthorization') ?? null;
+			seenHeaders.push(auth);
+			if (auth === 'Bearer expired-acc') {
+				return new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 401 });
+			}
+			return new Response(JSON.stringify({ result: { ok: true } }), { status: 200 });
+		});
+		vi.stubGlobal('fetch', fetchMock);
+
+		const reqPromise = fetchWithAuth('https://api.dtf.ru/v2.31/feed');
+		await vi.waitFor(() => expect(resolveRefresh).toBeDefined());
+
+		authStorage.updateTokens({
+			type: 'Bearer',
+			accessToken: 'tab-a-fresh-acc',
+			refreshToken: 'tab-a-fresh-ref',
+			accessExpTimestamp: 3000,
+			refreshExpTimestamp: 4000
+		});
+
+		resolveRefresh(new Response('Down', { status: 502 }));
+
+		const res = await reqPromise;
+		expect(res.status).toBe(200);
+		expect(seenHeaders).toEqual(['Bearer expired-acc', 'Bearer tab-a-fresh-acc']);
+		expect(authStorage.session?.accessToken).toBe('tab-a-fresh-acc');
+	});
+
+	it('после временного сбоя прокси сессия автоматически восстанавливается по сохранённому refreshToken', async () => {
+		authStorage.session = {
+			type: 'Bearer',
+			accessToken: '',
+			refreshToken: 'saved-refresh-token',
+			accessExpTimestamp: 0,
+			refreshExpTimestamp: 9999999999
+		};
+		expect(authStorage.isAuthenticated).toBe(false);
+
+		const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+			if (url.includes('/v3.4/auth/refresh')) {
+				return new Response(
+					JSON.stringify({ data: { accessToken: 'recovered-acc', refreshToken: 'recovered-ref' } }),
+					{ status: 200, headers: { 'Content-Type': 'application/json' } }
+				);
+			}
+			const auth = (init?.headers as Headers)?.get('JWTAuthorization') ?? null;
+			expect(auth).toBe('Bearer recovered-acc');
+			return new Response(JSON.stringify({ result: { items: [] } }), { status: 200 });
+		});
+		vi.stubGlobal('fetch', fetchMock);
+
+		const res = await fetchWithAuth('https://api.dtf.ru/v2.31/feed?pageName=popular');
+		expect(res.status).toBe(200);
+		expect(authStorage.isAuthenticated).toBe(true);
+		expect(authStorage.session?.accessToken).toBe('recovered-acc');
+		expect(await restoreSession()).toBe(false);
+	});
+
+	it('refreshSession при 404 { code: 105 } очищает мёртвую сессию, чтобы не повторять впустую', async () => {
+		authStorage.session = {
+			type: 'Bearer',
+			accessToken: '',
+			refreshToken: 'revoked-ref',
+			accessExpTimestamp: 0,
+			refreshExpTimestamp: 0
+		};
+
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+			new Response(
+				JSON.stringify({ message: 'Refresh session not found', code: 105, data: null }),
+				{ status: 404, headers: { 'Content-Type': 'application/json' } }
+			)
+		));
+
+		expect(await restoreSession(true)).toBe(false);
+		expect(authStorage.session).toBeNull();
 	});
 
 	describe('Capacitor native auth (без прокси)', () => {

@@ -42,7 +42,8 @@ const methods: Partial<typeof dtfApiProvider> = {
 	subscribeComments: nothing,
 	subscribeLiveComments: nothing,
 	subscribeNotifications: nothing,
-	subscribeMessenger: nothing
+	subscribeMessenger: nothing,
+	restoreSession: async () => false
 };
 
 export const showcaseProvider = /* @__PURE__ */ new Proxy({ name: 'Витрина' } as unknown as typeof dtfApiProvider, {

@@ -111,6 +111,8 @@ export const api = {
 		return session;
 	},
 
+	restoreSession: (force = false) => dtfApiProvider.restoreSession(force),
+
 	getMe: () => dtfApiProvider.getMe(),
 	getDonationAccount: () => dtfApiProvider.getDonationAccount(),
 	updateBio: (description: string, userId: number) => dtfApiProvider.updateBio(description, userId),

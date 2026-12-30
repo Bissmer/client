@@ -33,6 +33,7 @@
 	import { MOBILE_BREAKPOINT } from '$lib/themes/types';
 	import { cleanupHangingBio } from '$lib/api/sources/bio-auth';
 	import { sourceUpdates } from '$lib/api/sources/updates.svelte';
+	import { api } from '$lib/api/index.svelte';
 	import { startTracking, type TickContext } from '$lib/storage/stats.svelte';
 	import { autoSync, startAutoSync } from '$lib/sync/autoSync';
 	import { proxyChangeNotice, settings } from '$lib/storage/settings.svelte';
@@ -528,6 +529,7 @@
 		cleanupHangingBio(true);
 		pwa.init();
 		push.refresh();
+		void api.restoreSession();
 		// Нажатие на веб-пуш при открытой вкладке: service worker присылает путь, переход — через навигацию
 		navigator.serviceWorker?.addEventListener('message', (e) => {
 			if (e.data?.type === 'push-open') openDtfUrl(e.data.path);
@@ -535,9 +537,11 @@
 		const stopTracking = startTracking(() => statsContext);
 		const stopAutoSync = startAutoSync();
 		const stopIosHaptics = startIosHaptics();
-		// Долго открытая вкладка или приложение не перезапускаются: об обновлениях спрашиваем и при возвращении
+		// Долго открытая вкладка или приложение не перезапускаются: при возвращении проверяем обновления и восстанавливаем сессию
 		const onReturn = () => {
-			if (document.visibilityState === 'visible' && launched) checkSourceUpdates();
+			if (document.visibilityState !== 'visible') return;
+			void api.restoreSession();
+			if (launched) checkSourceUpdates();
 		};
 		document.addEventListener('visibilitychange', onReturn);
 
@@ -587,6 +591,8 @@
 		};
 	});
 </script>
+
+<svelte:window ononline={() => void api.restoreSession(true)} />
 
 {#snippet overlayContent(overlay: App.OverlayState, depth: number = 0)}
 	{#if overlay.type === 'post'}
