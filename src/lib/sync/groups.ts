@@ -5,6 +5,8 @@
 import type { SourceState } from '$lib/api/sources/types';
 import type { NoticeState } from '$lib/feedNotice.svelte';
 import { isObject } from '$lib/isObject';
+import type { RadioStation } from '$lib/radio/catalog';
+import { RADIO_KEY, type RadioStorage } from '$lib/radio/player.svelte';
 import type { FilterSettings, HiddenUser } from '$lib/storage/filter.svelte';
 import { HIDDEN_LIMIT, type HiddenPost } from '$lib/storage/hiddenPosts.svelte';
 import { SEEN_LIMIT } from '$lib/storage/seen.svelte';
@@ -109,6 +111,24 @@ export const KEYS: Record<string, KeyRule> = {
 	[INTELLIGENCE_KEY]: { group: 'app' },
 	'redtf:data:feedNotice': { group: 'app', merge: mergeNotice },
 	'redtf:data:announcements': { group: 'app' },
+	[RADIO_KEY]: {
+		group: 'app',
+		// Громкость и текущая станция — состояние устройства; переносим избранные и свои станции
+		strip: (value) => {
+			if (!isObject(value)) return value;
+			const { favorites, custom } = value as Partial<RadioStorage>;
+			return {
+				...(Array.isArray(favorites) && { favorites }),
+				...(Array.isArray(custom) && { custom })
+			};
+		},
+		merge: {
+			fields: {
+				favorites: { id: (s) => (s as RadioStation | null)?.id ?? '' },
+				custom: { id: (s) => (s as RadioStation | null)?.id ?? '' }
+			}
+		}
+	},
 	'redtf:settings:filter': {
 		group: 'filters',
 		merge: { fields: { tags: { id: String }, keywords: { id: String }, users: { id: (user) => (user as HiddenUser | null)?.id ?? '' } } },

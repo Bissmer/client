@@ -4,6 +4,8 @@
 import { validateManifest } from '$lib/api/sources/manifest-loader';
 import type { SourceManifest, SourceState } from '$lib/api/sources/types';
 import { isObject } from '$lib/isObject';
+import { validateCustomStationUrl, type RadioStation } from '$lib/radio/catalog';
+import { RADIO_KEY, type RadioStorage } from '$lib/radio/player.svelte';
 import { isSecureUrl } from '$lib/secureUrl';
 import { PROVIDERS } from '$lib/storage/intelligence.svelte';
 import { changedAt, defaultsOf, listKeys, readRaw, removeRaw, toCurrentVersion, writeRaw, type RawValue } from '$lib/storage/persisted.svelte';
@@ -269,6 +271,30 @@ function uniqueBy<T>(list: unknown, ok: (item: any) => boolean, keyOf: (item: T)
 
 const isString = (value: unknown) => typeof value === 'string';
 const LEONARDO = 'https://leonardo.osnova.io/';
+const RADIO_SOURCES = new Set<RadioStation['source']>(['preset', 'radiobrowser', 'custom']);
+
+function sanitizeRadioStations(list: unknown): RadioStation[] {
+	return uniqueBy<RadioStation>(
+		list,
+		(s) => isObject(s) && isString(s.id) && s.id.length > 0 && isString(s.name) && s.name.trim().length > 0 && isString(s.url) && !!validateCustomStationUrl(s.url),
+		(s) => s.id
+	).map((s) => {
+		const url = validateCustomStationUrl(s.url)!;
+		const favicon = isString(s.favicon) ? validateCustomStationUrl(s.favicon) ?? undefined : undefined;
+		const homepage = isString(s.homepage) ? validateCustomStationUrl(s.homepage) ?? undefined : undefined;
+		return {
+			id: s.id,
+			name: s.name.trim(),
+			url,
+			source: RADIO_SOURCES.has(s.source) ? s.source : 'custom',
+			...(isString(s.tags) && s.tags.trim() && { tags: s.tags.trim() }),
+			...(isString(s.country) && s.country.trim() && { country: s.country.trim() }),
+			...(favicon && { favicon }),
+			...(homepage && { homepage }),
+			...(typeof s.bitrate === 'number' && s.bitrate > 0 && { bitrate: s.bitrate })
+		};
+	});
+}
 
 /** Как принять недоверенное значение ключа поверх локального (локальное — с подставленными значениями по умолчанию) */
 const GUARDS: Record<string, (incoming: any, local: any) => unknown> = {
@@ -299,6 +325,11 @@ const GUARDS: Record<string, (incoming: any, local: any) => unknown> = {
 		...local,
 		...incoming,
 		favorites: uniqueBy(incoming.favorites ?? local.favorites, Number.isInteger).slice(0, MAX_FAVORITES)
+	}),
+	[RADIO_KEY]: (incoming: Partial<RadioStorage>, local: RadioStorage) => ({
+		...local,
+		favorites: sanitizeRadioStations(incoming.favorites ?? local.favorites),
+		custom: sanitizeRadioStations(incoming.custom ?? local.custom)
 	}),
 	'redtf:data:remarks': (incoming: Record<string, unknown>) =>
 		Object.fromEntries(Object.entries(incoming).filter(([id, r]) => Number.isInteger(Number(id)) && isObject(r) && isString(r.text))),

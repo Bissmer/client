@@ -417,6 +417,13 @@ describe('apply: неудачная запись и чужие данные', ()
 		'redtf:settings:pinned-subsites': { v: 1, d: { visible: true, items: [{ id: 64953, name: 'Игры', avatarUrl: 'https://leonardo.osnova.io/x/' }, { id: 5, name: 'Без картинки' }] } },
 		[INTELLIGENCE]: { v: 1, d: { enabled: true, providerId: 'openai', providers: { openai: { models: { llm: 'gpt' } } } } },
 		'redtf:data:feedNotice': { v: 1, d: { firstSeen: 1, hiddenUntil: 2, dismissed: true } },
+		'redtf:data:radio': {
+			v: 1,
+			d: {
+				favorites: [{ id: 'preset:nightride', name: 'Nightride FM', url: 'https://stream.nightride.fm/nightride.mp3', source: 'preset' }],
+				custom: [{ id: 'custom:1', name: 'My Stream', url: 'https://radio.example.com/live.mp3', source: 'custom' }]
+			}
+		},
 		'redtf:settings:filter': { v: 1, d: { tags: ['a'], keywords: ['b c'], users: [{ id: 1, name: 'n' }], mode: 'hard', filterPosts: true, filterNews: false, filterComments: true } },
 		[REMARKS]: { v: 1, d: { 5: { text: 't', color: 'red', name: 'n', updatedAt: '2026-01-01' }, 6: { text: 'u', name: 'm', updatedAt: '' } } },
 		'redtf:data:hidden-posts': { v: 1, d: [{ id: 1, authorId: 2, authorName: 'x', hiddenAt: '2026-01-02' }, { id: 3, hiddenAt: '2026-01-01' }] },
@@ -452,6 +459,17 @@ describe('apply: неудачная запись и чужие данные', ()
 					'redtf:settings:pinned-subsites': { v: 1, d: { items: [{ id: 1, name: 'a', avatarUrl: 'https://evil.test/p.png' }, { id: 1, name: 'b' }, null] } },
 					'redtf:settings:filter': { v: 1, d: { tags: ['a', 'a', 5], users: [null, { id: 1, name: 'n' }, { id: 1, name: 'm' }] } },
 					'redtf:data:hidden-posts': { v: 1, d: [{ id: 1 }, { id: 2, hiddenAt: 'x' }] },
+					'redtf:data:radio': {
+						v: 1,
+						d: {
+							favorites: [
+								{ id: 'ok', name: 'Valid', url: 'https://stream.example.com/live.mp3', source: 'preset' },
+								{ id: 'bad-http', name: 'Insecure', url: 'http://evil.test/live.mp3', source: 'custom' },
+								{ id: 'ok', name: 'Duplicate', url: 'https://dup.example.com/live.mp3', source: 'custom' }
+							],
+							custom: []
+						}
+					},
 					[DEVICES_KEY]: { v: 2, d: { other: { ...STATS, hours: 'x', seconds: '5' }, bad: 7 } }
 				}
 			},
@@ -465,6 +483,9 @@ describe('apply: неудачная запись и чужие данные', ()
 		expect(pinnedSubsites.value.items).toEqual([{ id: 1, name: 'a' }]);
 		expect(readRaw('redtf:settings:filter')!.d).toMatchObject({ tags: ['a'], users: [{ id: 1, name: 'n' }] });
 		expect(readRaw('redtf:data:hidden-posts')!.d).toEqual([{ id: 2, hiddenAt: 'x' }]);
+		expect((readRaw('redtf:data:radio')!.d as any).favorites).toEqual([
+			{ id: 'ok', name: 'Valid', url: 'https://stream.example.com/live.mp3', source: 'preset' }
+		]);
 		expect(readRaw(DEVICES_KEY)!.d).toEqual({ other: { ...STATS, hours: emptyStats().hours, seconds: 0 } });
 		expect(statsStore.value.hours).toHaveLength(24);
 		device.use(previous);

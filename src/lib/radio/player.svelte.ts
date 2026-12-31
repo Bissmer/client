@@ -4,7 +4,9 @@ import { PRESET_STATIONS, validateCustomStationUrl, type RadioStation } from './
 
 export type RadioStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'error';
 
-interface RadioStorage {
+export const RADIO_KEY = 'redtf:data:radio';
+
+export interface RadioStorage {
 	volume: number;
 	muted: boolean;
 	lastStation: RadioStation | null;
@@ -12,7 +14,7 @@ interface RadioStorage {
 	custom: RadioStation[];
 }
 
-const stored = persistedState<RadioStorage>('redtf:data:radio', {
+const stored = persistedState<RadioStorage>(RADIO_KEY, {
 	volume: 0.8,
 	muted: false,
 	lastStation: null,
