@@ -34,6 +34,7 @@
 	import { cleanupHangingBio } from '$lib/api/sources/bio-auth';
 	import { sourceUpdates } from '$lib/api/sources/updates.svelte';
 	import { api } from '$lib/api/index.svelte';
+	import { radio } from '$lib/radio/player.svelte';
 	import { startTracking, type TickContext } from '$lib/storage/stats.svelte';
 	import { autoSync, startAutoSync } from '$lib/sync/autoSync';
 	import { proxyChangeNotice, settings } from '$lib/storage/settings.svelte';
@@ -719,6 +720,12 @@
 {#if themeReady && proxyChangeNotice.items}
 	{#await import('$lib/components/ProxyChangeModal.svelte') then { default: ProxyChangeModal }}
 		<ProxyChangeModal items={proxyChangeNotice.items} />
+	{/await}
+{/if}
+
+{#if radio.modalOpen}
+	{#await import('$lib/components/radio/RadioModal.svelte') then { default: RadioModal }}
+		<RadioModal />
 	{/await}
 {/if}
 

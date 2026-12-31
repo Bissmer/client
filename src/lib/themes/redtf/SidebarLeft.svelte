@@ -19,6 +19,7 @@
 	import { loadSettingsOverlay } from '$lib/components/settings/load';
 	import { pushDrawer } from './pushDrawer';
 	import { themeSettings } from './themeSettings.svelte';
+	import RadioMiniPlayer from '$lib/components/radio/RadioMiniPlayer.svelte';
 
 	const feeds: { id: FeedName; label: string; icon: string }[] = [
 		{ id: 'popular', label: 'Популярное', icon: 'ui_sidebar_feed' },
@@ -178,6 +179,7 @@
 			</div>
 
 			<div class="sidebar-bottom">
+				<RadioMiniPlayer />
 				<div class="sidebar-footer">
 					<div class="sidebar-footer__links">
 						<a href={resolve('/settings')} onclick={openSettings} data-opens-modal>Настройки</a>

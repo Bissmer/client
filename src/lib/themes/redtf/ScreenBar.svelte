@@ -12,6 +12,7 @@
 	import type { ThemeComponents } from '../contract';
 	import { topToggle, watchBarScroll } from './barScroll';
 	import { themeSettings } from './themeSettings.svelte';
+	import { radio } from '$lib/radio/player.svelte';
 
 	let { screen, title, post, profile, tag, titleShown = false }: ThemeComponents['ScreenBar'] = $props();
 
@@ -118,6 +119,26 @@
 
 			<div class="actions">
 				{#if screen === 'feed'}
+					<button
+						class={['control', 'control--radio', { 'control--radio-active': radio.isPlaying }]}
+						type="button"
+						aria-label={radio.isPlaying ? `Радио: ${radio.station.name}` : 'Интернет-радио'}
+						onclick={() => {
+							sidebar.close();
+							radio.openModal();
+						}}
+					>
+						<svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+							<path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+							<circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
+							<path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+							<path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+						</svg>
+						{#if radio.isPlaying}
+							<span class="radio-dot" aria-hidden="true"></span>
+						{/if}
+					</button>
 					<SearchBar>
 						{#snippet trigger(expanded, toggle)}
 							{@render control('Поиск', 'v_search', () => { sidebar.close(); toggle(); }, expanded)}
@@ -274,6 +295,24 @@
 	.control:focus-visible {
 		outline: 2px solid var(--color-accent);
 		outline-offset: -2px;
+	}
+
+	.control--radio {
+		position: relative;
+	}
+
+	.control--radio-active {
+		color: var(--color-accent);
+	}
+
+	.radio-dot {
+		position: absolute;
+		top: 9px;
+		right: 9px;
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: var(--color-accent);
 	}
 
 </style>

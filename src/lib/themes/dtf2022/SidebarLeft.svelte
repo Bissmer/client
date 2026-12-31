@@ -9,6 +9,7 @@
 	import { clickOnKey } from './a11y';
 	import { sidebar } from './sidebar.svelte';
 	import { Button } from './ui';
+	import RadioMiniPlayer from '$lib/components/radio/RadioMiniPlayer.svelte';
 
 	const feeds: { id: FeedName; label: string; icon: string }[] = [
 		{ id: 'popular', label: 'Популярное', icon: 'ui_sidebar_feed' },
@@ -108,6 +109,7 @@
 		</div>
 
 		<div class="sidebar-bottom">
+			<RadioMiniPlayer />
 			<div class="sidebar-footer">
 				<div class="sidebar-footer__links">
 					<a href={resolve('/settings')} onclick={openSettings}>Настройки</a>

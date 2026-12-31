@@ -18,6 +18,7 @@
 	import { themeSettings } from './themeSettings.svelte';
 	import { appear, disappear } from '$lib/themes/appear';
 	import { animatedAvatar } from '$lib/actions/animatedAvatar.svelte';
+	import { radio } from '$lib/radio/player.svelte';
 
 	let {
 		avatarOpensMenu: avatarOpensMenuProp,
@@ -180,6 +181,28 @@
 					</svg>
 				</div>
 			{/if}
+
+			<button
+				type="button"
+				class={['header-radio', { 'header-radio--active': radio.isPlaying || radio.modalOpen }]}
+				aria-label={radio.isPlaying ? `Радио: ${radio.station.name}` : 'Интернет-радио'}
+				title={radio.isPlaying ? `В эфире: ${radio.station.name}` : 'Интернет-радио'}
+				onclick={() => {
+					openMenu = null;
+					radio.openModal();
+				}}
+			>
+				<svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+					<path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+					<circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
+					<path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+					<path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+				</svg>
+				{#if radio.isPlaying}
+					<span class="header-radio__dot" aria-hidden="true"></span>
+				{/if}
+			</button>
 
 			{#if authStorage.isAuthenticated && messengerPos === 'header'}
 				<div
@@ -531,6 +554,33 @@
 		width: 375px;
 	}
 
+	/* Радио */
+	.header-radio {
+		position: relative;
+		display: flex;
+		align-items: center;
+		align-self: stretch;
+		padding: 0 12px;
+		color: var(--text-primary);
+		cursor: pointer;
+	}
+
+	.header-radio:hover,
+	.header-radio--active {
+		color: var(--color-accent);
+	}
+
+	.header-radio__dot {
+		position: absolute;
+		top: 16px;
+		right: 9px;
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--color-accent);
+		box-shadow: 0 0 0 2px var(--bg-header);
+	}
+
 	/* Уведомления */
 	.header-notifications {
 		display: flex;
@@ -738,7 +788,16 @@
 			width: 95px;
 		}
 
-		/* Сообщения, колокольчик и профиль уходят в мобильную строку, «Создать» остаётся значком */
+		/* Сообщения, колокольчик и профиль уходят в мобильную строку, «Создать» и «Радио» остаются значками */
+		.header-radio {
+			padding: 0 14px;
+		}
+
+		.header-radio__dot {
+			top: 14px;
+			right: 10px;
+		}
+
 		.header-messenger,
 		.header-notifications,
 		.header-profile,
