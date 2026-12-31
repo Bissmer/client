@@ -11,6 +11,8 @@
 					: 'Интернет-радио'
 	);
 
+	let volumePercent = $derived(Math.round((radio.muted ? 0 : radio.volume) * 100));
+
 	function onToggle(e: MouseEvent) {
 		e.stopPropagation();
 		void radio.toggle();
@@ -101,6 +103,7 @@
 				max="1"
 				step="0.05"
 				aria-label="Громкость радио"
+				style:--progress="{volumePercent}%"
 				value={radio.muted ? 0 : radio.volume}
 				oninput={onVolumeInput}
 			/>
@@ -114,7 +117,7 @@
 		padding: 8px;
 		border-radius: 10px;
 		background: var(--bg-card);
-		border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.06));
+		border: 1px solid var(--border-subtle-2, rgba(0, 0, 0, 0.08));
 		transition: border-color 0.2s ease, background-color 0.2s ease;
 	}
 
@@ -262,13 +265,13 @@
 
 	.radio-mini__icon-btn {
 		flex: none;
-		width: 22px;
-		height: 22px;
+		width: 24px;
+		height: 24px;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		border-radius: 5px;
-		color: var(--text-muted, var(--text-secondary));
+		color: var(--text-secondary);
 		cursor: pointer;
 	}
 
@@ -278,12 +281,66 @@
 	}
 
 	.radio-mini__volume {
+		appearance: none;
+		-webkit-appearance: none;
 		flex: 1;
 		min-width: 0;
-		height: 4px;
-		accent-color: var(--color-accent, #1693e5);
+		height: 24px;
+		margin: 0;
+		background: transparent;
 		cursor: pointer;
 		touch-action: none;
+	}
+
+	.radio-mini__volume::-webkit-slider-runnable-track {
+		height: 4px;
+		border-radius: 2px;
+		background: linear-gradient(
+			to right,
+			var(--color-accent, #1693e5) var(--progress),
+			var(--theme-st-track, rgba(128, 128, 128, 0.35)) var(--progress)
+		);
+	}
+
+	.radio-mini__volume::-moz-range-track {
+		height: 4px;
+		border-radius: 2px;
+		background: linear-gradient(
+			to right,
+			var(--color-accent, #1693e5) var(--progress),
+			var(--theme-st-track, rgba(128, 128, 128, 0.35)) var(--progress)
+		);
+	}
+
+	.radio-mini__volume::-webkit-slider-thumb {
+		appearance: none;
+		-webkit-appearance: none;
+		width: 14px;
+		height: 14px;
+		margin-top: -5px;
+		border: 1px solid rgba(0, 0, 0, 0.15);
+		border-radius: 50%;
+		background: #fff;
+		box-shadow: var(--shadow-slider-thumb, 0 1px 4px rgba(0, 0, 0, 0.4));
+		transition: transform 0.12s ease;
+	}
+
+	.radio-mini__volume::-moz-range-thumb {
+		width: 14px;
+		height: 14px;
+		border: 1px solid rgba(0, 0, 0, 0.15);
+		border-radius: 50%;
+		background: #fff;
+		box-shadow: var(--shadow-slider-thumb, 0 1px 4px rgba(0, 0, 0, 0.4));
+		transition: transform 0.12s ease;
+	}
+
+	.radio-mini__volume:active::-webkit-slider-thumb {
+		transform: scale(1.12);
+	}
+
+	.radio-mini__volume:active::-moz-range-thumb {
+		transform: scale(1.12);
 	}
 
 	@media (max-width: 719px) {

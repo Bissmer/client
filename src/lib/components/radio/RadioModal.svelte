@@ -88,6 +88,8 @@
 		radio.closeModal();
 	}
 
+	let volumePercent = $derived(Math.round((radio.muted ? 0 : radio.volume) * 100));
+
 	let favoritesAndCustom = $derived.by(() => {
 		const favIds = new Set(radio.favorites.map((s) => s.id));
 		return [...radio.favorites, ...radio.custom.filter((s) => !favIds.has(s.id))];
@@ -250,6 +252,7 @@
 						max="1"
 						step="0.05"
 						aria-label="Громкость"
+						style:--progress="{volumePercent}%"
 						value={radio.muted ? 0 : radio.volume}
 						oninput={(e) => radio.setVolume(Number((e.currentTarget as HTMLInputElement).value))}
 					/>
@@ -387,7 +390,8 @@
 		padding: 10px 12px;
 		margin-bottom: 14px;
 		border-radius: 10px;
-		background: var(--bg-secondary, rgba(0, 0, 0, 0.04));
+		background: var(--bg-tertiary, var(--bg-secondary, rgba(0, 0, 0, 0.04)));
+		border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.06));
 	}
 
 	.now-bar__controls {
@@ -450,10 +454,65 @@
 	}
 
 	.vol-slider {
-		width: 72px;
-		height: 4px;
-		accent-color: var(--color-accent, #1693e5);
+		appearance: none;
+		-webkit-appearance: none;
+		width: 84px;
+		height: 24px;
+		margin: 0;
+		background: transparent;
 		cursor: pointer;
+		touch-action: none;
+	}
+
+	.vol-slider::-webkit-slider-runnable-track {
+		height: 4px;
+		border-radius: 2px;
+		background: linear-gradient(
+			to right,
+			var(--color-accent, #1693e5) var(--progress),
+			var(--theme-st-track, rgba(128, 128, 128, 0.35)) var(--progress)
+		);
+	}
+
+	.vol-slider::-moz-range-track {
+		height: 4px;
+		border-radius: 2px;
+		background: linear-gradient(
+			to right,
+			var(--color-accent, #1693e5) var(--progress),
+			var(--theme-st-track, rgba(128, 128, 128, 0.35)) var(--progress)
+		);
+	}
+
+	.vol-slider::-webkit-slider-thumb {
+		appearance: none;
+		-webkit-appearance: none;
+		width: 15px;
+		height: 15px;
+		margin-top: -5.5px;
+		border: 1px solid rgba(0, 0, 0, 0.15);
+		border-radius: 50%;
+		background: #fff;
+		box-shadow: var(--shadow-slider-thumb, 0 1px 4px rgba(0, 0, 0, 0.4));
+		transition: transform 0.12s ease;
+	}
+
+	.vol-slider::-moz-range-thumb {
+		width: 15px;
+		height: 15px;
+		border: 1px solid rgba(0, 0, 0, 0.15);
+		border-radius: 50%;
+		background: #fff;
+		box-shadow: var(--shadow-slider-thumb, 0 1px 4px rgba(0, 0, 0, 0.4));
+		transition: transform 0.12s ease;
+	}
+
+	.vol-slider:active::-webkit-slider-thumb {
+		transform: scale(1.12);
+	}
+
+	.vol-slider:active::-moz-range-thumb {
+		transform: scale(1.12);
 	}
 
 	.tabs {
@@ -609,7 +668,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		background: var(--bg-secondary, rgba(0, 0, 0, 0.06));
+		background: var(--bg-button, var(--bg-secondary, rgba(0, 0, 0, 0.06)));
+		border: 1px solid var(--border-subtle, transparent);
 		color: var(--text-secondary);
 	}
 
@@ -658,7 +718,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		color: var(--text-muted, var(--text-secondary));
+		color: var(--text-secondary);
 		cursor: pointer;
 		transition: background-color 0.15s ease, color 0.15s ease;
 	}
