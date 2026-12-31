@@ -3,7 +3,7 @@
 
 	let subtitle = $derived(
 		radio.status === 'playing'
-			? 'В эфире'
+			? radio.nowPlayingText || 'В эфире'
 			: radio.status === 'loading'
 				? 'Подключение…'
 				: radio.status === 'error'
@@ -56,6 +56,7 @@
 			type="button"
 			class="radio-mini__info"
 			aria-label="Выбрать радиостанцию"
+			title={radio.nowPlayingText ? `${radio.station.name} · ${radio.nowPlayingText}` : radio.station.name}
 			data-opens-modal
 			onclick={() => radio.openModal()}
 		>
@@ -64,7 +65,7 @@
 				{#if radio.isPlaying}
 					<span class="radio-mini__bars" aria-hidden="true"><i></i><i></i><i></i></span>
 				{/if}
-				<span>{subtitle}</span>
+				<span class="radio-mini__status-text">{subtitle}</span>
 			</span>
 		</button>
 	</div>
@@ -194,12 +195,21 @@
 	}
 
 	.radio-mini__status {
-		display: inline-flex;
+		display: flex;
 		align-items: center;
 		gap: 5px;
+		width: 100%;
+		min-width: 0;
 		font-size: 11px;
 		line-height: 14px;
 		color: var(--text-muted, var(--text-secondary));
+	}
+
+	.radio-mini__status-text {
+		min-width: 0;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.radio-mini--playing .radio-mini__status {

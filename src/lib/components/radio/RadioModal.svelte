@@ -212,11 +212,14 @@
 
 				<div class="now-bar__meta">
 					<span class="now-bar__name">{radio.station.name}</span>
-					<span class={['now-bar__state', { 'now-bar__state--error': radio.status === 'error' }]}>
+					<span
+						class={['now-bar__state', { 'now-bar__state--error': radio.status === 'error' }]}
+						title={radio.nowPlayingText || undefined}
+					>
 						{#if radio.error}
 							{radio.error}
 						{:else if radio.isPlaying}
-							В эфире
+							{radio.nowPlayingText || 'В эфире'}
 						{:else if radio.isLoading}
 							Подключение к потоку…
 						{:else}

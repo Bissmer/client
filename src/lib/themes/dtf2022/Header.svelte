@@ -186,7 +186,7 @@
 				type="button"
 				class={['header-radio', { 'header-radio--active': radio.isPlaying || radio.modalOpen }]}
 				aria-label={radio.isPlaying ? `Радио: ${radio.station.name}` : 'Интернет-радио'}
-				title={radio.isPlaying ? `В эфире: ${radio.station.name}` : 'Интернет-радио'}
+				title={radio.isPlaying ? (radio.nowPlayingText ? `${radio.station.name} · ${radio.nowPlayingText}` : `В эфире: ${radio.station.name}`) : 'Интернет-радио'}
 				onclick={() => {
 					openMenu = null;
 					radio.openModal();

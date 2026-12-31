@@ -1,6 +1,7 @@
 import { untrack } from 'svelte';
 import { persistedState } from '$lib/storage/persisted.svelte';
 import { PRESET_STATIONS, validateCustomStationUrl, type RadioStation } from './catalog';
+import { fetchNowPlaying, formatNowPlaying, type NowPlaying } from './nowPlaying';
 
 export type RadioStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'error';
 
@@ -26,9 +27,15 @@ let status = $state<RadioStatus>('idle');
 let error = $state<string | null>(null);
 let modalOpen = $state(false);
 let activeStation = $state.raw<RadioStation>(stored.value.lastStation ?? PRESET_STATIONS[0]);
+let nowPlaying = $state.raw<NowPlaying | null>(null);
 
 let audio: HTMLAudioElement | null = null;
 let playSeq = 0;
+let metaTimer: ReturnType<typeof setInterval> | null = null;
+let metaAbort: AbortController | null = null;
+/** Станции без CORS-метаданных не опрашиваем повторно в этой сессии */
+const unsupportedMeta = new Set<string>();
+const META_POLL_MS = 25_000;
 
 function clampVolume(v: number): number {
 	return Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0.8));
@@ -41,17 +48,62 @@ function syncAudioVolume() {
 	audio.muted = muted;
 }
 
-function updateMediaSession(st: RadioStation, state: RadioStatus) {
+function updateMediaSession(st: RadioStation, state: RadioStatus, np: NowPlaying | null = nowPlaying) {
 	if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
 	try {
+		const artworkSrc = np?.cover || st.favicon;
 		navigator.mediaSession.metadata = new MediaMetadata({
-			title: st.name,
-			artist: st.tags || 'Интернет-радио',
-			album: 'reDTF Радио',
-			artwork: st.favicon ? [{ src: st.favicon }] : []
+			title: np?.title || st.name,
+			artist: np?.artist || (np ? st.name : st.tags || 'Интернет-радио'),
+			album: np ? st.name : 'reDTF Радио',
+			artwork: artworkSrc ? [{ src: artworkSrc }] : []
 		});
 		navigator.mediaSession.playbackState = state === 'playing' ? 'playing' : state === 'paused' ? 'paused' : 'none';
 	} catch {}
+}
+
+function stopMetaPolling() {
+	if (metaTimer) {
+		clearInterval(metaTimer);
+		metaTimer = null;
+	}
+	metaAbort?.abort();
+	metaAbort = null;
+}
+
+async function pollNowPlaying(st: RadioStation, seq: number, isInitial: boolean) {
+	if (unsupportedMeta.has(st.id)) return;
+	if (!isInitial && typeof document !== 'undefined' && document.hidden) return;
+	metaAbort?.abort();
+	const controller = new AbortController();
+	metaAbort = controller;
+
+	const np = await fetchNowPlaying(st, { signal: controller.signal });
+	if (controller.signal.aborted || seq !== playSeq || activeStation.id !== st.id) return;
+
+	if (!np && isInitial) {
+		// Станция не отдаёт CORS-метаданные: прекращаем фоновый опрос
+		unsupportedMeta.add(st.id);
+		stopMetaPolling();
+		return;
+	}
+	if (np) {
+		nowPlaying = np;
+		updateMediaSession(st, status, np);
+	}
+}
+
+function startMetaPolling(st: RadioStation, seq: number) {
+	stopMetaPolling();
+	if (unsupportedMeta.has(st.id)) return;
+	void pollNowPlaying(st, seq, true);
+	metaTimer = setInterval(() => {
+		if (status !== 'playing' || seq !== playSeq) {
+			stopMetaPolling();
+			return;
+		}
+		void pollNowPlaying(st, seq, false);
+	}, META_POLL_MS);
 }
 
 function ensureAudio(): HTMLAudioElement | null {
@@ -65,6 +117,9 @@ function ensureAudio(): HTMLAudioElement | null {
 		status = 'playing';
 		error = null;
 		updateMediaSession(activeStation, 'playing');
+		if (!metaTimer && !unsupportedMeta.has(activeStation.id)) {
+			startMetaPolling(activeStation, playSeq);
+		}
 	});
 	el.addEventListener('waiting', () => {
 		if (status === 'playing' || status === 'loading') status = 'loading';
@@ -73,6 +128,7 @@ function ensureAudio(): HTMLAudioElement | null {
 		// Разрыв потока по stop/pause мы сами переводим в paused; системная пауза (наушники) тоже должна отражаться в UI
 		if (status === 'playing' || status === 'loading') {
 			status = 'paused';
+			stopMetaPolling();
 			updateMediaSession(activeStation, 'paused');
 		}
 	});
@@ -80,6 +136,7 @@ function ensureAudio(): HTMLAudioElement | null {
 		// Пустой src после ручной остановки не считаем ошибкой
 		if (!el.getAttribute('src')) return;
 		status = 'error';
+		stopMetaPolling();
 		error = 'Не удалось подключиться к потоку — попробуйте другую станцию';
 		updateMediaSession(activeStation, 'error');
 	});
@@ -134,6 +191,12 @@ export const radio = {
 	get isActive() {
 		return status === 'playing' || status === 'loading';
 	},
+	get nowPlaying() {
+		return nowPlaying;
+	},
+	get nowPlayingText() {
+		return formatNowPlaying(nowPlaying);
+	},
 	get volume() {
 		return clampVolume(stored.value.volume);
 	},
@@ -159,7 +222,9 @@ export const radio = {
 
 	async play(station?: RadioStation): Promise<void> {
 		const target = station ?? activeStation;
+		const changed = target.id !== activeStation.id;
 		activeStation = target;
+		if (changed) nowPlaying = null;
 		error = null;
 		stored.patch({ lastStation: target });
 
@@ -167,6 +232,7 @@ export const radio = {
 		if (!el) return;
 
 		const seq = ++playSeq;
+		stopMetaPolling();
 		status = 'loading';
 		syncAudioVolume();
 
@@ -180,6 +246,7 @@ export const radio = {
 			if (seq !== playSeq) return;
 			status = 'playing';
 			updateMediaSession(target, 'playing');
+			startMetaPolling(target, seq);
 		} catch (err) {
 			if (seq !== playSeq) return;
 			// AbortError возникает при быстром переключении станций — не показываем как ошибку
@@ -192,6 +259,7 @@ export const radio = {
 
 	pause() {
 		playSeq++;
+		stopMetaPolling();
 		status = 'paused';
 		error = null;
 		if (audio) {
