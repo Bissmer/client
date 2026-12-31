@@ -53,6 +53,10 @@ class PwaManager {
 
 	/** Обновление применяется: кнопки показывают это сразу, чтобы тап не казался потерянным */
 	updating = $state(false);
+	/** Ручная проверка обновлений в вебе/PWA */
+	checking = $state(false);
+	/** Статус последней ручной проверки («Установлена последняя версия» и т.п.) */
+	checkNote = $state<string | null>(null);
 
 	private registration: ServiceWorkerRegistration | null = null;
 	private waitingWorker: ServiceWorker | null = null;
@@ -132,14 +136,21 @@ class PwaManager {
 					});
 				});
 
-				// Periodically check for updates on window focus (throttled to at most once per 60s)
-				let lastFocusCheck = 0;
-				window.addEventListener('focus', () => {
+				// Периодически проверяем обновления при возврате во вкладку/PWA (на iOS Safari focus часто не приходит, поэтому слушаем и visibilitychange / pageshow)
+				let lastCheck = 0;
+				const checkThrottled = () => {
 					const now = Date.now();
-					if (now - lastFocusCheck > 60_000) {
-						lastFocusCheck = now;
+					if (now - lastCheck > 60_000) {
+						lastCheck = now;
 						registration.update().catch(() => {});
 					}
+				};
+				window.addEventListener('focus', checkThrottled);
+				document.addEventListener('visibilitychange', () => {
+					if (document.visibilityState === 'visible') checkThrottled();
+				});
+				window.addEventListener('pageshow', (e) => {
+					if (e.persisted) checkThrottled();
 				});
 
 				// Also trigger an update check on startup
@@ -150,25 +161,28 @@ class PwaManager {
 			});
 	}
 
-	private async handleWaiting(worker: ServiceWorker) {
-		this.waitingWorker = worker;
-
-		if (this.fetchingVersion) return;
-		this.fetchingVersion = true;
-
-		// Fetch version endpoint to display the new version number
+	private async fetchRemoteVersion(): Promise<string | null> {
 		try {
 			const res = await fetch(resolve(`/api/version.json?t=${Date.now()}`), {
 				cache: 'no-store'
 			});
 			if (res.ok) {
 				const data = await res.json();
-				if (data?.version) {
-					this.newVersion = data.version;
-				}
+				if (data?.version) return String(data.version);
 			}
-		} catch {
-			// Version fetch failed; needRefresh remains true
+		} catch {}
+		return null;
+	}
+
+	private async handleWaiting(worker: ServiceWorker) {
+		this.waitingWorker = worker;
+
+		if (this.fetchingVersion) return;
+		this.fetchingVersion = true;
+
+		try {
+			const remoteVersion = await this.fetchRemoteVersion();
+			if (remoteVersion) this.newVersion = remoteVersion;
 		} finally {
 			this.fetchingVersion = false;
 		}
@@ -179,7 +193,58 @@ class PwaManager {
 		}
 
 		this.dismissed = false;
+		this.checkNote = null;
 		this.needRefresh = true;
+	}
+
+	/** Ручная проверка обновлений для веб-версии и iOS Safari/PWA */
+	async checkForUpdate(): Promise<void> {
+		if (!browser || isNative() || this.checking) return;
+		this.checking = true;
+		this.checkNote = null;
+
+		try {
+			const reg = this.registration ?? (await navigator.serviceWorker?.getRegistration?.());
+			if (reg) {
+				this.registration = reg;
+				await reg.update().catch(() => {});
+
+				// Если новый воркер прямо сейчас ставится — ждём коротко его перехода в waiting
+				if (reg.installing) {
+					const installing = reg.installing;
+					await new Promise<void>((done) => {
+						const timer = setTimeout(done, 5000);
+						installing.addEventListener('statechange', () => {
+							if (installing.state === 'installed' || installing.state === 'redundant') {
+								clearTimeout(timer);
+								done();
+							}
+						});
+					});
+				}
+
+				if (reg.waiting) {
+					this.dismissed = false;
+					await this.handleWaiting(reg.waiting);
+					return;
+				}
+			}
+
+			// Страховка для iOS Safari: сверяем /api/version.json напрямую, даже если браузер закэшировал service-worker.js
+			const remoteVersion = await this.fetchRemoteVersion();
+			if (remoteVersion && remoteVersion !== this.currentVersion) {
+				this.newVersion = remoteVersion;
+				this.dismissed = false;
+				this.needRefresh = true;
+				return;
+			}
+
+			this.checkNote = 'Установлена последняя версия';
+		} catch {
+			this.checkNote = 'Не удалось проверить обновления';
+		} finally {
+			this.checking = false;
+		}
 	}
 
 	onUpdateAction?: (immediate: boolean) => Promise<void> | void;
@@ -201,6 +266,15 @@ class PwaManager {
 		// Сохранённый воркер мог устареть (его заменила более новая сборка): берём тот, что ждёт сейчас
 		const waiting = this.registration?.waiting ?? this.waitingWorker;
 		if (!waiting || waiting.state === 'redundant') {
+			// Если новый билд найден по version.json, но SW застрял в кэше Safari — сбрасываем shell-кэш и перезагружаем
+			try {
+				if ('caches' in window) {
+					const keys = await caches.keys();
+					await Promise.all(keys.filter((k) => k.startsWith('redtf-shell-')).map((k) => caches.delete(k)));
+				}
+				const regs = await navigator.serviceWorker?.getRegistrations?.();
+				if (regs) await Promise.all(regs.map((r) => r.unregister()));
+			} catch {}
 			window.location.reload();
 			return;
 		}

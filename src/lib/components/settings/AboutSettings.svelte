@@ -183,7 +183,7 @@
 	{:else}
 		<SettingsRow
 			title={pwa.needRefresh ? 'Доступно обновление' : 'Обновление приложения'}
-			subtitle={pwa.needRefresh ? `Новая версия ${pwa.newVersion ?? ''}` : `Текущая версия ${version}`}
+			subtitle={pwa.needRefresh ? `Новая версия ${pwa.newVersion ?? ''}` : pwa.checkNote ? `${pwa.checkNote} (${version})` : `Текущая версия ${version}`}
 		>
 			{#snippet prefix()}{@render icon('M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15', '#1693e5')}{/snippet}
 			{#if pwa.needRefresh}
@@ -194,8 +194,8 @@
 				</span>
 			{:else}
 				<span class="action">
-					<SettingsButton href="{CLIENT_URL}/releases">
-						Релизы
+					<SettingsButton disabled={pwa.checking} onclick={() => pwa.checkForUpdate()}>
+						{pwa.checking ? 'Проверка…' : 'Проверить'}
 					</SettingsButton>
 				</span>
 			{/if}

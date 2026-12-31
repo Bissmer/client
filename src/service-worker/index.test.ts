@@ -173,4 +173,21 @@ describe('service-worker', () => {
 		expect(res.status).toBe(503);
 		expect(await res.text()).toBe('Offline: page unavailable');
 	});
+
+	it('на install кэширует только корневую оболочку, не загружая заранее все чанки', async () => {
+		const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
+			const url = typeof input === 'string' ? input : input instanceof Request ? input.url : input.href;
+			const pathname = new URL(url, 'https://redtf.org').pathname;
+			if (pathname === '/' || pathname === '/index.html') {
+				return new Response('<html>shell</html>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+			}
+			return new Response('ok', { status: 200 });
+		});
+
+		const sw = await setupWorker(fetchSpy);
+		await sw.dispatchInstall();
+
+		const requested = fetchSpy.mock.calls.map(([u]) => new URL(String(u), 'https://redtf.org').pathname);
+		expect(requested).toEqual(['/']);
+	});
 });
